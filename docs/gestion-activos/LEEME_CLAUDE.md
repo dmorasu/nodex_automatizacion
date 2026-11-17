@@ -122,6 +122,19 @@ Lista de trabajo, en orden:
 
 Luego viene la **etapa 1**: la app `Frontend/activos` con login, portada de líneas, accesos a Trámites y Gastos, y la administración de perfiles por línea.
 
+## Etapa 1: entrada y permisos (hecha el 2026-11-16, sin commit)
+
+1. [x] App `Frontend/activos` (puerto 3004): login, portada de líneas, accesos a Trámites y Gastos.
+2. [x] Administración de líneas, perfiles por línea y perfiles generales.
+3. [x] API `/me`, `/mis-lineas`, `/lineas`, `/lineas/:id/perfiles`, `/usuarios`, `/catalogos` y `requierePerfilLinea`.
+4. [ ] Verla en el navegador (aspecto, celular, guardar desde los formularios).
+5. [x] Logo, ícono y favicon en coral a partir de los de Gastos (edificio en lugar de la billetera).
+6. [ ] Operación y banco de cada línea (los llena el Administrador en la app).
+
+Para probarla aquí: backend de esta carpeta en el 4100 con `MODULO_ACTIVOS=si` y `cd Frontend/activos && npm run dev`. `next dev` crea `AGENTS.md`: borrarlo.
+
+Sigue la **etapa 2** (Inmuebles en el servidor).
+
 ## Al terminar cada etapa
 
 Actualizar la lista de arriba y el resumen técnico. Preguntar al usuario antes de hacer commit, fusionar o desplegar.

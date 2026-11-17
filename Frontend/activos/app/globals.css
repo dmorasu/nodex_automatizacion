@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Siempre claro, aunque el navegador esté en modo oscuro (incluye controles nativos) */
+html {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-50 text-slate-800;
+}
+
+/* Entrada escalonada de las tarjetas del inicio (el retraso va en style="animation-delay") */
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.aparecer {
+  animation: aparecer 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Brillo suave del punto "en vivo" */
+@keyframes latido {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.latido {
+  animation: latido 2s ease-in-out infinite;
+}
+
+/* ── Avisos (react-toastify): tarjeta blanca, ícono en círculo de color y barra de tiempo delgada ── */
+:root {
+  --toastify-toast-width: 380px;
+  --toastify-toast-min-height: 60px;
+  --toastify-toast-bd-radius: 14px;
+  --toastify-toast-padding: 12px 12px 14px 14px;
+  --toastify-font-family: inherit;
+  --toastify-toast-shadow: 0 12px 32px -12px rgb(15 23 42 / 0.25), 0 2px 6px -2px rgb(15 23 42 / 0.08);
+  --toastify-color-progress-success: #10b981;
+  --toastify-color-progress-error: #ef4444;
+  --toastify-color-progress-warning: #f59e0b;
+  --toastify-color-progress-info: #0ea5e9;
+}
+
+.Toastify__toast.aviso-nodex {
+  @apply w-full items-center gap-3 border border-slate-200/80 bg-white/95 text-[13px] font-medium leading-snug text-slate-700 backdrop-blur;
+}
+
+.aviso-nodex .Toastify__toast-icon {
+  @apply me-0 w-auto;
+}
+
+/* Franja de color a la izquierda según el tipo */
+.aviso-nodex::before {
+  content: "";
+  @apply absolute inset-y-3 left-0 w-[3px] rounded-r-full;
+}
+.aviso-nodex--success::before { @apply bg-emerald-500; }
+.aviso-nodex--error::before { @apply bg-red-500; }
+.aviso-nodex--warning::before { @apply bg-amber-500; }
+.aviso-nodex--info::before { @apply bg-sky-500; }
+
+.aviso-nodex .Toastify__progress-bar {
+  height: 3px;
+  opacity: 0.55 !important;
+}
+.aviso-nodex .Toastify__progress-bar--bg {
+  opacity: 0.08 !important;
+}
+
+/* En el celular ocupan el ancho con margen, en vez de pegarse al borde */
+@media (max-width: 480px) {
+  .Toastify__toast-container {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    transform: none !important;
+    box-sizing: border-box !important;
+    padding: 12px 12px 0 !important;
+  }
+  .Toastify__toast.aviso-nodex { @apply mb-2 rounded-[14px]; }
+}
+
+/* Quien pidió menos movimiento en su sistema no ve animaciones */
+@media (prefers-reduced-motion: reduce) {
+  .aparecer, .latido { animation: none; }
+  .transition, .transition-all, .transition-transform { transition: none !important; }
+}
+
+/* Un recuadro con desplazamiento horizontal (tablas) contiene lo que va posicionado adentro,
+   como los textos solo para lectores de pantalla (sr-only). Sin esto, en el celular esos
+   elementos se ubican respecto a la página y la ensanchan: todo se ve diminuto. */
+.overflow-x-auto, .overflow-auto { position: relative; }
+
+/* En el celular las tablas no aplastan sus columnas (los códigos no se parten en varios
+   renglones): toman un ancho cómodo y el recuadro se desplaza de lado con el dedo */
+@media (max-width: 767px) {
+  .overflow-x-auto > table, .overflow-auto > table { min-width: 640px; }
+}

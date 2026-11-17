@@ -1,6 +1,7 @@
 import { colaProgramadorActivos } from '../../queues/activosQueues'
 import { modoEnsayo } from '../../utils/modoEnsayo'
 import { esDiaHabil } from '../../utils/diasHabiles'
+import { hoyEnColombia } from './fechas'
 
 // =====================================
 // TAREAS PROGRAMADAS DE GESTIÓN DE ACTIVOS
@@ -14,8 +15,6 @@ const ZONA = 'America/Bogota'
 const TAREAS = [
   { id: 'activos-recordatorios', nombre: 'recordatorios', patron: () => process.env.ACTIVOS_CRON_RECORDATORIOS?.trim() || '0 7 * * 1-5' }
 ]
-
-const hoyEnColombia = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date())
 
 // En modo ensayo (copia de la base con correos reales) no se programan: se quitan si venían de antes,
 // igual que los WhatsApp automáticos de Trámites

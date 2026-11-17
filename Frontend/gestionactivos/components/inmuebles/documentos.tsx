@@ -13,25 +13,16 @@ import { Area, avisar, Boton, Campo, cx, Icon, Modal, Pildora } from './ui';
 export const DOC_ESTILO: Record<Documento['estado'], string> = { 'POR REVISAR': 'bg-amber-50 text-amber-800', REVISADO: 'bg-green-50 text-green-700', FALTA: 'bg-red-50 text-red-700', RECHAZADO: 'bg-red-50 text-red-700' };
 export const DOC_TXT: Record<Documento['estado'], string> = { 'POR REVISAR': 'Por revisar', REVISADO: 'Revisado', FALTA: 'Falta / incompleto', RECHAZADO: 'Rechazado' };
 const quien = (q: string) => (q === 'LOCATARIO' ? 'Locatario (portal)' : EQUIPO_NOMBRE[q] ?? q);
-const ARCHIVOS_DB = 'gpa-archivos-documentales';
-const ARCHIVOS_STORE = 'archivos';
-const abrirArchivos = () => new Promise<IDBDatabase>((ok, mal) => { const r = indexedDB.open(ARCHIVOS_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ARCHIVOS_STORE); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
-// En Nodex los documentos del locatario no se guardan en el navegador (el prototipo usaba IndexedDB):
-// el archivo sube a Azure en la etapa 3; mientras tanto solo se registra el documento en el caso
-const guardarArchivo = async (_key: string, _file: File) => {};
-const obtenerArchivo = async (key: string) => { const db = await abrirArchivos(); return new Promise<Blob | undefined>((ok) => { const q = db.transaction(ARCHIVOS_STORE).objectStore(ARCHIVOS_STORE).get(key); q.onsuccess = () => ok(q.result as Blob | undefined); q.onerror = () => ok(undefined); }); };
-export function EnlacesArchivo({ doc }: { doc: Documento }) {
-  const [url, setUrl] = useState<string | null>(doc.dataUrl ?? null);
-  useEffect(() => { let creada: string | null = null; let viva = true; if (doc.dataUrl) { setUrl(doc.dataUrl); return; } if (!doc.archivoKey) { setUrl(null); return; } void obtenerArchivo(doc.archivoKey).then((blob) => { if (!viva || !blob) return; creada = URL.createObjectURL(blob); setUrl(creada); }); return () => { viva = false; if (creada) URL.revokeObjectURL(creada); }; }, [doc.dataUrl, doc.archivoKey]);
-  return url ? <span className="inline-flex items-center gap-2"><a href={url} target="_blank" rel="noreferrer" className="font-medium text-primario hover:underline">Previsualizar</a><a href={url} download={doc.nombreArchivo} className="font-medium text-primario hover:underline">Descargar</a></span> : <span className="text-[11px] text-tinta-tenue">Archivo de ejemplo sin contenido disponible</span>;
+// Ruta del archivo en la API (pasa por el proxy con la sesión): el servidor lo trae de Azure y registra
+// quién lo descargó. Los documentos de la base o sin archivo no tienen enlace
+export const urlArchivo = (codigo: string, doc: Documento, descargar = false) => `/api/backend/activos/inmuebles/casos/${encodeURIComponent(codigo)}/documentos/${encodeURIComponent(doc.id)}/archivo${descargar ? '?descargar=1' : ''}`;
+export function EnlacesArchivo({ doc, codigo }: { doc: Documento; codigo: string }) {
+  if (!doc.archivoKey?.startsWith('azure:')) return <span className="text-[11px] text-tinta-tenue">Sin archivo</span>;
+  return <span className="inline-flex items-center gap-2"><a href={urlArchivo(codigo, doc)} target="_blank" rel="noreferrer" className="font-medium text-primario hover:underline">Previsualizar</a><a href={urlArchivo(codigo, doc, true)} className="font-medium text-primario hover:underline">Descargar</a></span>;
 }
 
-/** Guarda el archivo y lo registra como nueva versión del documento en el caso. */
-export const subirArchivo = async (caso: Caso, tipo: string, file: File, usuarioId: string, hoy: string, subirDocumento: (codigo: string, doc: Omit<Documento, 'id'>) => Promise<boolean>) => {
-  const archivoKey = `${caso.codigo}/${Date.now()}-${file.name}`;
-  await guardarArchivo(archivoKey, file);
-  return subirDocumento(caso.codigo, { tipo, nombreArchivo: file.name, tamanoKb: Math.round(file.size / 1024), origen: 'GPA', cargadoPor: usuarioId, fechaCarga: hoy, estado: TIPO_DOC[tipo]?.revisa ? 'POR REVISAR' : 'REVISADO', archivoKey });
-};
+/** Sube el archivo como nueva versión del documento en el caso. */
+export const subirArchivo = async (caso: Caso, tipo: string, file: File, _usuarioId: string, _hoy: string, subirDocumento: (codigo: string, tipo: string, archivo: File) => Promise<boolean>) => subirDocumento(caso.codigo, tipo, file);
 /** La minuta se trabaja en Word: es el único documento que admite .doc y .docx. */
 const CON_WORD = ['minuta', 'minuta-notaria', 'escritura-firmada', 'formato-buen-registro'];
 
@@ -43,7 +34,7 @@ export function CargarDocumento({ caso, tipo, etiqueta = 'Cargar', compacto = fa
     if (file.size > 10 * 1024 * 1024) return avisar('El archivo supera 10 MB.', 'error');
     const word = CON_WORD.includes(tipo);
     if (!(word ? /\.(pdf|jpe?g|png|docx?)$/i : /\.(pdf|jpe?g|png)$/i).test(file.name)) return avisar(word ? 'Solo Word, PDF, JPG o PNG.' : 'Solo PDF, JPG o PNG.', 'error');
-    void subirArchivo(caso, tipo, file, usuario?.id ?? '', hoy, subirDocumento).then((ok) => { if (!ok) return; avisar(`${file.name} cargado${TIPO_DOC[tipo]?.revisa ? '; queda por revisar' : ''}.`); }).catch(() => avisar('No se pudo guardar el archivo en el repositorio del navegador.', 'error'));
+    void subirArchivo(caso, tipo, file, usuario?.id ?? '', hoy, subirDocumento).then((ok) => { if (!ok) return; avisar(`${file.name} cargado${TIPO_DOC[tipo]?.revisa ? '; queda por revisar' : ''}.`); });
   };
   return <label className={cx('inline-flex cursor-pointer items-center gap-1 rounded-md border border-borde font-medium text-primario hover:bg-primario-suave', compacto ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs')}><Icon n="upload" className="h-3.5 w-3.5" />{etiqueta}<input type="file" accept={CON_WORD.includes(tipo) ? '.doc,.docx,.pdf,.jpg,.jpeg,.png' : '.pdf,.jpg,.jpeg,.png'} className="hidden" onChange={(e) => { subir(e.target.files?.[0]); e.target.value = ''; }} /></label>;
 }
@@ -95,10 +86,8 @@ function CargarMercurio({ caso, editable }: { caso: Caso; editable: boolean }) {
     if (sinClasificar) return avisar('Clasifica cada archivo antes de guardar.', 'error');
     setOcupado(true);
     try {
-      for (const [i, { file, tipo }] of anexos.entries()) {
-        const archivoKey = `${caso.codigo}/${Date.now()}-${i}-${file.name}`;
-        await guardarArchivo(archivoKey, file);
-        if (!(await subirDocumento(caso.codigo, { tipo, nombreArchivo: file.name, tamanoKb: Math.round(file.size / 1024), origen: 'GPA', cargadoPor: usuario?.id ?? '', fechaCarga: hoy, estado: 'REVISADO', archivoKey }))) return;
+      for (const { file, tipo } of anexos) {
+        if (!(await subirDocumento(caso.codigo, tipo, file))) return;
       }
       const ant = caso.mercurio ?? { contrato: false, escritura: false, anexo: false, cesion: null };
       const m = { ...ant, contrato: ant.contrato || enAnexos('contrato'), escritura: ant.escritura || enAnexos('escritura'), anexo: ant.anexo || enAnexos('anexo'), cesion: enAnexos('cesion') ? true : cesion === 'PENDIENTE' ? ant.cesion : cesion === 'SI' ? (ant.cesion === true ? true : false) : null };
@@ -126,7 +115,7 @@ function CargarMercurio({ caso, editable }: { caso: Caso; editable: boolean }) {
             <td className="px-3 py-1.5"><span className={cx('rounded px-1.5 py-0.5 font-medium', est === 'Cargado' ? 'bg-green-50 text-green-700' : est === 'No aportado' ? 'bg-red-50 text-red-700' : est === 'Pendiente' ? 'bg-amber-50 text-amber-800' : 'bg-fondo text-tinta-tenue')}>{est}{enAnexos(id) && !cargadoAntes(id) ? ' · sin guardar' : ''}</span></td>
             <td className="px-3 py-1.5 tabular-nums">{doc ? fmt(doc.fechaCarga.slice(0, 10)) : '—'}</td>
             <td className="px-3 py-1.5">{doc ? nombreUsuario(doc.cargadoPor) : '—'}</td>
-            <td className="px-3 py-1.5">{doc ? <EnlacesArchivo doc={doc} /> : '—'}</td>
+            <td className="px-3 py-1.5">{doc ? <EnlacesArchivo doc={doc} codigo={caso.codigo} /> : '—'}</td>
             <td className="px-3 py-1.5 text-right">{editable && (est === 'Pendiente' || est === 'No aportado') && <label className="inline-flex items-center gap-1.5 whitespace-nowrap"><input type="checkbox" checked={noAportados.has(id)} onChange={(e) => setNoAportados((s) => { const n = new Set(s); e.target.checked ? n.add(id) : n.delete(id); return n; })} />No está en Mercurio</label>}</td>
           </tr>;
         })}</tbody>
@@ -186,7 +175,7 @@ export function RevisionChecklist({ caso, doc, onCerrar }: { caso: Caso; doc: Do
         <div className="flex items-center gap-3 rounded-lg bg-fondo p-3 text-sm">
           <Icon n="file" className="h-5 w-5 text-tinta-tenue" />
           <div className="min-w-0 flex-1"><div className="truncate font-medium">{doc.nombreArchivo}</div><div className="text-xs text-tinta-tenue">Contrato {caso.contratos[0]} · {prgActual(caso)} · {doc.origen === 'PORTAL' ? 'cargado por el locatario' : `cargado por ${nombreUsuario(doc.cargadoPor)}`} el {fmt(doc.fechaCarga.slice(0, 10))}</div></div>
-          <EnlacesArchivo doc={doc} />
+          <EnlacesArchivo doc={doc} codigo={caso.codigo} />
         </div>
         {doc.prerevision && <div><div className="mb-1 text-xs font-semibold text-tinta-suave">Lo que encontró la pre-revisión automática</div><ResultadoPre p={doc.prerevision} /></div>}
         <div>
@@ -236,13 +225,13 @@ function FilaDocumento({ caso, t, editable, destacar }: { caso: Caso; t: TipoDoc
         </div>
         {doc ? (doc.prerevision && doc.revisadoPor === 'pre-revision' ? <PildoraPre p={doc.prerevision} /> : <Pildora className={DOC_ESTILO[doc.estado]}>{DOC_TXT[doc.estado]}</Pildora>) : <Pildora className={t.obligatorio ? 'bg-slate-100 text-slate-600' : 'bg-white text-tinta-tenue ring-1 ring-borde'}>Sin cargar</Pildora>}
         <div className="flex items-center gap-1.5">
-          {doc && <EnlacesArchivo doc={doc} />}
+          {doc && <EnlacesArchivo doc={doc} codigo={caso.codigo} />}
           {revisar && <Boton v={doc.estado === 'POR REVISAR' ? 'primario' : 'fantasma'} icono="check" className="h-7 px-2.5 text-xs" onClick={() => setRev(doc)}>{doc.estado === 'POR REVISAR' ? 'Revisar' : 'Revisar de nuevo'}</Boton>}
           {cargar && <CargarDocumento caso={caso} tipo={t.id} etiqueta={doc ? 'Nueva versión' : 'Cargar'} />}
         </div>
       </div>
       {versiones.length > 1 && <button className="mt-1 pl-8 text-[11px] font-medium text-primario hover:underline" onClick={() => setVerVersiones(!verVersiones)}>{verVersiones ? 'Ocultar' : 'Ver'} {versiones.length - 1} {versiones.length === 2 ? 'versión anterior' : 'versiones anteriores'}</button>}
-      {verVersiones && <ul className="mt-1 space-y-1 pl-8 text-[11px] text-tinta-suave">{versiones.slice(1).map((v) => <li key={v.id} className="flex flex-wrap items-center gap-x-2">{fmt(v.fechaCarga.slice(0, 10))} · {v.nombreArchivo} · {DOC_TXT[v.estado]}{v.observacion ? ` · ${v.observacion}` : ''}<EnlacesArchivo doc={v} /></li>)}</ul>}
+      {verVersiones && <ul className="mt-1 space-y-1 pl-8 text-[11px] text-tinta-suave">{versiones.slice(1).map((v) => <li key={v.id} className="flex flex-wrap items-center gap-x-2">{fmt(v.fechaCarga.slice(0, 10))} · {v.nombreArchivo} · {DOC_TXT[v.estado]}{v.observacion ? ` · ${v.observacion}` : ''}<EnlacesArchivo doc={v} codigo={caso.codigo} /></li>)}</ul>}
       {rev && <RevisionChecklist caso={caso} doc={rev} onCerrar={() => setRev(null)} />}
     </div>
   );

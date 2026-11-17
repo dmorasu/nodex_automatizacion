@@ -45,6 +45,27 @@ export const encolarCorreoActivos = async (correo: NuevoCorreoActivos) => {
   return notificacion
 }
 
+// SendGrid acepta hasta 30 MB por correo (contando la codificación); se deja margen
+const LIMITE_ADJUNTOS = 25 * 1024 * 1024
+
+// Las plantillas oficiales traen sus imágenes como data: URI, que Gmail y Outlook no muestran. Se
+// envían como adjuntos en línea (cid:) y el HTML las referencia: el correo se ve igual que el original
+export const imagenesEnLinea = (htmlOriginal: string) => {
+  const enLinea: { content: string, filename: string, type: string, disposition: 'inline', contentId: string }[] = []
+  const vistas = new Map<string, string>()
+  const html = htmlOriginal.replace(/data:(image\/(?:png|jpe?g|gif));base64,([A-Za-z0-9+/=\s]+)/g, (_t, tipo: string, datos: string) => {
+    const limpio = datos.replace(/\s/g, '')
+    let cid = vistas.get(limpio)
+    if (!cid) {
+      cid = `img${enLinea.length + 1}`
+      vistas.set(limpio, cid)
+      enLinea.push({ content: limpio, filename: `${cid}.${tipo.split('/')[1].replace('jpeg', 'jpg')}`, type: tipo, disposition: 'inline', contentId: cid })
+    }
+    return `cid:${cid}`
+  })
+  return { html, enLinea }
+}
+
 // SendGrid responde 4xx cuando el correo nunca saldrá (dirección inválida, remitente sin verificar):
 // no vale la pena reintentar. 429 (límite) y 5xx sí
 const esErrorDefinitivo = (error: any) => {
@@ -70,9 +91,26 @@ export const enviarNotificacionActivos = async (notificacion: ActivosNotificacio
     cc = undefined
   }
 
+  // Adjuntos: si uno no se puede obtener, el correo falla (y se reintenta) en vez de salir sin él
+  const deAzure = notificacion.adjuntos.filter((x): x is AdjuntoCorreo => !('formato' in x))
+  const formatos = notificacion.adjuntos.filter((x): x is { formato: string } => 'formato' in x)
+  const attachments = [...(await descargarAdjuntos(deAzure)) ?? []]
+  for (const f of formatos) {
+    // Formatos del banco: se generan con los datos del caso al enviar (solo Inmuebles los usa)
+    const { generarFormatoCorreo } = require('./inmuebles/formatosCorreo') as typeof import('./inmuebles/formatosCorreo')
+    const generado = await generarFormatoCorreo(f.formato, notificacion.casoId)
+    attachments.push({ content: generado.contenido.toString('base64'), filename: f.formato, type: generado.tipo, disposition: 'attachment' })
+  }
+  const { html, enLinea } = imagenesEnLinea(notificacion.cuerpo)
+  const peso = [...attachments, ...enLinea].reduce((s, x) => s + Math.ceil(x.content.length * 3 / 4), 0)
+  if (peso > LIMITE_ADJUNTOS) throw new UnrecoverableError(`Los adjuntos pesan ${Math.ceil(peso / 1024 / 1024)} MB: el máximo por correo es ${LIMITE_ADJUNTOS / 1024 / 1024} MB`)
+
   try {
-    const attachments = await descargarAdjuntos(notificacion.adjuntos)
-    const [respuesta] = await sgMail.send({ to: para, cc, from: remitente, subject: asunto, html: notificacion.cuerpo, attachments })
+    const [respuesta] = await sgMail.send({
+      to: para, cc, from: remitente, subject: asunto, html, attachments: [...attachments, ...enLinea],
+      // Vuelven en los eventos del webhook: así el rebote se cruza con esta notificación (rebotes.ts)
+      customArgs: { activosNotificacionId: String(notificacion.id) }
+    })
     const sendgridId = String(respuesta?.headers?.['x-message-id'] ?? '') || null
     return { estado: ESTADOS_NOTIFICACION.ENVIADO, sendgridId }
   } catch (error: any) {

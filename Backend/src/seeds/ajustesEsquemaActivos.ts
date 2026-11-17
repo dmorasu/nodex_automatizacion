@@ -128,6 +128,8 @@ const columnasNuevasActivos = async () => {
   ])
   await agregarColumnas('activos_gestiones', [['clave', 'VARCHAR(80)'], ['datos', 'JSONB']])
   await agregarColumnas('activos_documentos', [['clave', 'VARCHAR(120)'], ['datos', 'JSONB']])
+  // Etapa 3: cada correo sabe de qué gestión del caso salió (para mostrar en la ficha si salió o rebotó)
+  await agregarColumnas('activos_notificaciones', [['gestion_clave', 'VARCHAR(80)']])
   // Los índices únicos (caso_id, clave) los crea sync() desde los modelos, ya con las columnas
   // El archivo en Azure llega en la etapa 3: mientras tanto el documento queda registrado sin archivo
   const documentos = await columnasDe('activos_documentos')

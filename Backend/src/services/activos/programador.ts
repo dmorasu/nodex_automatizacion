@@ -31,12 +31,15 @@ export const programarTareasActivos = async () => {
   }
 }
 
-// Recordatorios por línea (P2, P4, P6, PNS, P8.1 de Inmuebles). Las reglas llegan en la etapa 3;
-// por ahora solo se deja la tarea corriendo para probar el programador
+// Recordatorios por línea (hoy solo Inmuebles: P2, P4, P6, PNS y P8.1, ver inmuebles/recordatorios.ts).
+// Los festivos se saltan aquí. De paso, los correos que quedaron en la base sin llegar a Redis
 const ejecutarRecordatorios = async () => {
   const hoy = hoyEnColombia()
-  if (!esDiaHabil(hoy)) return { hoy, omitido: 'no es día hábil' }
-  return { hoy, enviados: 0 }
+  const { reencolarPendientes } = require('./inmuebles/envios') as typeof import('./inmuebles/envios')
+  const reencolados = await reencolarPendientes()
+  if (!esDiaHabil(hoy)) return { hoy, omitido: 'no es día hábil', reencolados }
+  const { ejecutarRecordatoriosInmuebles } = require('./inmuebles/recordatorios') as typeof import('./inmuebles/recordatorios')
+  return { hoy, reencolados, inmuebles: await ejecutarRecordatoriosInmuebles(hoy) }
 }
 
 export const ejecutarTareaProgramada = async (nombre: string) => {

@@ -19,7 +19,7 @@ import type { Caso, Documento, Estado, Etapa, Hito, ResultadoContacto } from '@/
 import { agendaDeLlamada, clasificarLlamada, opcionesManuales } from '@/lib/inmuebles/dominio/clasificacion';
 import { esSinContacto, etiquetaResultadoContacto, intentosSinContactoEfectivo, llamadasDelTramoActual, RESULTADOS_CONTACTO } from '@/lib/inmuebles/dominio/contactabilidad';
 import { APODERADOS, CHECKLIST, CHK, COM, COMERCIALES, MUNICIPIOS, NOTARIAS, ORIP, regionalDe, TIPOS_CORRECCION, TIPOS_INMUEBLE, etiquetaMunicipio } from '@/lib/inmuebles/datos/catalogos';
-import { actividadNombre, nombreUsuario, rolDe, useDatos, type Derivados } from '@/components/inmuebles/store';
+import { actividadNombre, api, nombreUsuario, rolDe, useDatos, type Derivados } from '@/components/inmuebles/store';
 import { TablaCasos } from './casos';
 import { TipificarDocs, TipificarEscalado, TipificarIlocalizado } from './tipificaciones';
 import { errorEscalamiento, escalamientoSugerido, faltantesDeVarios, ilocalizadoSugerido, MOTIVOS_ESCALADO, observacionAutomatica, type Escalamiento } from '@/lib/inmuebles/dominio/tipificacion';
@@ -469,7 +469,7 @@ function EtiquetaMensaje({ g }: { g: Caso['gestiones'][number] }) {
   );
 }
 
-/** Vista simulada de correo a Bancolombia por un dato de contacto faltante o errado. */
+/** Vista del correo a Bancolombia por un dato de contacto faltante o errado. */
 function AvisoBanco({ g }: { g: Caso['gestiones'][number] }) {
   const [ver, setVer] = useState(false);
   const n = g.avisoBanco!;
@@ -479,14 +479,34 @@ function AvisoBanco({ g }: { g: Caso['gestiones'][number] }) {
   </div>;
 }
 
-/** Comunicaciones del caso: correo al locatario y solicitudes simuladas dirigidas al banco. */
+/** Comunicaciones del caso: correo al locatario y solicitudes dirigidas al banco. */
+type EnvioCorreo = { id: number; gestionClave: string | null; plantilla: string | null; para: string[]; estado: string; error: string | null; enviadoEn: string | null };
+const ESTADO_ENVIO: Record<string, { t: string; c: string }> = {
+  EN_COLA: { t: 'En cola', c: 'bg-slate-100 text-slate-600' },
+  ENVIADO: { t: 'Enviado', c: 'bg-green-50 text-green-700' },
+  REBOTADO: { t: 'Rebotó', c: 'bg-red-50 text-red-700' },
+  ERROR: { t: 'No salió', c: 'bg-red-50 text-red-700' },
+  NO_ENVIADO_ENSAYO: { t: 'Ensayo: no enviado', c: 'bg-amber-50 text-amber-800' },
+};
+
 function Notificaciones({ caso }: { caso: Caso }) {
   const msgs = [...caso.gestiones].filter((g) => g.notificacion || g.avisoBanco).sort((a, b) => b.fecha.localeCompare(a.fecha));
-  if (!msgs.length) return <Vacio titulo="Aún no hay comunicaciones registradas" texto="Aquí se muestran las plantillas al locatario y las solicitudes simuladas dirigidas al banco." icono="mail" />;
+  // Estado real de cada correo (cola de envío y rebotes de SendGrid)
+  const [envios, setEnvios] = useState<EnvioCorreo[]>([]);
+  useEffect(() => { let vivo = true; void api<EnvioCorreo[]>(`/casos/${encodeURIComponent(caso.codigo)}/notificaciones`).then((r) => { if (vivo) setEnvios(r); }).catch(() => undefined); return () => { vivo = false; }; }, [caso.codigo, caso.gestiones.length]);
+  if (!msgs.length) return <Vacio titulo="Aún no hay comunicaciones registradas" icono="mail" />;
   return (
     <div className="space-y-3">
-      <p className="text-xs text-tinta-suave">{msgs.length} {msgs.length === 1 ? 'comunicación registrada' : 'comunicaciones registradas'} · las solicitudes al banco son simulaciones y no se transmiten desde esta versión de pruebas.</p>
-      <ol className="space-y-2">{msgs.map((g) => <li key={g.id} className="rounded-lg border border-borde-suave p-2.5"><div className="text-[11px] text-tinta-tenue">{fmtHora(g.fecha)} · {g.origen === 'SISTEMA' || g.usuarioId === 'sistema' ? 'Plataforma' : nombreUsuario(g.usuarioId)}</div>{g.avisoBanco && <AvisoBanco g={g} />}{g.notificacion && <EtiquetaMensaje g={g} />}</li>)}</ol>
+      <p className="text-xs text-tinta-suave">{msgs.length} {msgs.length === 1 ? 'comunicación registrada' : 'comunicaciones registradas'}</p>
+      <ol className="space-y-2">{msgs.map((g) => (
+        <li key={g.id} className="rounded-lg border border-borde-suave p-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-tinta-tenue">{fmtHora(g.fecha)} · {g.origen === 'SISTEMA' || g.usuarioId === 'sistema' ? 'Plataforma' : nombreUsuario(g.usuarioId)}
+            {envios.filter((e) => e.gestionClave === g.id).map((e) => <Pildora key={e.id} className={ESTADO_ENVIO[e.estado]?.c ?? 'bg-slate-100 text-slate-600'}>{ESTADO_ENVIO[e.estado]?.t ?? e.estado}</Pildora>)}
+          </div>
+          {envios.filter((e) => e.gestionClave === g.id && e.error).map((e) => <div key={e.id} className="mt-0.5 text-[11px] text-red-700">{e.error}</div>)}
+          {g.avisoBanco && <AvisoBanco g={g} />}{g.notificacion && <EtiquetaMensaje g={g} />}
+        </li>
+      ))}</ol>
     </div>
   );
 }
@@ -681,9 +701,7 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
     });
     if (!r.ok.length) return avisar(r.errores[0]?.error ?? 'No se pudo registrar la gestión.', 'error');
     if (act === 'mutacion-radicada' && soporte) {
-      const f = soporte; const lector = new FileReader();
-      lector.onload = () => void subirDocumento(caso.codigo, { tipo: 'soporte-mutacion', nombreArchivo: f.name, tamanoKb: Math.round(f.size / 1024), origen: 'GPA', cargadoPor: usuario?.id ?? '', fechaCarga: hoy, estado: 'POR REVISAR', dataUrl: f.size < 1.5e6 ? String(lector.result) : undefined });
-      lector.readAsDataURL(f);
+      void subirDocumento(caso.codigo, 'soporte-mutacion', soporte);
     }
     const quien = r.ok.length > 1 ? `${r.ok.length} PRG del contrato ${caso.contratos[0]}` : `El contrato ${caso.contratos[0] ?? caso.codigo} (${prgActual(caso)})`;
     avisar(act ? `Gestión registrada. ${quien} ${r.ok.length > 1 ? 'pasan' : 'pasa'} a ${ACT[act].nombre}.` : agendar ? `Llamada agendada para el ${fmt(fechaAg)} (${franjaAg.split(' (')[0].toLowerCase()}).` : r.ok.length > 1 ? `Seguimiento registrado en ${quien}.` : `Seguimiento registrado hoy (${fmt(fechaReal)}).`);

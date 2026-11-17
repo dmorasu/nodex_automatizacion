@@ -19,7 +19,16 @@ router.post('/casos/:codigo/gestiones', C.gestionar)
 router.post('/casos/:codigo/mercurio', C.mercurio)
 router.post('/casos/:codigo/prg', C.prg)
 router.post('/casos/:codigo/reasignacion', C.reasignar)
-router.post('/casos/:codigo/documentos', C.documento)
+// Documento con su archivo (etapa 3): hasta 10 MB; el tipo y el contenido los revisa archivos.ts
+const documento = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } }).single('archivo')
+const subirDocumento = (req: Request, res: Response, next: NextFunction) => documento(req, res, error => {
+  if (!error) return next()
+  const mensaje = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE' ? 'El archivo puede pesar máximo 10 MB' : 'No se pudo recibir el archivo'
+  res.status(400).json({ error: mensaje })
+})
+router.post('/casos/:codigo/documentos', subirDocumento, C.documento)
+router.get('/casos/:codigo/documentos/:docId/archivo', C.archivoDocumento)
+router.get('/casos/:codigo/notificaciones', C.notificaciones)
 router.post('/casos/:codigo/documentos/:docId/revision', C.revisarDocumento)
 router.post('/gestiones', C.gestionMasiva)
 router.get('/ausencias', C.ausencias)

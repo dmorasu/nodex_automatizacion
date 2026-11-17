@@ -8,6 +8,7 @@ import ActivosNotificaciones from '../models/activos/notificaciones'
 import { COLA_CORREOS_ACTIVOS, COLA_PROGRAMADOR_ACTIVOS, ESTADOS_NOTIFICACION, moduloActivosEncendido } from '../services/activos/constantes'
 import { enviarNotificacionActivos } from '../services/activos/correos'
 import { ejecutarTareaProgramada, programarTareasActivos } from '../services/activos/programador'
+import { sincronizarInmuebles } from '../services/activos/inmuebles/configuracion'
 
 // =====================================
 // WORKER DE GESTIÓN DE ACTIVOS (PM2: nodex-worker-activos)
@@ -26,6 +27,7 @@ if (!moduloActivosEncendido()) {
 const correosPorSegundo = Number(process.env.ACTIVOS_CORREOS_POR_SEGUNDO) || 5
 
 const procesarCorreo = async (job: Job<{ notificacionId: number }>) => {
+  await sincronizarInmuebles()
   const notificacion = await ActivosNotificaciones.findByPk(job.data.notificacionId)
   if (!notificacion) return { omitido: 'la notificación no existe' }
   // Un reintento después de un envío que sí salió no lo repite
@@ -69,7 +71,10 @@ programador.on('failed', (job, error) => {
   console.error(`❌ Tarea programada de Gestión de Activos ${job?.name}: ${error?.message}`)
 })
 
-programarTareasActivos()
+// Las reglas de Inmuebles (recordatorios, formatos de los correos) necesitan los catálogos y la
+// configuración en memoria, como la API; antes de cada tarea se sincronizan los cambios nuevos
+sincronizarInmuebles()
+  .then(() => programarTareasActivos())
   .then(() => console.log(colors.magenta.bold(`🏢 Worker de Gestión de Activos listo (máx. ${correosPorSegundo} correos por segundo)`)))
   .catch(error => {
     // Sin programación los correos igual salen; se avisa claro para corregirlo

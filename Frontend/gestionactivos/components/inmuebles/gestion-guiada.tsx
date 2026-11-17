@@ -34,7 +34,7 @@ function Versiones({ caso, tipo, titulo }: { caso: Caso; tipo: string; titulo: s
   return (
     <div>
       <div className="text-[11px] font-medium text-tinta-tenue">{titulo}</div>
-      <ul className="mt-1 space-y-1">{vs.map((v, i) => <li key={v.id} className={cx('flex flex-wrap items-center gap-x-2 rounded px-2 py-1 text-[11px]', i === vs.length - 1 ? 'bg-primario-suave/50 font-medium' : 'bg-fondo')}><b>V{i + 1}</b><span className="min-w-0 flex-1 truncate">{v.nombreArchivo}</span><span className="text-tinta-tenue">{nombreUsuario(v.cargadoPor)} · {fmt(v.fechaCarga.slice(0, 10))}</span><EnlacesArchivo doc={v} /></li>)}</ul>
+      <ul className="mt-1 space-y-1">{vs.map((v, i) => <li key={v.id} className={cx('flex flex-wrap items-center gap-x-2 rounded px-2 py-1 text-[11px]', i === vs.length - 1 ? 'bg-primario-suave/50 font-medium' : 'bg-fondo')}><b>V{i + 1}</b><span className="min-w-0 flex-1 truncate">{v.nombreArchivo}</span><span className="text-tinta-tenue">{nombreUsuario(v.cargadoPor)} · {fmt(v.fechaCarga.slice(0, 10))}</span><EnlacesArchivo doc={v} codigo={caso.codigo} /></li>)}</ul>
     </div>
   );
 }

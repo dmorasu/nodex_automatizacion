@@ -3,6 +3,10 @@ import Usuarios from '../usuarios'
 import ActivosLineas from './lineas'
 import ActivosCasos from './casos'
 
+export type AdjuntoNotificacion =
+  | { rutaDirectorio: string, nombreArchivo: string, nombre: string, tipo: string }
+  | { formato: string }
+
 // Cada correo del módulo. Se guarda completo aquí y a la cola «activos-correos» solo viaja el id:
 // si Redis se pierde, el correo sigue en la base y se puede volver a encolar
 @Table({
@@ -11,7 +15,8 @@ import ActivosCasos from './casos'
   indexes: [
     { fields: ['caso_id', 'created_at'] },
     { fields: ['estado'] },
-    { fields: ['sendgrid_id'] }
+    { fields: ['sendgrid_id'] },
+    { fields: ['caso_id', 'gestion_clave'] }
   ]
 })
 class ActivosNotificaciones extends Model {
@@ -46,11 +51,12 @@ class ActivosNotificaciones extends Model {
   @Column({ type: DataType.TEXT })
   declare cuerpo: string
 
-  // Archivos de Azure que van adjuntos (mismo formato que AdjuntoCorreo de emailServices)
+  // Adjuntos: archivos de Azure (mismo formato que AdjuntoCorreo de emailServices) o, en Inmuebles,
+  // formatos del banco que se generan al enviar con los datos del caso ({ formato: nombre })
   @AllowNull(false)
   @Default([])
   @Column({ type: DataType.JSONB })
-  declare adjuntos: { rutaDirectorio: string, nombreArchivo: string, nombre: string, tipo: string }[]
+  declare adjuntos: AdjuntoNotificacion[]
 
   // EN_COLA | ENVIADO | REBOTADO | ERROR | NO_ENVIADO_ENSAYO
   @AllowNull(false)
@@ -72,6 +78,10 @@ class ActivosNotificaciones extends Model {
 
   @Column({ type: DataType.DATE })
   declare enviadoEn: Date | null
+
+  // Id de la gestión del caso que generó el correo ('g-…'); null en correos sueltos
+  @Column({ type: DataType.STRING(80) })
+  declare gestionClave: string | null
 
   // null = lo programó el sistema (recordatorios)
   @ForeignKey(() => Usuarios)

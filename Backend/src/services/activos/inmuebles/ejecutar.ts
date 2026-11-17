@@ -8,6 +8,8 @@ import { lineaInmuebles } from './actividades'
 import { usuariosInmuebles } from './usuarios'
 import { cargaPorAnalista, cargarCasos, cargarTabla, guardarCaso, guardarTabla, siguienteCodigo } from './persistencia'
 import { validarOperacion } from './validaciones'
+import { sincronizarInmuebles } from './configuracion'
+import { registrarCorreosNuevos } from './envios'
 
 // =====================================
 // EJECUTAR UNA ACCIÓN SOBRE LOS CASOS DE INMUEBLES
@@ -17,14 +19,14 @@ import { validarOperacion } from './validaciones'
 // El candado (pg_advisory_xact_lock) pone en fila las acciones de Inmuebles: así dos personas no
 // reparten el mismo turno, no crean el mismo código ni pisan el mismo caso. Una acción tarda
 // milisegundos; con el equipo de Finalizaciones no hay espera apreciable.
-// Los correos que arman las reglas quedan dentro de la gestión (notificacion) sin enviarse: el envío
-// es de la etapa 3.
+// Los correos que arman las reglas quedan dentro de la gestión (notificacion, avisoBanco) y, desde la
+// etapa 3, también en activos_notificaciones para salir por la cola (envios.ts).
 // =====================================
 
 export const LLAVE_CANDADO = 726_001 // número fijo de Inmuebles para pg_advisory_xact_lock
 
 // Operaciones que tocan casos (las de usuarios, equipos y configuración van por otro camino)
-export type OpCaso = Extract<Op, { t: 'crear' | 'gestion' | 'datos' | 'reasignar' | 'doc' | 'revisar' | 'portal-solicitud' | 'portal-avisos' | 'cita-firma' | 'revision-fechas' }>
+export type OpCaso = Extract<Op, { t: 'crear' | 'gestion' | 'datos' | 'reasignar' | 'doc' | 'revisar' | 'portal-solicitud' | 'portal-avisos' | 'cita-firma' | 'revision-fechas' | 'sistema' }>
 // Al crear, el código lo pone el servidor
 export type OpEntrada = OpCaso extends infer O ? (O extends { t: 'crear' } ? Omit<O, 'codigo'> & { codigo?: string } : O) : never
 
@@ -43,6 +45,8 @@ export type Antes = (op: OpCaso, casos: Caso[], mundo: Mundo) => void | Promise<
 export const ejecutar = async (entrada: OpEntrada, transaccion?: Transaction, antesDeAplicar?: Antes): Promise<Resultado> => {
   const correr = async (transaction: Transaction): Promise<Resultado> => {
     await db.query('SELECT pg_advisory_xact_lock(:llave)', { replacements: { llave: LLAVE_CANDADO }, transaction })
+    // Configuración y catálogos que otro proceso cambió después de arrancar este
+    await sincronizarInmuebles(transaction)
     const linea = await lineaInmuebles(transaction)
 
     const op = { ...entrada } as OpCaso
@@ -89,6 +93,8 @@ export const ejecutar = async (entrada: OpEntrada, transaccion?: Transaction, an
       cambiados.push(c)
     }
     await guardarTabla(tabla, despues.tabla, transaction)
+    // Correos de las gestiones nuevas: se guardan aquí y salen a la cola al confirmar (etapa 3)
+    await registrarCorreosNuevos(linea.id, antes, cambiados, transaction)
     return { codigos: cambiados.map(c => c.codigo), casos: cambiados }
   }
   return transaccion ? correr(transaccion) : db.transaction(correr)

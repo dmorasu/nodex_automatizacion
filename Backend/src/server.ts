@@ -138,6 +138,13 @@ app.use(cors({
   credentials: true
 }))
 
+// 🔹 Gestión de Activos: eventos de SendGrid (rebotes). Va antes de express.json: la firma se verifica
+// sobre el cuerpo crudo. Sin sesión (lo llama SendGrid); solo acepta eventos firmados (ver rebotes.ts)
+if (moduloActivosEncendido()) {
+  const { webhookSendgridActivos } = require("./services/activos/rebotes") as typeof import("./services/activos/rebotes")
+  app.post('/api/activos-eventos/sendgrid', express.raw({ type: '*/*', limit: '5mb' }), requiereModuloListo, webhookSendgridActivos)
+}
+
 // 2 MB: la gestión masiva en pantalla envía hasta 500 filas en JSON
 app.use(express.json({ limit: "2mb" }))
 app.use(cookieParser())

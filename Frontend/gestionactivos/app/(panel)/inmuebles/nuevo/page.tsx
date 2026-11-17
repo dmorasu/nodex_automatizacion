@@ -435,7 +435,7 @@ function Cargue() {
         </Tarjeta>
       )}
       <Modal abierto={confirmarMasivo} onCerrar={() => setConfirmarMasivo(false)} titulo="Hay datos de contacto que irían al banco" pie={<><Boton v="secundario" onClick={() => setConfirmarMasivo(false)}>Revisar archivo</Boton><Boton v="peligro" icono="check" onClick={() => { setConfirmarMasivo(false); crearTodos(true); }}>Continuar con {conAvisoContacto} caso(s)</Boton></>}>
-        <p className="text-sm">{conAvisoContacto} caso(s) quedarán <b>Sin validación de datos de contacto</b> y se registrará un aviso simulado a <b>Marbel y Michael</b>, porque no hay ningún número válido o falta el correo o el nombre principal.</p>
+        <p className="text-sm">{conAvisoContacto} caso(s) quedarán <b>Sin validación de datos de contacto</b> y se enviará un aviso a <b>Marbel y Michael</b>, porque no hay ningún número válido o falta el correo o el nombre principal.</p>
         <p className="mt-2 text-xs text-tinta-tenue">Queda en la trazabilidad. Esta versión de pruebas no transmite correos reales.</p>
       </Modal>
     </div>

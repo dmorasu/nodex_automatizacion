@@ -6,6 +6,8 @@ import * as S from '../../services/activos/inmuebles/servicio'
 import * as Cargue from '../../services/activos/inmuebles/cargue'
 import * as Completos from '../../services/activos/inmuebles/completos'
 import * as Coordinacion from '../../services/activos/inmuebles/coordinacion'
+import * as Archivos from '../../services/activos/inmuebles/archivos'
+import * as Notificaciones from '../../services/activos/inmuebles/envios'
 
 // =====================================
 // API DE FINALIZACIONES LEASING INMUEBLES (/api/activos/inmuebles)
@@ -53,7 +55,24 @@ export const InmueblesController = {
   mercurio: atender((ctx, req) => S.revisarMercurio(ctx, usuarioId(req), codigo(req), cuerpo(req))),
   prg: atender((ctx, req) => S.agregarPrg(ctx, usuarioId(req), codigo(req), cuerpo(req).prg)),
   reasignar: atender((ctx, req) => S.reasignar(ctx, usuarioId(req), codigo(req), cuerpo(req))),
-  documento: atender((ctx, req) => S.registrarDocumento(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
+  documento: atender((ctx, req) => Archivos.subirDocumentoCaso(ctx, usuarioId(req), codigo(req), cuerpo(req).tipo,
+    req.file ? { buffer: req.file.buffer, nombre: Buffer.from(req.file.originalname, 'latin1').toString('utf8') } : undefined), 201),
+  // El archivo sale por la API (no hay enlaces públicos a Azure) y queda registrado quién lo descargó
+  archivoDocumento: async (req: Request, res: Response) => {
+    try {
+      const ctx = await contextoDe(req)
+      if (!ctx.general && !ctx.usuario) throw new ErrorGastos('No tiene perfil en Finalizaciones Leasing Inmuebles', 403)
+      const a = await Archivos.descargarDocumentoCaso(ctx, req.usuario.id, codigo(req), String(req.params.docId).slice(0, 120), req.ip ?? null)
+      const modo = req.query.descargar ? 'attachment' : 'inline'
+      res.setHeader('Content-Type', a.tipo)
+      res.setHeader('Content-Disposition', `${modo}; filename*=UTF-8''${encodeURIComponent(a.nombre)}`)
+      res.setHeader('Cache-Control', 'private, no-store')
+      res.send(a.contenido)
+    } catch (error) {
+      responderError(res, error)
+    }
+  },
+  notificaciones: atender((ctx, req) => Notificaciones.estadoCorreosCaso(ctx, codigo(req))),
   revisarDocumento: atender((ctx, req) => S.revisarDocumento(ctx, usuarioId(req), codigo(req), String(req.params.docId).slice(0, 120), cuerpo(req))),
   ausencias: atender(ctx => S.listarAusencias(ctx)),
   registrarAusencia: atender((ctx, req) => S.registrarAusencia(ctx, req.usuario.id, cuerpo(req)), 201),

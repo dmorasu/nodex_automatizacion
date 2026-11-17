@@ -100,7 +100,7 @@ export interface Ctx {
   // prototipo varias pantallas las llaman sin esperar el resultado)
   actualizarDatos: (codigo: string, patch: Partial<Caso>, resumen: string) => Promise<boolean>
   reasignar: (codigo: string, nuevoId: string | null, motivo: string) => Promise<boolean>
-  subirDocumento: (codigo: string, doc: Omit<Documento, "id">) => Promise<boolean>
+  subirDocumento: (codigo: string, tipo: string, archivo: File) => Promise<boolean>
   revisarDocumento: (codigo: string, docId: string, estado: Documento["estado"], obs?: string, checklist?: Record<string, boolean>) => Promise<boolean>
 }
 
@@ -384,8 +384,12 @@ export function ProveedorDatos({ yo, children }: { yo: Yo, children: React.React
   }), [avisando, refrescar])
 
   // El archivo llega en la etapa 3: por ahora se registra el documento (tipo, nombre y tamaño)
-  const subirDocumento = useCallback((codigo: string, doc: Omit<Documento, "id">) => avisando(async () => {
-    await api(`/casos/${encodeURIComponent(codigo)}/documentos`, { method: "POST", json: { tipo: doc.tipo, nombreArchivo: doc.nombreArchivo, tamanoKb: doc.tamanoKb } })
+  // El archivo sube al servidor (Azure, carpeta del contrato); el servidor pone versión, fecha y estado
+  const subirDocumento = useCallback((codigo: string, tipo: string, archivo: File) => avisando(async () => {
+    const datos = new FormData()
+    datos.append("tipo", tipo)
+    datos.append("archivo", archivo)
+    await api(`/casos/${encodeURIComponent(codigo)}/documentos`, { method: "POST", body: datos })
     await refrescar([codigo])
   }), [avisando, refrescar])
 

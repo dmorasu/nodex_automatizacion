@@ -3,6 +3,7 @@ import { db } from '../../../config/db'
 import ActivosCasos from '../../../models/activos/casos'
 import ActivosGestiones from '../../../models/activos/gestiones'
 import ActivosDocumentos from '../../../models/activos/documentos'
+import { archivoDeDocumento } from './rutaArchivo'
 import ActivosActividades from '../../../models/activos/actividades'
 import ActivosInmContratos from '../../../models/activos/inmContratos'
 import ActivosInmPrg from '../../../models/activos/inmPrg'
@@ -124,7 +125,9 @@ export const siguienteCodigo = async (lineaId: number, transaction: Transaction)
 
 const sinPesados = ({ gestiones: _g, documentos: _d, ...resto }: Caso) => resto
 // En la versión de pruebas el documento podía traer el archivo en base64: en la base nunca
-const documentoParaGuardar = ({ dataUrl: _u, archivoKey: _k, ...resto }: Documento) => resto
+// dataUrl era del navegador del prototipo; archivoKey solo se guarda si es de Azure (etapa 3)
+const documentoParaGuardar = ({ dataUrl: _u, archivoKey, ...resto }: Documento) =>
+  (archivoDeDocumento({ archivoKey }) ? { ...resto, archivoKey } : resto)
 
 export const filaCaso = async (lineaId: number, c: Caso, actividades: Map<string, number>, transaction: Transaction) => ({
   lineaId,
@@ -182,6 +185,9 @@ const filaDocumento = (casoId: number, d: Documento) => ({
   observacion: d.observacion ?? null,
   revisadoPor: idDeNodex(d.revisadoPor ?? null),
   fechaRevision: d.fechaRevision ? new Date(d.fechaRevision) : null,
+  rutaDirectorio: archivoDeDocumento(d)?.rutaDirectorio ?? null,
+  nombreAzure: archivoDeDocumento(d)?.nombreAzure ?? null,
+  tipoMime: archivoDeDocumento(d)?.tipoMime ?? null,
   datos: documentoParaGuardar(d)
 })
 

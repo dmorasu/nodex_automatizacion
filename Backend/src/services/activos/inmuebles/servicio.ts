@@ -12,7 +12,8 @@ import { aplicarCambio, type CambioConfig } from './lib/datos/configuracion'
 import { registrarComercial } from './lib/datos/catalogos'
 import { ACT } from './lib/dominio/actividades'
 import type { Caso, EstadoDocumento } from './lib/dominio/tipos'
-import { ejecutar, type OpEntrada } from './ejecutar'
+import { ejecutar, LLAVE_CANDADO, type OpEntrada } from './ejecutar'
+import { marcarCambioAplicado, sincronizarInmuebles } from './configuracion'
 import { hermanosDe } from './reductor'
 import { leerCasosPorId } from './persistencia'
 import { refrescarDerivados } from './derivados'
@@ -213,19 +214,6 @@ export const reasignar = async (ctx: Contexto, usuarioId: string, codigo: string
   return ejecutar({ t: 'reasignar', codigo, nuevoId: nuevo, usuarioId, motivo, fecha: hoy() })
 }
 
-// Registro del documento (el archivo en Azure llega en la etapa 3)
-export const registrarDocumento = async (ctx: Contexto, usuarioId: string, codigo: string, cuerpo: Record<string, unknown>) => {
-  const tipo = String(cuerpo.tipo ?? '')
-  exigirCargarDocumento(ctx, tipo)
-  const nombreArchivo = typeof cuerpo.nombreArchivo === 'string' ? cuerpo.nombreArchivo.trim().slice(0, 255) : ''
-  if (!nombreArchivo) throw new ErrorGastos('Indique el nombre del archivo')
-  const tamanoKb = Math.max(0, Math.round(Number(cuerpo.tamanoKb) || 0))
-  if (tamanoKb > 10 * 1024) throw new ErrorGastos('El archivo puede pesar máximo 10 MB')
-  return ejecutar({ t: 'doc', codigo, doc: { id: nuevoId('d'), tipo, nombreArchivo, tamanoKb, origen: 'GPA', cargadoPor: usuarioId, fechaCarga: hoy(), estado: 'POR REVISAR' } }, undefined, (_op, casos) => {
-    exigirAcceso(ctx, unCaso(casos, codigo), 'gestion')
-  })
-}
-
 const ESTADOS_REVISION: EstadoDocumento[] = ['POR REVISAR', 'REVISADO', 'FALTA', 'RECHAZADO']
 export const revisarDocumento = async (ctx: Contexto, usuarioId: string, codigo: string, docId: string, cuerpo: Record<string, unknown>) => {
   const estado = cuerpo.estado as EstadoDocumento
@@ -303,9 +291,13 @@ export const guardarCambioConfig = async (ctx: Contexto, porId: number, cuerpo: 
   const resumen = typeof cuerpo.resumen === 'string' ? cuerpo.resumen.slice(0, 500) : null
   const area = typeof cuerpo.area === 'string' ? cuerpo.area.slice(0, 40) : null
   return db.transaction(async transaction => {
+    // El candado de Inmuebles: dos cambios a la vez (o un cambio y una acción) no se cruzan
+    await db.query('SELECT pg_advisory_xact_lock(:llave)', { replacements: { llave: LLAVE_CANDADO }, transaction })
+    await sincronizarInmuebles(transaction)
     const fila = await ActivosCambiosConfig.create({ lineaId: ctx.lineaId, tipo: 'config', area, cambio, resumen, porId }, { transaction })
     // Si las reglas rechazan el cambio, no queda guardado
     aplicarCambio(cambio)
+    marcarCambioAplicado(fila.id)
     await sincronizarActividadesInmuebles(transaction)
     return fila
   })

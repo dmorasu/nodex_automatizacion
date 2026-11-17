@@ -162,7 +162,7 @@ function Repositorio() {
                   <td className="px-3 py-1.5 text-xs">{TIPO_DOC[doc.tipo] ? ETAPA_CORTA[TIPO_DOC[doc.tipo].etapa] : ''}</td>
                   <td className="px-3 py-1.5 text-xs">{doc.origen === 'PORTAL' ? 'Locatario (portal)' : nombreUsuario(doc.cargadoPor)}</td>
                   <td className="px-3 py-1.5"><Pildora className={DOC_ESTILO[doc.estado]}>{DOC_TXT[doc.estado]}</Pildora></td>
-                  <td className="px-3 py-1.5 text-right"><span className="text-xs"><EnlacesArchivo doc={doc} /></span></td>
+                  <td className="px-3 py-1.5 text-right"><span className="text-xs"><EnlacesArchivo doc={doc} codigo={caso.codigo} /></span></td>
                 </tr>
               ))}
             </tbody>

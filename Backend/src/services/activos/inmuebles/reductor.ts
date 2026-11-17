@@ -30,7 +30,7 @@ import { sumarHabiles } from './lib/dominio/calendario';
 import { clasificarPorCitaFirma, clasificarPorDocumento, clasificarPorRevision, type ClasificacionEvento } from './lib/dominio/clasificacion';
 import { celularValido, diagnosticoContacto, fijoValido } from './lib/dominio/contactabilidad';
 import { asegurarAsignacion, cargaPorUsuario, crearCaso, nuevoId, reasignar as reasignarCaso, registrarGestion, esJuridico, prgActual, tipoMotivo, type DatosNuevoCaso, type EntradaGestion } from './lib/dominio/motor';
-import type { Actividad, AlertaActualizacion, Ausencia, Caso, Comercial, Documento, Etapa, Grupo, Horario, MetaMensual, MovimientoEquipo, Usuario } from './lib/dominio/tipos';
+import type { Actividad, AlertaActualizacion, Ausencia, Caso, Comercial, Documento, Etapa, Gestion, Grupo, Horario, MetaMensual, MovimientoEquipo, Usuario } from './lib/dominio/tipos';
 import { resolverDudas, type DecisionFecha } from './lib/datos/coherencia-fechas';
 import { COM, quitarComercialesMigrados, registrarComercial, tarifaPara, USUARIOS, NOTARIAS } from './lib/datos/catalogos';
 import { aplicarCambio, type AreaConfig, type CambioConfig } from './lib/datos/configuracion';
@@ -66,6 +66,9 @@ export type Op =
   | { t: 'consulta'; c: ConsultaPortal }
   | { t: 'portal-solicitud'; codigo: string; s: NonNullable<Caso['solicitudPortal']> }
   | { t: 'portal-avisos'; codigo: string; a: NonNullable<Caso['avisosPortal']> }
+  /** NODEX (no está en el prototipo): nota de la plataforma —recordatorio automático o correo rebotado—.
+   *  Queda como gestión automática: se ve en la trazabilidad y no cuenta como seguimiento de la analista. */
+  | { t: 'sistema'; codigo: string; comentario: string; fechaHora: string; interno?: boolean; notificacion?: Gestion['notificacion'] }
   | { t: 'ausencia'; a: Ausencia }
   | { t: 'ausencia-fin'; id: string; fecha: string }
   | { t: 'usuario-nuevo'; u: Usuario }
@@ -303,6 +306,12 @@ export const aplicar = (m: Mundo, op: Op): Mundo => {
         // (Las consultas jurídicas no mueven la agenda de la analista: van a la cola del equipo jurídico.)
         if (op.s.dia && tipo === 'ANALISTA') { c.llamadaAgendada = { fecha: op.s.dia, franja: op.s.franja.split(' (')[0], nota: `${op.s.motivo} · tel. ${op.s.telefono}`, porId: 'portal', registrada: op.s.fecha.slice(0, 10), origen: 'PORTAL' }; c.agenda = [...(c.agenda ?? []), { ...c.llamadaAgendada, estado: 'PENDIENTE' }]; }
         c.gestiones.push({ id: nuevoId('g'), fecha: op.s.fecha, usuarioId: 'portal', comentario: `El locatario pidió que lo contacten${tipo === 'JURIDICA' ? ' del área jurídica (abogada)' : ''}${op.s.dia ? ` el ${op.s.dia.split('-').reverse().join('-')}` : ''} (${op.s.franja}) al ${op.s.telefono}. Motivo: ${op.s.motivo}`, actividadAnterior: null, actividadNueva: null, origen: 'PORTAL' });
+        return c;
+      });
+    case 'sistema':
+      return conCaso(m, op.codigo, (x) => {
+        const c = structuredClone(x);
+        c.gestiones.push({ id: nuevoId('g'), fecha: op.fechaHora, fechaReal: op.fechaHora.slice(0, 10), usuarioId: 'sistema', comentario: op.comentario, actividadAnterior: null, actividadNueva: null, origen: 'SISTEMA', automatica: true, interno: op.interno, notificacion: op.notificacion });
         return c;
       });
     case 'portal-avisos':

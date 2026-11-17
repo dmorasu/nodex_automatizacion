@@ -54,7 +54,7 @@ export default async function AdministracionPage({ searchParams }: { searchParam
             aria-current={p.id === pestana ? "page" : undefined}
             className={clsx(
               "-mb-px border-b-2 px-4 py-2.5 text-xs font-semibold transition",
-              p.id === pestana ? "border-rose-500 text-rose-700" : "border-transparent text-slate-500 hover:text-slate-700"
+              p.id === pestana ? "border-cyan-500 text-cyan-700" : "border-transparent text-slate-500 hover:text-slate-700"
             )}
           >
             {p.nombre}

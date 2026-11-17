@@ -1,6 +1,6 @@
 import Image from "next/image"
 
-// Logo de Nodex Gestión de Activos: el de Nodex Gastos llevado al coral, con el edificio en lugar
+// Logo de Nodex Gestión de Activos: el de Nodex Gastos llevado al turquesa, con el edificio en lugar
 // de la billetera (public/nodexactivos.png, fondo blanco)
 export default function LogoActivos({ grande = false }: { grande?: boolean }) {
   return (

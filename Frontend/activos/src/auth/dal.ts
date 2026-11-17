@@ -13,14 +13,17 @@ export const obtenerSesion = cache(async () => {
   const token = (await cookies()).get(NOMBRE_COOKIE)?.value
   if (!token) redirect("/auth/login")
 
+  // Backend apagado o reiniciándose: el fetch falla sin respuesta
   const req = await fetch(`${process.env.API_URL}/activos/me`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store"
-  })
+  }).catch(() => null)
+  if (!req) redirect("/no-disponible")
 
   if (req.status === 401) redirect("/auth/login")
-  // 503: el módulo está apagado o falló al arrancar; 404: el backend no tiene el módulo montado
-  if (!req.ok) throw new Error("Nodex Gestión de Activos no está disponible en este momento")
+  // 503: el backend está arrancando o el módulo falló al prepararse; 404: el módulo no está montado.
+  // Se muestra una pantalla para reintentar en vez de romper la página
+  if (!req.ok) redirect("/no-disponible")
 
   const resultado = SesionSchema.safeParse(await req.json())
   if (!resultado.success) redirect("/auth/login")

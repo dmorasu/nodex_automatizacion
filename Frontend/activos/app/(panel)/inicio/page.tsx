@@ -21,12 +21,12 @@ export default async function InicioPage() {
     <div className="space-y-8">
 
       {/* SALUDO */}
-      <section className="aparecer relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#fb923c] via-[#f43f5e] to-[#be123c] px-6 py-7 text-white shadow-lg">
+      <section className="aparecer relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#5eead4] via-[#06b6d4] to-[#0e7490] px-6 py-7 text-white shadow-lg">
         <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-orange-200/20 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-teal-200/20 blur-3xl" aria-hidden="true" />
 
         <div className="relative">
-          <p className="text-xs font-medium capitalize text-rose-50/80">{hoy}</p>
+          <p className="text-xs font-medium capitalize text-cyan-50/80">{hoy}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{saludo()}, {primerNombre}</h1>
 
           {sesion.roles.length > 0 && (
@@ -68,7 +68,7 @@ export default async function InicioPage() {
                 {linea.perfiles.length > 0 && (
                   <div className="relative mt-3 flex flex-wrap gap-1.5">
                     {linea.perfiles.map(perfil => (
-                      <span key={perfil} className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activa ? "border-rose-100 bg-rose-50 text-rose-700" : "border-slate-200 bg-slate-50 text-slate-400"}`}>
+                      <span key={perfil} className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activa ? "border-cyan-100 bg-cyan-50 text-cyan-700" : "border-slate-200 bg-slate-50 text-slate-400"}`}>
                         {NOMBRES_PERFIL_LINEA[perfil as PerfilLinea] ?? perfil}
                       </span>
                     ))}
@@ -82,7 +82,7 @@ export default async function InicioPage() {
                 key={linea.id}
                 href={`/lineas/${linea.codigo.toLowerCase()}`}
                 style={retraso}
-                className={`aparecer group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 ${borde}`}
+                className={`aparecer group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${borde}`}
               >
                 {contenido}
               </Link>

@@ -9,9 +9,9 @@ export default function AuthLayout({
     <div className="min-h-screen lg:grid lg:grid-cols-2 bg-slate-50">
 
       {/* PANEL IZQUIERDO */}
-      <div className="relative hidden lg:flex min-h-screen overflow-hidden bg-gradient-to-br from-orange-400 via-rose-500 to-rose-800">
+      <div className="relative hidden lg:flex min-h-screen overflow-hidden bg-gradient-to-br from-teal-300 via-cyan-500 to-cyan-800">
         <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-40 left-1/3 w-[450px] h-[450px] rounded-full bg-orange-200/20 blur-3xl" />
+        <div className="absolute -bottom-40 left-1/3 w-[450px] h-[450px] rounded-full bg-teal-200/20 blur-3xl" />
 
         <div className="relative z-10 w-full flex flex-col items-center justify-center px-12">
           {/* El logo tiene fondo blanco: va en una tarjeta blanca sobre el degradado */}

@@ -13,9 +13,9 @@ export const ICONOS_LINEA: Record<string, LucideIcon> = {
 }
 
 // Colores de las tarjetas, en orden de la línea. Las clases van completas (Tailwind solo genera
-// las que lee literalmente); la primera es el coral de la app
+// las que lee literalmente); la primera es el turquesa de la app
 export const ASPECTOS_LINEA = [
-  { fondo: "from-orange-400 to-rose-600", sombra: "shadow-rose-500/30", borde: "hover:border-rose-300", halo: "bg-rose-400" },
+  { fondo: "from-teal-300 to-cyan-600", sombra: "shadow-cyan-500/30", borde: "hover:border-cyan-300", halo: "bg-cyan-400" },
   { fondo: "from-amber-400 to-orange-600", sombra: "shadow-orange-500/30", borde: "hover:border-orange-300", halo: "bg-orange-400" },
   { fondo: "from-pink-400 to-fuchsia-600", sombra: "shadow-pink-500/30", borde: "hover:border-pink-300", halo: "bg-pink-400" },
   { fondo: "from-violet-400 to-purple-600", sombra: "shadow-violet-500/30", borde: "hover:border-violet-300", halo: "bg-violet-400" },

@@ -17,7 +17,7 @@ export default async function LineaPage({ params }: { params: Promise<{ codigo: 
 
   return (
     <div className="space-y-6">
-      <Link href="/inicio" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-rose-600">
+      <Link href="/inicio" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-cyan-600">
         <ArrowLeft size={14} />
         Líneas de negocio
       </Link>

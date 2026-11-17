@@ -13,9 +13,9 @@ export default function MenuUsuario({ sesion }: { sesion: Sesion }) {
       <PopoverButton className="
         flex items-center gap-2 h-10 px-3 rounded-lg border border-slate-200 bg-white
         text-xs text-slate-600 shadow-sm transition
-        hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-rose-100
+        hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-cyan-100
       ">
-        <CircleUser size={18} className="text-rose-600" />
+        <CircleUser size={18} className="text-cyan-600" />
         <span className="hidden sm:inline max-w-[160px] truncate">{sesion.nombreUsuario}</span>
       </PopoverButton>
 
@@ -30,7 +30,7 @@ export default function MenuUsuario({ sesion }: { sesion: Sesion }) {
           {sesion.roles.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {sesion.roles.map(rol => (
-                <span key={rol} className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-100 text-[10px] font-semibold text-rose-700">
+                <span key={rol} className="px-2 py-0.5 rounded-full bg-cyan-50 border border-cyan-100 text-[10px] font-semibold text-cyan-700">
                   {NOMBRES_PERFIL_GENERAL[rol] ?? rol}
                 </span>
               ))}

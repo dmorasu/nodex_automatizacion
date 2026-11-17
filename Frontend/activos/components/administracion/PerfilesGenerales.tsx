@@ -79,14 +79,14 @@ export default function PerfilesGenerales({ usuarios, usuarioActualId }: { usuar
                       // Nadie se quita a sí mismo el perfil de Administrador (el servidor también lo impide)
                       const fijo = usuario.id === usuarioActualId && perfil === ADMIN
                       return (
-                        <span key={perfil} className="inline-flex items-center gap-1 rounded-full border border-rose-100 bg-rose-50 py-0.5 pl-2 pr-1 text-[10px] font-semibold text-rose-700">
+                        <span key={perfil} className="inline-flex items-center gap-1 rounded-full border border-cyan-100 bg-cyan-50 py-0.5 pl-2 pr-1 text-[10px] font-semibold text-cyan-700">
                           {NOMBRES_PERFIL_GENERAL[perfil] ?? perfil}
                           {!fijo && (
                             <button
                               type="button"
                               disabled={guardando}
                               onClick={() => guardar(usuario, usuario.perfilesGenerales.filter(p => p !== perfil), "Perfil quitado")}
-                              className="rounded-full p-0.5 text-rose-400 hover:bg-rose-100 hover:text-rose-700"
+                              className="rounded-full p-0.5 text-cyan-400 hover:bg-cyan-100 hover:text-cyan-700"
                               aria-label={`Quitar ${NOMBRES_PERFIL_GENERAL[perfil]} a ${usuario.nombreUsuario}`}
                             >
                               <X size={11} />

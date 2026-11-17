@@ -10,7 +10,7 @@ import { conservarCampos } from "@/src/lib/formularios"
 const claseInput = `
   w-full h-10 px-3 rounded-md border border-slate-200 bg-white
   text-xs text-slate-700 placeholder:text-slate-300 outline-none transition
-  focus:border-rose-400 focus:ring-2 focus:ring-rose-100
+  focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100
 `
 
 const claseLabel = "flex items-center gap-2 text-xs font-semibold text-slate-600"
@@ -24,9 +24,9 @@ function BotonIngresar() {
       disabled={pending}
       className="
         w-full h-10 flex items-center justify-center gap-2 rounded-md shadow-sm
-        bg-rose-600 text-white text-xs font-semibold transition
-        hover:bg-rose-700 disabled:opacity-60
-        focus:outline-none focus:ring-2 focus:ring-rose-200
+        bg-cyan-600 text-white text-xs font-semibold transition
+        hover:bg-cyan-700 disabled:opacity-60
+        focus:outline-none focus:ring-2 focus:ring-cyan-200
       "
     >
       <LogIn size={15} />
@@ -47,7 +47,7 @@ export default function LoginForm() {
 
       <div className="space-y-2">
         <label htmlFor="correoUsuario" className={claseLabel}>
-          <Mail size={14} className="text-rose-500" />
+          <Mail size={14} className="text-cyan-500" />
           Correo electrónico
         </label>
         <input
@@ -62,7 +62,7 @@ export default function LoginForm() {
 
       <div className="space-y-2">
         <label htmlFor="contrasena" className={claseLabel}>
-          <LockKeyhole size={14} className="text-rose-500" />
+          <LockKeyhole size={14} className="text-cyan-500" />
           Contraseña
         </label>
         <input

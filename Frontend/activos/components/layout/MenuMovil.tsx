@@ -48,10 +48,10 @@ export default function MenuMovil({ enlaces, accesos }: { enlaces: Enlace[], acc
                         aria-current={activo ? "page" : undefined}
                         className={clsx(
                           "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition",
-                          activo ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-slate-50"
+                          activo ? "bg-cyan-50 text-cyan-700" : "text-slate-600 hover:bg-slate-50"
                         )}
                       >
-                        <Icono size={18} className={activo ? "text-rose-600" : "text-slate-400"} />
+                        <Icono size={18} className={activo ? "text-cyan-600" : "text-slate-400"} />
                         {nombre}
                       </Link>
                     </li>

@@ -88,10 +88,10 @@ Están en la sección 1 del diseño. Las más importantes:
   - OCR después.
 - **Primera entrega:** completa (operativa, coordinador, banco y portal del locatario).
 - **Apps viejas:** `apiInmuebles`/`NodexInmuebles` y `ApiVehiculos`/`NodexVehiculos` se reemplazan sin migrar.
-- **Color: coral.**
-  - Tailwind `rose` como color principal, con acento `orange`.
-  - Degradado del saludo y de la franja de los correos: `#fb923c → #f43f5e → #be123c`.
-  - Ícono «N» en coral, como los de las otras apps.
+- **Color: turquesa** (cambió del coral el 2026-11-16: al usuario no le gustó el naranja).
+  - Tailwind `cyan` como color principal, con acento `teal`.
+  - Degradado del saludo y de la franja de los correos: `#5eead4 → #06b6d4 → #0e7490`.
+  - Ícono «N» en turquesa, como los de las otras apps.
   - Diseño: el de siempre de Nodex (menú arriba con íconos, saludo con degradado, tarjetas de colores), **sin textos de ayuda**.
 
 ## Siguiente paso: etapa 0 (sección 7 del diseño)
@@ -128,7 +128,7 @@ Luego viene la **etapa 1**: la app `Frontend/activos` con login, portada de lín
 2. [x] Administración de líneas, perfiles por línea y perfiles generales.
 3. [x] API `/me`, `/mis-lineas`, `/lineas`, `/lineas/:id/perfiles`, `/usuarios`, `/catalogos` y `requierePerfilLinea`.
 4. [ ] Verla en el navegador (aspecto, celular, guardar desde los formularios).
-5. [x] Logo, ícono y favicon en coral a partir de los de Gastos (edificio en lugar de la billetera).
+5. [x] Logo, ícono y favicon en turquesa a partir de los de Gastos (edificio en lugar de la billetera).
 6. [ ] Operación y banco de cada línea (los llena el Administrador en la app).
 
 Para probarla aquí: backend de esta carpeta en el 4100 con `MODULO_ACTIVOS=si` y `cd Frontend/activos && npm run dev`. `next dev` crea `AGENTS.md`: borrarlo.

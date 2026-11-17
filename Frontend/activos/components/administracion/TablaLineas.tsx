@@ -58,7 +58,7 @@ export default function TablaLineas({ lineas, catalogos, esAdministrador }: Prop
                   <td className="px-4 py-3 text-slate-500">{linea.orden}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
-                      <IconoLinea icono={linea.icono} size={16} className="shrink-0 text-rose-500" />
+                      <IconoLinea icono={linea.icono} size={16} className="shrink-0 text-cyan-500" />
                       <div>
                         <p className="font-semibold text-slate-700">{linea.nombre}</p>
                         <p className="text-[10px] text-slate-400">{linea.codigo}</p>
@@ -77,7 +77,7 @@ export default function TablaLineas({ lineas, catalogos, esAdministrador }: Prop
                     <button
                       type="button"
                       onClick={() => setAbierta(linea)}
-                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 font-semibold text-rose-600 hover:bg-rose-50"
+                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 font-semibold text-cyan-600 hover:bg-cyan-50"
                     >
                       <Pencil size={13} />
                       Editar

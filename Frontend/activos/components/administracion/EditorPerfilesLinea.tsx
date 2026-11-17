@@ -144,7 +144,7 @@ export default function EditorPerfilesLinea({ lineas, datos, usuarios }: Props) 
                   <p className="text-[10px] text-slate-400">{fila.correo}</p>
                 </td>
                 <td className="px-4 py-2.5">
-                  <span className="rounded-full border border-rose-100 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                  <span className="rounded-full border border-cyan-100 bg-cyan-50 px-2 py-0.5 text-[10px] font-semibold text-cyan-700">
                     {NOMBRES_PERFIL_LINEA[fila.perfil]}
                   </span>
                 </td>

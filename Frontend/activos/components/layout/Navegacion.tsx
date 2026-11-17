@@ -30,7 +30,7 @@ export default function Navegacion({ enlaces }: { enlaces: Enlace[] }) {
             aria-current={activo ? "page" : undefined}
             className={clsx(
               "flex items-center gap-1.5 px-2.5 py-2 rounded-md text-xs font-medium whitespace-nowrap transition",
-              activo ? "bg-rose-50 text-rose-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+              activo ? "bg-cyan-50 text-cyan-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"
             )}
           >
             <Icono size={15} />

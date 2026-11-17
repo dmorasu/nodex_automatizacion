@@ -156,10 +156,10 @@ export default function SelectBuscable({ children, value, defaultValue, onChange
             <ComboboxOption
               value={opcion}
               disabled={opcion.deshabilitada}
-              className="group flex cursor-pointer items-center gap-2 px-3 py-1.5 text-slate-700 data-[disabled]:cursor-not-allowed data-[focus]:bg-rose-50 data-[focus]:text-rose-800 data-[disabled]:opacity-40"
+              className="group flex cursor-pointer items-center gap-2 px-3 py-1.5 text-slate-700 data-[disabled]:cursor-not-allowed data-[focus]:bg-cyan-50 data-[focus]:text-cyan-800 data-[disabled]:opacity-40"
             >
               <span className={`flex-1 ${opcion.valor === "" ? "text-slate-400" : ""}`}>{opcion.texto}</span>
-              <Check size={13} className="invisible shrink-0 text-rose-600 group-data-[selected]:visible" />
+              <Check size={13} className="invisible shrink-0 text-cyan-600 group-data-[selected]:visible" />
             </ComboboxOption>
           </Fragment>
         ))}

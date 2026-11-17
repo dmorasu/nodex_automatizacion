@@ -63,7 +63,7 @@ function PorRevisar() {
                 <li key={caso.codigo + doc.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <Icon n="file" className="h-5 w-5 text-amber-600" />
                   <div className="min-w-[260px] flex-1">
-                    <div className="text-sm font-medium">{t?.nombre ?? doc.tipo} <span className="text-[11px] font-normal text-tinta-tenue">· {t ? ETAPA_CORTA[t.etapa] : ''} · checklist de {t?.criterios.length || 2} puntos</span></div>
+                    <div className="text-xs font-medium">{t?.nombre ?? doc.tipo} <span className="text-[11px] font-normal text-tinta-tenue">· {t ? ETAPA_CORTA[t.etapa] : ''} · checklist de {t?.criterios.length || 2} puntos</span></div>
                     <div className="text-xs text-tinta-suave"><Link href={`/inmuebles/caso?id=${caso.codigo}&tab=docs`} className="font-semibold text-primario hover:underline">Contrato {caso.contratos[0]}</Link> · {prgActual(caso)} · {caso.locatario} · {ACT[caso.actividadId].nombre}</div>
                     <div className="text-[11px] text-tinta-tenue">{doc.nombreArchivo} · {doc.origen === 'PORTAL' ? 'locatario (portal)' : nombreUsuario(doc.cargadoPor)} · {fmt(doc.fechaCarga.slice(0, 10))}</div>
                     {doc.prerevision && <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs"><PildoraPre p={doc.prerevision} /><span className="text-tinta-suave">{doc.prerevision.motivo}</span></div>}
@@ -100,14 +100,14 @@ function PorCargar() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Selector value={etapa} onChange={(e) => setEtapa(e.target.value)} className="w-60"><option value="">Todas las etapas</option>{ETAPAS.map((e) => <option key={e} value={e}>{e}</option>)}</Selector>
-        <span className="text-sm text-tinta-suave"><b className="text-tinta">{total}</b> documentos obligatorios por cargar en <b className="text-tinta">{filas.length}</b> {usuario?.rol === 'COORDINADOR' ? 'casos' : 'casos tuyos'}.</span>
+        <span className="text-xs text-tinta-suave"><b className="text-tinta">{total}</b> documentos obligatorios por cargar en <b className="text-tinta">{filas.length}</b> {usuario?.rol === 'COORDINADOR' ? 'casos' : 'casos tuyos'}.</span>
       </div>
       <Tarjeta cuerpo="p-0">
         {filas.length ? (
           <ul className="divide-y divide-borde-suave">
             {filas.slice(0, 80).map(({ caso, tipos }) => (
               <li key={caso.codigo} className="px-4 py-3">
-                <div className="mb-1.5 text-sm"><Link href={`/inmuebles/caso?id=${caso.codigo}&tab=docs`} className="font-semibold text-primario hover:underline">Contrato {caso.contratos[0]}</Link> <span className="text-tinta-suave">· {prgActual(caso)}</span> <span className="text-tinta-suave">· {caso.locatario} · {ACT[caso.actividadId].nombre}</span></div>
+                <div className="mb-1.5 text-xs"><Link href={`/inmuebles/caso?id=${caso.codigo}&tab=docs`} className="font-semibold text-primario hover:underline">Contrato {caso.contratos[0]}</Link> <span className="text-tinta-suave">· {prgActual(caso)}</span> <span className="text-tinta-suave">· {caso.locatario} · {ACT[caso.actividadId].nombre}</span></div>
                 <div className="flex flex-wrap gap-2">
                   {tipos.map((t) => <span key={t.id} className="inline-flex items-center gap-2 rounded-lg border border-borde px-2 py-1 text-xs">{t.nombre}{t.carga.includes('LOCATARIO') ? <span className="text-tinta-tenue">(lo envía el locatario)</span> : null}<CargarDocumento caso={caso} tipo={t.id} compacto /></span>)}
                 </div>
@@ -151,7 +151,7 @@ function Repositorio() {
       </div>
       <Tarjeta cuerpo="p-0" titulo={`${miles(filas.length)} documentos`}>
         <div className="max-h-[560px] overflow-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead className="sticky top-0 bg-fondo text-left text-xs text-tinta-suave"><tr>{['Fecha', 'Caso', 'Documento', 'Etapa', 'Cargó', 'Estado', ''].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>
               {filas.slice(0, ver).map(({ caso, doc }) => (
@@ -167,7 +167,7 @@ function Repositorio() {
               ))}
             </tbody>
           </table>
-          {filas.length > ver && <button onClick={() => setVer(ver + 200)} className="w-full border-t border-borde-suave py-2.5 text-sm font-medium text-primario hover:bg-fondo">Ver más ({filas.length - ver})</button>}
+          {filas.length > ver && <button onClick={() => setVer(ver + 200)} className="w-full border-t border-borde-suave py-2.5 text-xs font-medium text-primario hover:bg-fondo">Ver más ({filas.length - ver})</button>}
         </div>
       </Tarjeta>
     </div>
@@ -179,7 +179,7 @@ function Mapa() {
   return (
     <Tarjeta cuerpo="p-0" titulo="Mapa documental del proceso">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs">
           <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['Etapa', 'Documento', 'Se carga en', 'Carga', 'Revisa', 'Checklist'].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
           <tbody>
             {TIPOS_DOCUMENTO.filter((t) => t.id !== 'otro').map((t) => (

@@ -172,7 +172,7 @@ function Masiva() {
   const check = (v: boolean, set: (v: boolean) => void, t: string, d: string, dis = false) => (
     <label className={cx('flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2', v ? 'border-primario bg-primario-suave/50' : 'border-borde', dis && 'cursor-not-allowed opacity-50')}>
       <input type="checkbox" className="mt-0.5" checked={v} disabled={dis} onChange={(e) => set(e.target.checked)} />
-      <span><span className="block text-sm font-medium">{t}</span><span className="block text-[11px] text-tinta-tenue">{d}</span></span>
+      <span><span className="block text-xs font-medium">{t}</span><span className="block text-[11px] text-tinta-tenue">{d}</span></span>
     </label>
   );
 
@@ -183,16 +183,16 @@ function Masiva() {
         <div className="min-w-0 space-y-5">
           <Tarjeta titulo="1. Busca los casos">
             <div className="flex flex-col gap-3 md:flex-row">
-              <Area value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={'353507\n318-573080\nCOD415'} className="min-h-[96px] flex-1 font-mono text-sm" />
+              <Area value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={'353507\n318-573080\nCOD415'} className="min-h-[96px] flex-1 font-mono text-xs" />
               <div className="flex shrink-0 flex-col gap-2"><Boton icono="search" onClick={buscar}>Buscar</Boton>{texto && <Boton v="fantasma" onClick={() => { setTexto(''); setBuscado(''); setSel(new Set()); }}>Limpiar</Boton>}</div>
             </div>
-            {sinCoincidencia.length > 0 && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Sin coincidencia en tus casos activos: {sinCoincidencia.join(', ')}.</p>}
+            {sinCoincidencia.length > 0 && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Sin coincidencia en tus casos activos: {sinCoincidencia.join(', ')}.</p>}
           </Tarjeta>
           {!encontrados.length && (
             <Tarjeta titulo={`Contratos con más de un PRG · ${multiPrg.length}`} acciones={multiPrg.length > 0 && <Boton v="fantasma" onClick={() => agregarContratos(multiPrg.slice(0, verMulti).map((m) => m.contrato))}>Agregar los visibles</Boton>} cuerpo="p-0">
               {multiPrg.length ? (
                 <>
-                  <table className="w-full text-sm">
+                  <table className="w-full text-xs">
                     <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['Contrato', 'Locatario', 'PRG / casos', 'Actividades', ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
                     <tbody>{multiPrg.slice(0, verMulti).map((m) => (
                       <tr key={m.contrato} className="border-t border-borde-suave align-top">
@@ -204,7 +204,7 @@ function Masiva() {
                       </tr>
                     ))}</tbody>
                   </table>
-                  {multiPrg.length > verMulti && <button onClick={() => setVerMulti(verMulti + 20)} className="w-full border-t border-borde-suave py-2.5 text-sm font-medium text-primario hover:bg-fondo">Ver más ({multiPrg.length - verMulti})</button>}
+                  {multiPrg.length > verMulti && <button onClick={() => setVerMulti(verMulti + 20)} className="w-full border-t border-borde-suave py-2.5 text-xs font-medium text-primario hover:bg-fondo">Ver más ({multiPrg.length - verMulti})</button>}
                 </>
               ) : <Vacio titulo="No tienes contratos con varios PRG activos" icono="check" />}
             </Tarjeta>
@@ -212,7 +212,7 @@ function Masiva() {
           <Tarjeta titulo={`2. Elige los casos${encontrados.length ? ` · ${sel.size} de ${encontrados.length} seleccionados` : ''}`} acciones={encontrados.length > 0 && <div className="flex gap-2"><Boton v="fantasma" onClick={() => setSel(new Set(encontrados.map((c) => c.codigo)))}>Seleccionar todos</Boton>{sel.size > 0 && <Boton v="fantasma" onClick={() => setSel(new Set())}>Quitar selección</Boton>}</div>} cuerpo="p-0">
             {encontrados.length ? (
               <>
-                {actividades.length > 1 && <p className="flex items-center gap-2 border-b border-borde-suave bg-amber-50 px-4 py-2 text-sm text-amber-900"><Icon n="alert" className="h-4 w-4" />Los casos seleccionados están en {actividades.length} actividades distintas. Si cambias de actividad, todos quedarán en la misma.</p>}
+                {actividades.length > 1 && <p className="flex items-center gap-2 border-b border-borde-suave bg-amber-50 px-4 py-2 text-xs text-amber-900"><Icon n="alert" className="h-4 w-4" />Los casos seleccionados están en {actividades.length} actividades distintas. Si cambias de actividad, todos quedarán en la misma.</p>}
                 <TablaCasos casos={encontrados} seleccion={sel} onSeleccion={setSel} columnas={['codigo', 'prg', 'matricula', 'locatario', 'estado', 'actividad', 'responsable', 'analista', 'alerta']} porPagina={50} />
               </>
             ) : <Vacio titulo="Aún no hay casos" texto="Pega los contratos, matrículas o códigos y pulsa Buscar, o elige un contrato con varios PRG." icono="search" />}
@@ -251,7 +251,7 @@ function Masiva() {
               {pideDocs && <TipificarDocs casos={elegidos} valor={docsFinal} onCambio={setDocsSel} />}
               {pideIloc && <TipificarIlocalizado valor={ilocFinal} onCambio={setIlocSel} />}
               {pideEsc && <TipificarEscalado valor={escFinal} onCambio={setEscSel} hoy={hoy} sugerido={!escSel && !!escSugerido} enContacto={elegidos.every((c) => ACT[c.actividadId].etapa === 'CONTACTO CON EL LOCATARIO')} />}
-              {plantillaLote && <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-borde p-2.5 text-sm"><input type="checkbox" checked={notificarLote} onChange={(e) => setNotificarLote(e.target.checked)} /><span>Enviar Plantilla {plantillaLote} <span className="text-xs text-tinta-tenue">· un correo por contrato</span></span></label>}
+              {plantillaLote && <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-borde p-2.5 text-xs"><input type="checkbox" checked={notificarLote} onChange={(e) => setNotificarLote(e.target.checked)} /><span>Enviar Plantilla {plantillaLote} <span className="text-xs text-tinta-tenue">· un correo por contrato</span></span></label>}
               {cAct && act && (
                 <div className="rounded-lg bg-fondo p-3 text-xs text-tinta-suave">
                   Pasan a <b className="text-tinta">{ACT[act].nombre}</b> · responsable <b className="text-tinta">{RESPONSABLE_NOMBRE[ACT[act].responsable]}</b>{ACT[act].seguimiento != null && <> · próxima gestión <b className="text-tinta">{fmt(sumarHabiles(fecha, ACT[act].seguimiento!))}</b> (automática)</>}. Las fechas hito se registran solas.
@@ -266,7 +266,7 @@ function Masiva() {
               {observacionDe(elegidos[0] ?? null, '') && <div className="rounded-lg bg-fondo p-2.5 text-xs"><div className="mb-0.5 font-semibold text-tinta-suave">Quedará en la trazabilidad de cada caso:</div>{observacionDe(elegidos[0] ?? null, '')}</div>}
               <Campo etiqueta={observacionDe(null, '') ? 'Agregar un comentario (opcional)' : 'Comentario'} req={!observacionDe(null, '')}><Area value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Ej.: Se envía minuta a la notaría para los 3 PRG del contrato." /></Campo>
               <Visibilidad interno={interno} onCambio={setInterno} />
-              {cAct && act && <div className="rounded-lg border border-borde p-3 text-sm"><div className="text-xs font-medium text-tinta-tenue">Fecha del movimiento en Bizagi</div><Entrada type="date" className="mt-1 w-44" value={fB ?? ''} max={hoy} min={minBizagi || undefined} onChange={(e) => setFechaBizagi(e.target.value || null)} /><p className="mt-1 text-[11px] text-tinta-tenue">La fecha de la gestión es la de hoy y se registra sola.</p></div>}
+              {cAct && act && <div className="rounded-lg border border-borde p-3 text-xs"><div className="text-xs font-medium text-tinta-tenue">Fecha del movimiento en Bizagi</div><Entrada type="date" className="mt-1 w-44" value={fB ?? ''} max={hoy} min={minBizagi || undefined} onChange={(e) => setFechaBizagi(e.target.value || null)} /><p className="mt-1 text-[11px] text-tinta-tenue">La fecha de la gestión es la de hoy y se registra sola.</p></div>}
               
               <Boton className="w-full" icono="check" disabled={!listo} onClick={aplicar}>Aplicar a {elegidos.length || ''} {elegidos.length === 1 ? 'caso' : 'casos'}</Boton>
               {errorTip && elegidos.length > 0 && <p className="text-center text-[11px] text-ambar">{errorTip}</p>}
@@ -274,8 +274,8 @@ function Masiva() {
           </Tarjeta>
           {resultado && (
             <Tarjeta className="mt-4" titulo="Resultado">
-              {resultado.ok.length > 0 && <p className="text-sm text-green-800"><Icon n="check" className="mr-1 inline h-4 w-4" />{resultado.ok.length} gestionados{resultado.act ? ` (ahora en ${ACT[resultado.act].nombre})` : ''}{resultado.ok[0]?.startsWith('COD') && <>: {resultado.ok.map((c, i) => <span key={c}>{i > 0 && ', '}<Link href={`/inmuebles/caso?id=${c}`} className="font-medium text-primario hover:underline">{c}</Link></span>)}</>}</p>}
-              {resultado.errores.length > 0 && <ul className="mt-2 space-y-1 text-sm text-rojo">{resultado.errores.map((e, i) => <li key={i}><b>{e.codigo}:</b> {e.error}</li>)}</ul>}
+              {resultado.ok.length > 0 && <p className="text-xs text-green-800"><Icon n="check" className="mr-1 inline h-4 w-4" />{resultado.ok.length} gestionados{resultado.act ? ` (ahora en ${ACT[resultado.act].nombre})` : ''}{resultado.ok[0]?.startsWith('COD') && <>: {resultado.ok.map((c, i) => <span key={c}>{i > 0 && ', '}<Link href={`/inmuebles/caso?id=${c}`} className="font-medium text-primario hover:underline">{c}</Link></span>)}</>}</p>}
+              {resultado.errores.length > 0 && <ul className="mt-2 space-y-1 text-xs text-rojo">{resultado.errores.map((e, i) => <li key={i}><b>{e.codigo}:</b> {e.error}</li>)}</ul>}
             </Tarjeta>
           )}
           {elegidos.length > 0 && (

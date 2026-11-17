@@ -111,7 +111,7 @@ export function Asignaciones() {
   return (
     <Tarjeta titulo="Tabla de asignaciones" acciones={<Boton icono="plus" onClick={() => setEditar('nueva')}>Nueva actividad</Boton>} cuerpo="p-0">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs">
           <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['#', 'Etapa', 'Etapa de Bizagi', 'Actividad', 'Actividad banco', 'Responsable', 'Equipo GPA que gestiona', 'Próx. gestión (días háb.)', 'ANS (días háb.)', 'Correo al entrar', ''].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}</tr></thead>
           <tbody>
             {filas.map((a, i) => {
@@ -193,12 +193,12 @@ export function Catalogos() {
   return (
     <Tarjeta cuerpo="p-0">
       <div className="flex flex-wrap items-center gap-2 border-b border-borde-suave p-4">
-        {(Object.keys(NOMBRE_CAT) as Catalogo[]).map((id) => <button key={id} onClick={() => { setCat(id); setQ(''); }} className={cx('rounded-full px-3 py-1.5 text-sm font-medium', cat === id ? 'bg-primario text-white' : 'bg-fondo text-tinta-suave hover:text-tinta')}>{NOMBRE_CAT[id]}</button>)}
+        {(Object.keys(NOMBRE_CAT) as Catalogo[]).map((id) => <button key={id} onClick={() => { setCat(id); setQ(''); }} className={cx('rounded-full px-3 py-1.5 text-xs font-medium', cat === id ? 'bg-primario text-white' : 'bg-fondo text-tinta-suave hover:text-tinta')}>{NOMBRE_CAT[id]}</button>)}
         <div className="relative ml-auto w-64"><Icon n="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-tenue" /><Entrada value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" className="pl-9" /></div>
         {cat !== 'verbatim' && <Boton icono="plus" onClick={() => setEditar({ id: null, datos: Object.fromEntries(campos.map((c) => [c.k, ''])) })}>Agregar</Boton>}
       </div>
       <div className="max-h-[560px] overflow-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs">
           <thead className="sticky top-0 bg-fondo text-left text-xs text-tinta-suave"><tr>{cat === 'verbatim' && <th className="px-4 py-2 font-medium">Actividad</th>}{campos.map((c) => <th key={c.k} className="px-4 py-2 font-medium">{c.t}</th>)}<th /></tr></thead>
           <tbody>{filas.slice(0, 300).map((r) => <tr key={r.id} className="border-t border-borde-suave align-top">{cat === 'verbatim' && <td className="px-4 py-2 font-medium">{ACT[r.id].nombre}</td>}{campos.map((c, j) => <td key={c.k} className={cx('px-4 py-2', j === 0 && cat !== 'verbatim' ? 'font-medium' : 'text-tinta-suave')}>{r.datos[c.k]}</td>)}<td className="px-3 py-2 text-right"><Boton v="fantasma" className="h-7 px-2 text-xs" icono="edit" onClick={() => setEditar({ id: r.id, datos: { ...r.datos } })}>Editar</Boton></td></tr>)}</tbody>
         </table>
@@ -209,7 +209,7 @@ export function Catalogos() {
       {editar && (
         <Modal abierto onCerrar={() => setEditar(null)} titulo={`${editar.id ? 'Editar' : 'Agregar'} · ${NOMBRE_CAT[cat]}`} pie={<>{editar.id && cat !== 'verbatim' && <Boton v="peligro" className="mr-auto" onClick={() => retirar(editar.id!, editar.datos)}>Retirar</Boton>}<Boton v="secundario" onClick={() => setEditar(null)}>Cancelar</Boton><Boton icono="check" onClick={guardar}>Guardar</Boton></>}>
           <div className="space-y-3">
-            {cat === 'verbatim' && editar.id && <p className="text-sm font-medium">{ACT[editar.id].nombre}</p>}
+            {cat === 'verbatim' && editar.id && <p className="text-xs font-medium">{ACT[editar.id].nombre}</p>}
             {campos.map((c) => <Campo key={c.k} etiqueta={c.t} req={c.req}>{c.area ? <Area value={editar.datos[c.k] ?? ''} onChange={(e) => setEditar({ ...editar, datos: { ...editar.datos, [c.k]: e.target.value } })} /> : <Entrada value={editar.datos[c.k] ?? ''} onChange={(e) => setEditar({ ...editar, datos: { ...editar.datos, [c.k]: e.target.value } })} />}</Campo>)}
             {cat === 'verbatim' && <Campo etiqueta="¿El locatario debe hacer algo?"><Selector value={editar.datos.requiereAccion} onChange={(e) => setEditar({ ...editar, datos: { ...editar.datos, requiereAccion: e.target.value } })}><option value="si">Sí</option><option value="no">No</option></Selector></Campo>}
           </div>
@@ -246,7 +246,7 @@ export function Parametros() {
   const numero = (k: string) => <Entrada inputMode="numeric" className="w-40" value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '') })} />;
   const texto = (k: string) => <Entrada className="max-w-md" value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />;
   const fila = (t: string, v: React.ReactNode, d: string) => (
-    <div className="grid gap-1 border-b border-borde-suave py-3 sm:grid-cols-[280px_1fr]"><div className="text-sm font-medium">{t}</div><div><div className="text-sm">{v}</div><div className="mt-0.5 text-xs text-tinta-tenue">{d}</div></div></div>
+    <div className="grid gap-1 border-b border-borde-suave py-3 sm:grid-cols-[280px_1fr]"><div className="text-xs font-medium">{t}</div><div><div className="text-xs">{v}</div><div className="mt-0.5 text-xs text-tinta-tenue">{d}</div></div></div>
   );
   const botonGuardar = <Boton icono="check" disabled={!cambios.length} onClick={guardar}>Guardar{cambios.length ? ` (${cambios.length})` : ''}</Boton>;
   return (
@@ -368,11 +368,11 @@ export function Plantillas() {
   return (
     <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
       <Tarjeta titulo="Plantillas" cuerpo="p-2">
-        <ul>{ids.map((p) => <li key={p}><button onClick={() => { setId(p); setEditando(false); }} className={cx('w-full rounded-lg px-3 py-2 text-left text-sm', id === p ? 'bg-primario-suave text-primario' : 'hover:bg-fondo')}><b>{p.replace('P', 'Plantilla ')}</b> · {PLANTILLAS[p].nombre}{editada(p) && <Pildora className="ml-1 bg-amber-50 text-amber-800">Editada</Pildora>}<span className="block text-[11px] text-tinta-tenue">{PLANTILLAS[p].cuando}</span></button></li>)}</ul>
+        <ul>{ids.map((p) => <li key={p}><button onClick={() => { setId(p); setEditando(false); }} className={cx('w-full rounded-lg px-3 py-2 text-left text-xs', id === p ? 'bg-primario-suave text-primario' : 'hover:bg-fondo')}><b>{p.replace('P', 'Plantilla ')}</b> · {PLANTILLAS[p].nombre}{editada(p) && <Pildora className="ml-1 bg-amber-50 text-amber-800">Editada</Pildora>}<span className="block text-[11px] text-tinta-tenue">{PLANTILLAS[p].cuando}</span></button></li>)}</ul>
       </Tarjeta>
       <div className="min-w-0 space-y-5">
         <Tarjeta titulo={`${id.replace('P', 'Plantilla ')} · ${PLANTILLAS[id].nombre}`} sub={cuando(id).join(' · ') || PLANTILLAS[id].cuando} acciones={!editando && <div className="flex flex-wrap items-center gap-2">{caso && <Selector value={caso.codigo} onChange={(e) => setCod(e.target.value)} className="w-64" aria-label="Caso de ejemplo">{ejemplos.map((c) => <option key={c.codigo} value={c.codigo}>Ejemplo: contrato {c.contratos[0]} · {c.locatario}</option>)}</Selector>}<Boton icono="edit" onClick={() => setEditando(true)}>Editar plantilla</Boton></div>}>
-          {editando ? <EditorPlantilla key={id} id={id} onCerrar={() => setEditando(false)} /> : caso ? <VistaCorreo correo={correoDe(id, caso)} caso={caso} /> : <p className="text-sm text-tinta-suave">Cuando haya casos cargados con correo verás aquí la vista previa. Ya puedes editar la plantilla.</p>}
+          {editando ? <EditorPlantilla key={id} id={id} onCerrar={() => setEditando(false)} /> : caso ? <VistaCorreo correo={correoDe(id, caso)} caso={caso} /> : <p className="text-xs text-tinta-suave">Cuando haya casos cargados con correo verás aquí la vista previa. Ya puedes editar la plantilla.</p>}
           {!editando && <p className="mt-3 text-xs text-tinta-tenue">Notaría, protocolista, teléfono y correo de la notaría se toman de la base (columnas Y, AD, AC y AB) o de la ficha del caso. Cada envío queda en la línea de tiempo y en la pestaña Notificaciones del caso.</p>}
         </Tarjeta>
         <div className="overflow-hidden rounded-xl border border-borde bg-white empty:hidden"><HistorialConfig area="plantillas" /></div>

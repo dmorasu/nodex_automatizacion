@@ -58,7 +58,7 @@ function DiasPorActor({ casos }: { casos: Caso[] }) {
 
 /** Frase de lectura automática (el "qué significa" de cada tablero). */
 const Lectura = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex gap-2.5 rounded-xl border border-primario/15 bg-primario-suave/60 px-4 py-3 text-sm text-tinta"><Icon n="sparkle" className="mt-0.5 h-4 w-4 shrink-0 text-primario" /><div>{children}</div></div>
+  <div className="flex gap-2.5 rounded-xl border border-primario/15 bg-primario-suave/60 px-4 py-3 text-xs text-tinta"><Icon n="sparkle" className="mt-0.5 h-4 w-4 shrink-0 text-primario" /><div>{children}</div></div>
 );
 
 /* ------------------------------------ 1. Status general ------------------------------------ */
@@ -123,7 +123,7 @@ function General({ casos, modo, estado, alerta, onEstado, onAlerta }: { casos: C
 
         <Tarjeta titulo="Casos activos por etapa y responsable" cuerpo="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs">
               <thead className="bg-fondo text-xs text-tinta-suave"><tr><th className="px-4 py-2 text-left font-medium">Etapa</th>{resp.map((r) => <th key={r} className="px-3 py-2 text-right font-medium">{RESPONSABLE_NOMBRE[r]}</th>)}<th className="px-4 py-2 text-right font-medium">Total</th></tr></thead>
               <tbody>
                 {ETAPAS.map((e) => {
@@ -246,7 +246,7 @@ function Regional({ casos, modo }: { casos: Caso[]; modo: Modo }) {
         <div className="flex gap-1.5">
           {([['', `Todos los que requieren gestión (${base.length})`], ['EN TRÁMITE', `En trámite (${enTramite.length})`], ['SUSPENDIDO', `Suspendidos (${susp.length})`]] as const).map(([k, t]) => <button key={k} onClick={() => setEst(k)} className={cx('rounded-full px-3 py-1.5 text-xs font-medium', est === k ? 'bg-tinta text-white' : 'bg-white text-tinta-suave ring-1 ring-borde hover:text-tinta')}>{t}</button>)}
         </div>
-        <span className="ml-auto rounded-lg bg-primario-suave px-3 py-1.5 text-sm"><b className="tabular-nums text-primario">{num(activos.length)}</b> casos en {new Set(activos.map((c) => c.regional)).size} regionales y {porMun.size} municipios</span>
+        <span className="ml-auto rounded-lg bg-primario-suave px-3 py-1.5 text-xs"><b className="tabular-nums text-primario">{num(activos.length)}</b> casos en {new Set(activos.map((c) => c.regional)).size} regionales y {porMun.size} municipios</span>
       </div>
       <Lectura>Aquí se miden los casos que <b>requieren gestión</b>: en trámite (incluye los que ya radicaron la mutación y siguen en seguimiento) y suspendidos. «ANS vencido» y «en riesgo» se calculan sobre los que aún no radican la mutación (más de {META_CONTRACTUAL} o entre {TIEMPOS.riesgoAns} y {META_CONTRACTUAL} días calendario desde la asignación). Haz clic en un número o en un municipio del mapa para ver esos casos.</Lectura>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -254,7 +254,7 @@ function Regional({ casos, modo }: { casos: Caso[]; modo: Modo }) {
           <MapaInteractivo puntos={puntos} contorno={CONTORNO_COLOMBIA} onClick={(k) => abrir(`Municipio ${k}`, porMun.get(k) ?? [])} />
         </Tarjeta>
         <Tarjeta titulo="Por regional" cuerpo="p-0">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead className="bg-fondo text-xs text-tinta-suave"><tr>{['Regional', 'Casos', 'ANS vencido', 'En riesgo', 'Seguim. vencido', 'Días háb. prom.'].map((h, i) => <th key={h} className={cx('px-3 py-2 font-medium', i ? 'text-right' : 'text-left')}>{h}</th>)}</tr></thead>
             <tbody>
               {REGIONALES.map((r) => {
@@ -278,7 +278,7 @@ function Regional({ casos, modo }: { casos: Caso[]; modo: Modo }) {
       </div>
       {ver && (
         <div id="lista-regional">
-          <Tarjeta titulo={`${ver.titulo} · ${num(ver.lista.length)} casos`} acciones={<button onClick={() => setVer(null)} className="text-sm text-tinta-suave hover:text-tinta">Cerrar</button>} cuerpo="p-0">
+          <Tarjeta titulo={`${ver.titulo} · ${num(ver.lista.length)} casos`} acciones={<button onClick={() => setVer(null)} className="text-xs text-tinta-suave hover:text-tinta">Cerrar</button>} cuerpo="p-0">
             <TablaCasos comentariosInternos={modo !== 'banco'} casos={ver.lista} columnas={['codigo', 'prg', 'matricula', 'locatario', 'ciudad', 'estado', 'actividad', 'responsable', ...(modo === 'gpa' ? ['analista' as const, 'alerta' as const] : []), 'dias']} hrefCaso={(c) => `/inmuebles/caso?id=${c.codigo}`} ordenInicial="dias" />
           </Tarjeta>
         </div>
@@ -347,7 +347,7 @@ function ProyeccionFacturacion({ casos }: { casos: Caso[] }) {
         {porMes.map((p, i) => <Kpi key={p.mm} etiqueta={`${i === 0 ? 'Este mes' : 'Proyectado'} · ${MES_CORTO[Number(p.mm.slice(5)) - 1]} ${p.mm.slice(0, 4)}`} valor={num(p.n)} tono={i === 0 ? 'azul' : 'neutro'} icono="calendar" sub={pesos(p.valor)} />)}
       </div>
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs">
           <thead className="bg-fondo text-xs text-tinta-suave"><tr><th className="px-3 py-2 text-left font-medium">Etapa actual del caso</th>{porMes.map((p) => <th key={p.mm} className="px-3 py-2 text-right font-medium">{MES_CORTO[Number(p.mm.slice(5)) - 1]} {p.mm.slice(2, 4)}</th>)}</tr></thead>
           <tbody>{ETAPAS.map((e, i) => porMes.some((p) => p.porEtapa[i]) && <tr key={e} className="border-t border-borde-suave"><td className="px-3 py-1.5">{ETAPA_CORTA[e]}</td>{porMes.map((p) => <td key={p.mm} className="px-3 py-1.5 text-right tabular-nums">{p.porEtapa[i] || '·'}</td>)}</tr>)}</tbody>
         </table>
@@ -357,7 +357,7 @@ function ProyeccionFacturacion({ casos }: { casos: Caso[] }) {
         <p className="mb-2 text-xs text-tinta-suave">Casos que llegarían a registro un mes después pero les falta poco: si se aceleran (firmas, notaría, rentas), se facturan en {nombreObj}. Hay {habilesMes} días hábiles hasta el cierre de {nombreObj}.</p>
         {presionar.length ? (
           <div className="max-h-[280px] overflow-auto rounded-lg border border-borde-suave">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs">
               <thead className="sticky top-0 bg-fondo text-left text-xs text-tinta-suave"><tr>{['Contrato', 'Actividad', 'Responsable', 'Le faltan', 'Llegaría', 'Valor', 'Último comentario'].map((h) => <th key={h} className="px-3 py-1.5 font-medium">{h}</th>)}</tr></thead>
               <tbody>{presionar.slice(0, 40).map(({ c, f, faltan }) => (
                 <tr key={c.codigo} className="border-t border-borde-suave">
@@ -372,7 +372,7 @@ function ProyeccionFacturacion({ casos }: { casos: Caso[] }) {
               ))}</tbody>
             </table>
           </div>
-        ) : <p className="text-sm text-tinta-suave">No hay casos cerca de entrar este mes.</p>}
+        ) : <p className="text-xs text-tinta-suave">No hay casos cerca de entrar este mes.</p>}
       </div>
     </Tarjeta>
   );
@@ -458,7 +458,7 @@ function Informe({ casos, modo }: { casos: Caso[]; modo: Modo }) {
     <div className="space-y-5">
       <Tarjeta titulo="Informe descargable">
         <div className="flex flex-wrap items-center gap-2">
-          {['EN TRÁMITE', 'SUSPENDIDO', 'FINALIZADO', 'DESISTIDO'].map((e) => <button key={e} onClick={() => toggle(e)} className={cx('rounded-full px-3 py-1.5 text-sm font-medium', estados.has(e) ? 'bg-primario text-white' : 'bg-fondo text-tinta-suave')}>{e}</button>)}
+          {['EN TRÁMITE', 'SUSPENDIDO', 'FINALIZADO', 'DESISTIDO'].map((e) => <button key={e} onClick={() => toggle(e)} className={cx('rounded-full px-3 py-1.5 text-xs font-medium', estados.has(e) ? 'bg-primario text-white' : 'bg-fondo text-tinta-suave')}>{e}</button>)}
           <Selector value={etapa} onChange={(e) => setEtapa(e.target.value)} className="w-64"><option value="">Todas las etapas</option>{ETAPAS.map((e) => <option key={e}>{e}</option>)}</Selector>
           <Selector aria-label="Comparar contra el corte" value={corte} onChange={(e) => setCorte(e.target.value)} className="w-64"><option value="">Sin comparativo</option>{cortes.map((c) => <option key={c} value={c}>Comparar contra el lunes {fmt(c)}</option>)}</Selector>
           <Boton icono="download" className="ml-auto" onClick={() => descargarXlsx(`informe_finalizaciones_inmuebles_${hoy.split('-').reverse().join('-')}.xlsx`, [{ nombre: 'Informe', filas: filasInforme(lista, derivados, modo === 'gpa', false, { hoy, normas: normasEtapa, corte: corte || null }) }, { nombre: 'Estacionados', filas: filasEstacionados(lista, hoy, normasEtapa) }, hojaGraficos(lista, hoy, normasEtapa)])}>Descargar Excel ({num(lista.length)})</Boton>
@@ -525,7 +525,7 @@ export function Tableros({ modo, tabInicial = 'general', filtroCaso }: { modo: M
           <Selector value={f.actividad} onChange={(e) => setF({ ...f, actividad: e.target.value })} className="w-72" aria-label="Actividad del locatario"><option value="">Todas las actividades</option>{ACTIVIDADES.filter((a) => (!f.etapa || a.etapa === f.etapa) && (!f.bizagi || etapaBizagi(a.id) === f.bizagi) && (porActividad.has(a.id) || f.actividad === a.id)).map((a) => <option key={a.id} value={a.id}>{a.nombre} ({num(porActividad.get(a.id) ?? 0)})</option>)}</Selector>
           <Selector value={f.responsable} onChange={(e) => setF({ ...f, responsable: e.target.value })} className="w-52" aria-label="Responsable"><option value="">Todos los responsables</option>{ACTORES.map((r) => <option key={r} value={r}>{RESPONSABLE_NOMBRE[r]}</option>)}</Selector>
           <Selector value={f.alerta} onChange={(e) => setF({ ...f, alerta: e.target.value })} className="w-56" aria-label="Tipo de alerta"><option value="">Todas las alertas</option>{['Seguimiento', 'ANS contractual'].map((g) => <optgroup key={g} label={g}>{OPCIONES_ALERTA.filter((a) => a.grupo === g).map((a) => <option key={a.k} value={a.k}>{a.nombre}</option>)}</optgroup>)}</Selector>
-          {!verMas && <button onClick={() => setMas(true)} className="rounded-lg px-2 py-1.5 text-sm font-medium text-primario hover:bg-primario-suave">+ Más filtros</button>}
+          {!verMas && <button onClick={() => setMas(true)} className="rounded-lg px-2 py-1.5 text-xs font-medium text-primario hover:bg-primario-suave">+ Más filtros</button>}
           <QuitarFiltros activo={activos > 0} n={activos} onClick={() => { setF(VACIO); setMas(false); }} />
           <span className="ml-auto text-xs text-tinta-tenue">{num(filtrados.length)} casos · datos al {fmt(new Date().toISOString().slice(0, 10))}{tab === 'evolucion' && (f.anio || f.mes) ? ' · la evolución usa sus propios periodos' : ''}</span>
         </div>

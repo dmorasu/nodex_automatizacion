@@ -74,7 +74,7 @@ export function BarraFiltros({ f, setF, mostrarVista, mostrarColaborador = mostr
           <Entrada value={f.q} onChange={(e) => set('q', e.target.value)} placeholder="Buscar por contrato, PRG, matrícula, locatario, documento, etapa o actividad" className="pl-9" />
         </div>
         {mostrarVista && (
-          <div className="flex rounded-lg border border-borde bg-white p-0.5 text-sm">
+          <div className="flex rounded-lg border border-borde bg-white p-0.5 text-xs">
             {(['mis', 'todos'] as const).map((v) => <button key={v} onClick={() => setF({ ...f, vista: v })} className={cx('rounded-md px-3 py-1.5 font-medium', f.vista === v ? 'bg-primario text-white' : 'text-tinta-suave')}>{v === 'mis' ? 'Mis casos' : 'Todos'}</button>)}
           </div>
         )}
@@ -256,7 +256,7 @@ export function TablaCasos({ casos, columnas, seleccion, onSeleccion, porPagina 
       case 'alertaInterna': return <EtiquetaAlerta a={d.alerta} />;
     }
   };
-  if (!casos.length) return <>{vacio ?? <div className="py-10 text-center text-sm text-tinta-tenue">No hay casos con estos filtros.</div>}</>;
+  if (!casos.length) return <>{vacio ?? <div className="py-10 text-center text-xs text-tinta-tenue">No hay casos con estos filtros.</div>}</>;
   return (
     <div>
       <div className="overflow-x-auto">

@@ -26,7 +26,7 @@ export const pl =(n: number, s: string, p = s + 's') => `${miles(n)} ${n === 1 ?
 /** Casos de la persona agrupados por etapa y desglosados por actividad (con vencidos). */
 export function MisActividades({ casos, diag, qs = '' }: { casos: Caso[]; diag: Map<string, Diagnostico>; qs?: string }) {
   const etapas = ETAPAS.filter((e) => casos.some((c) => ACT[c.actividadId].etapa === e));
-  if (!etapas.length) return <p className="text-sm text-tinta-suave">Sin casos activos.</p>;
+  if (!etapas.length) return <p className="text-xs text-tinta-suave">Sin casos activos.</p>;
   return <div className="space-y-4">{etapas.map((e) => {
     const deEtapa = casos.filter((c) => ACT[c.actividadId].etapa === e);
     const filas = ACTIVIDADES.filter((a) => a.etapa === e).map((a) => {
@@ -57,7 +57,7 @@ export function PlazosEtapas({ casos, qs }: { casos: Caso[]; qs: string }) {
   if (!filas.length) return null;
   const totEst = filas.reduce((s, f) => s + f.est, 0), totExc = filas.reduce((s, f) => s + f.exc, 0);
   return <details className="rounded-xl border border-borde bg-white"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Plazos y proyección por etapa <span className="ml-2 text-xs font-normal text-tinta-suave"><span className={totEst ? 'font-semibold text-rojo' : ''}>{totEst} estacionados</span> · {totExc} excedidos</span></summary>
-    <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+    <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-xs">
       <thead><tr className="border-b border-borde bg-fondo text-left text-[11px] uppercase tracking-wide text-tinta-suave"><th className="px-4 py-2 font-medium">Etapa</th><th className="px-2 py-2 text-right font-medium">Casos</th><th className="px-2 py-2 text-right font-medium">Plazo</th><th className="px-2 py-2 text-right font-medium">Estacionado desde</th><th className="px-2 py-2 text-right font-medium">En plazo</th><th className="px-2 py-2 text-right font-medium">Excedidos</th><th className="px-2 py-2 text-right font-medium">Estacionados</th><th className="px-4 py-2 font-medium">Proyección de radicación</th></tr></thead>
       <tbody>{filas.map((f) => <tr key={f.e} className="border-b border-borde-suave last:border-0">
         <td className="px-4 py-2 font-medium"><Link href={`/inmuebles/casos?etapa=${encodeURIComponent(f.e)}${qs}`} className="hover:text-primario hover:underline">{ETAPA_CORTA[f.e]}</Link></td>
@@ -192,7 +192,7 @@ export function MiDia() {
     <section className="rounded-2xl bg-gradient-to-br from-[#5eead4] via-[#06b6d4] to-[#0e7490] p-5 text-white shadow-lg sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-sm text-white/75">{fmtLargo(hoy)} · {reloj12} · {tiempoRestante}</div>
+          <div className="text-xs text-white/75">{fmtLargo(hoy)} · {reloj12} · {tiempoRestante}</div>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{saludo()}, {usuario?.nombre.split(' ')[0]}.</h1>
           <p className="mt-1 text-[15px] text-white/90">{pendientesUnicos.length ? <>Tienes <b>{contratos(pendientesUnicos)} {contratos(pendientesUnicos) === 1 ? 'contrato' : 'contratos'}</b> por gestionar hoy.</> : 'Estás al día.'}</p>
         </div>
@@ -206,10 +206,10 @@ export function MiDia() {
           : <CifraSaludo n={gestionesHoy} t="Gestiones hoy" />}
         {!separarNuevos && metrica && <CifraSaludo n={gestionesHoy} t="Gestiones hoy" />}
       </div>
-      {!!docsRevisar && <Link href="/inmuebles/documentos" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-white hover:underline"><Icon n="file" className="h-4 w-4" />{docsRevisar} {docsRevisar === 1 ? 'documento' : 'documentos'} por revisar<Icon n="right" className="h-3.5 w-3.5" /></Link>}
+      {!!docsRevisar && <Link href="/inmuebles/documentos" className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-white hover:underline"><Icon n="file" className="h-4 w-4" />{docsRevisar} {docsRevisar === 1 ? 'documento' : 'documentos'} por revisar<Icon n="right" className="h-3.5 w-3.5" /></Link>}
     </section>
 
-    {cubiertos.length > 0 && <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900"><Icon n="users" className="mt-0.5 h-4 w-4 shrink-0" />Cubres a {ausenciasVigentes.filter((a) => a.reemplazoId === usuario?.id).map((a) => `${nombreUsuario(a.usuarioId)} (hasta el ${fmtCorto(a.hasta)})`).join(', ')}.</div>}
+    {cubiertos.length > 0 && <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"><Icon n="users" className="mt-0.5 h-4 w-4 shrink-0" />Cubres a {ausenciasVigentes.filter((a) => a.reemplazoId === usuario?.id).map((a) => `${nombreUsuario(a.usuarioId)} (hasta el ${fmtCorto(a.hasta)})`).join(', ')}.</div>}
     {usuario?.grupo === 'CATASTRO' && <MutacionesCatastro casos={mios} />}
 
     <div id="cola" className="grid scroll-mt-20 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
@@ -233,7 +233,7 @@ export function MiDia() {
                 <span className={cx('w-20 shrink-0 text-xs font-medium tabular-nums', vencida ? 'text-rojo' : e.fecha === hoy ? 'text-ambar' : 'text-tinta-suave')}>{e.fecha === hoy ? 'Hoy' : fmtCorto(e.fecha)}</span>
                 <div className="min-w-0 flex-1">
                   <Link href={`/inmuebles/caso?id=${e.c.codigo}&cola=1`} className="text-sm font-semibold text-primario hover:underline">Contrato {e.c.contratos[0] ?? e.c.codigo}</Link>
-                  <span className="ml-2 truncate text-sm text-tinta-suave">{e.c.locatario}</span>
+                  <span className="ml-2 truncate text-xs text-tinta-suave">{e.c.locatario}</span>
                   <div className="text-xs text-tinta-tenue">{e.tipo}</div>
                 </div>
                 <DatoContacto tipo="tel" valor={e.c.solicitudPortal?.telefono || e.c.contactos[0]?.telefono} />

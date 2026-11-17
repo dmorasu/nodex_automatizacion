@@ -100,7 +100,7 @@ function Individual() {
   return (
     <div>
       <ol className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Pasos para crear un caso">
-        {pasos.map((p, i) => <li key={p.titulo} className={cx('rounded-lg border px-3 py-2 text-sm', i === paso ? 'border-primario bg-primario-suave font-semibold text-tinta' : i < paso ? 'border-green-300 bg-green-50 text-green-800' : 'border-borde-suave text-tinta-tenue')}><span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs">{i < paso ? '✓' : i + 1}</span>{p.titulo}</li>)}
+        {pasos.map((p, i) => <li key={p.titulo} className={cx('rounded-lg border px-3 py-2 text-xs', i === paso ? 'border-primario bg-primario-suave font-semibold text-tinta' : i < paso ? 'border-green-300 bg-green-50 text-green-800' : 'border-borde-suave text-tinta-tenue')}><span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs">{i < paso ? '✓' : i + 1}</span>{p.titulo}</li>)}
       </ol>
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-5">
@@ -213,20 +213,20 @@ function Individual() {
       </div>
       <div className="xl:sticky xl:top-20 xl:self-start">
         <Tarjeta titulo="Antes de crear">
-          <ul className="space-y-3 text-sm">
+          <ul className="space-y-3 text-xs">
             {intento && dc.requiereBanco && <li className="flex gap-2 rounded-md bg-amber-50 p-2 text-amber-900"><Icon n="flag" className="mt-0.5 h-4 w-4 shrink-0" /><span>Falta correo o teléfono del contacto principal: quedaría en <b>Escalado al banco</b>.</span></li>}
             <li className="flex gap-2"><Icon n="user" className="mt-0.5 h-4 w-4 shrink-0 text-primario" /><span>{d.contratos.some(Boolean) ? <>Queda asignado a <b>{nombreUsuario(analista)}</b>{rel.length > 0 && ' (misma persona que los demás casos del contrato)'}.</> : 'Al escribir el contrato verás a quién queda asignado.'}</span></li>
           </ul>
           {alertas.length > 0 && <div className="mt-4 space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{alertas.map((a) => <p key={a.texto}>{a.caso ? <Link href={`/inmuebles/caso?id=${a.caso.codigo}`} className="font-semibold hover:underline">{a.texto}</Link> : a.texto}</p>)}{alertas.some((a) => a.tipo === 'CONTRATO') && <p>Si el banco cambió el número de PRG de un inmueble que ya está, usa <b>Actualizar PRG masivo</b> o el botón de abajo. Si es un inmueble nuevo, continúa: entra en Contacto inicial con la misma analista, sin nuevo correo inicial.</p>}{cambioPrg && <Boton v="secundario" className="mt-1 w-full" icono="edit" onClick={actualizarPrg}>Es cambio de PRG: actualizar {cambioPrg.prgs.at(-1)?.prg}</Boton>}</div>}
-          {intento && n > 0 && <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-rojo">Faltan {n} {n === 1 ? 'dato' : 'datos'}: {Object.values(errores).slice(0, 3).join(' ')}</div>}
-          <p className="mt-4 rounded-lg bg-fondo p-3 text-sm text-tinta-suave"><b className="text-tinta">Al crear</b> sale la Plantilla 1 si el correo es válido. <b className="text-tinta">Luego:</b> llama al locatario y carga Mercurio.</p>
+          {intento && n > 0 && <div className="mt-4 rounded-lg bg-red-50 p-3 text-xs text-rojo">Faltan {n} {n === 1 ? 'dato' : 'datos'}: {Object.values(errores).slice(0, 3).join(' ')}</div>}
+          <p className="mt-4 rounded-lg bg-fondo p-3 text-xs text-tinta-suave"><b className="text-tinta">Al crear</b> sale la Plantilla 1 si el correo es válido. <b className="text-tinta">Luego:</b> llama al locatario y carga Mercurio.</p>
           {paso === pasos.length - 1 && <Boton className="mt-3 w-full" icono="check" onClick={guardar}>Crear caso</Boton>}
           <button className="mt-2 w-full text-center text-xs text-tinta-tenue hover:text-tinta" onClick={() => { setD(VACIO); setIntento(false); }}>Limpiar formulario</button>
         </Tarjeta>
       </div>
       <Modal abierto={confirmarSinContacto && !!errores.contactos} onCerrar={() => setConfirmarSinContacto(false)} titulo="Revisa los datos del contacto principal" pie={<><Boton v="secundario" onClick={() => setConfirmarSinContacto(false)}>Corregir ahora</Boton><Boton v={dc.requiereBanco ? 'peligro' : 'primario'} icono="check" onClick={() => { setContactoConfirmado(true); setConfirmarSinContacto(false); setIntento(false); if (paso === 1) setPaso(2); }}>{dc.requiereBanco ? 'Llegó así: continuar y avisar al banco' : 'Llegó así: continuar con alerta'}</Boton></>}>
-        <p className="text-sm font-medium text-rojo">{errores.contactos}</p>
-        <p className="mt-3 text-sm">Si el dato está mal escrito, corrígelo. Si el caso llegó así del banco, puedes continuar:</p>
+        <p className="text-xs font-medium text-rojo">{errores.contactos}</p>
+        <p className="mt-3 text-xs">Si el dato está mal escrito, corrígelo. Si el caso llegó así del banco, puedes continuar:</p>
         {dc.requiereBanco ? (
           <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900">El caso queda en <b>Escalado al banco</b> con su tipificación, y en la ficha aparece el botón <b>Notificar al banco</b>. {dc.correoOk ? 'El correo inicial sí sale, porque el correo principal es válido.' : 'El correo inicial NO sale al locatario ni al comercial, porque falta un correo principal válido.'}</p>
         ) : (
@@ -271,7 +271,7 @@ function ActualizarPrgMasivo() {
   return <>
     <Boton v="secundario" icono="edit" onClick={() => setAbierto(true)}>Actualizar PRG masivo</Boton>
     <Modal abierto={abierto} onCerrar={() => setAbierto(false)} ancho="max-w-3xl" titulo="Actualizar PRG masivo" pie={<><Boton v="secundario" onClick={() => setAbierto(false)}>Cancelar</Boton><Boton icono="check" disabled={!validas.length} onClick={aplicar}>Actualizar {validas.length} PRG</Boton></>}>
-      <p className="text-sm text-tinta-suave">El caso conserva actividad, responsable, historial y tiempo. En la trazabilidad queda «Banco cambia PRG».</p>
+      <p className="text-xs text-tinta-suave">El caso conserva actividad, responsable, historial y tiempo. En la trazabilidad queda «Banco cambia PRG».</p>
       <div className="mt-3 flex flex-wrap gap-2"><Boton v="secundario" icono="download" onClick={plantilla}>Descargar plantilla</Boton><input ref={ref} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void leer(f); e.target.value = ''; }} /><Boton icono="upload" onClick={() => ref.current?.click()}>Subir archivo</Boton></div>
       {filas && <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-borde"><table className="w-full text-xs"><thead className="sticky top-0 bg-fondo text-left"><tr>{['Fila', 'Contrato', 'Matrícula', 'PRG actual', 'PRG nuevo', 'Resultado'].map((h) => <th key={h} className="px-2 py-1.5 font-medium">{h}</th>)}</tr></thead><tbody>{filas.map((f) => <tr key={f.fila} className={cx('border-t border-borde-suave', f.error && 'bg-red-50/60')}><td className="px-2 py-1">{f.fila}</td><td className="px-2 py-1">{f.contrato}</td><td className="px-2 py-1">{f.matricula}</td><td className="px-2 py-1">{f.caso?.prgs.at(-1)?.prg ?? '—'}</td><td className="px-2 py-1">{f.prg}</td><td className="px-2 py-1">{f.error ? <span className="text-rojo">{f.error}</span> : <span className="text-green-700">Lista</span>}</td></tr>)}</tbody></table></div>}
     </Modal>
@@ -394,7 +394,7 @@ function Cargue() {
           <Boton v="secundario" icono="download" onClick={plantilla}>Descargar plantilla</Boton>
           <input ref={ref} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void leer(f); e.target.value = ''; }} />
           <Boton icono="upload" onClick={() => ref.current?.click()}>Subir archivo (.xlsx o .csv)</Boton>
-          {archivo && <span className="text-sm text-tinta-suave">{archivo}</span>}
+          {archivo && <span className="text-xs text-tinta-suave">{archivo}</span>}
           <ActualizarPrgMasivo />
         </div>
         <p className="mt-3 text-xs text-tinta-tenue">La plantilla trae tres hojas: Instrucciones, Casos (la que se llena, una fila por PRG) y Listas (valores para copiar y pegar tal cual).</p>
@@ -402,7 +402,7 @@ function Cargue() {
       {filas && (
         <Tarjeta titulo={`Vista previa · ${filas.length} ${filas.length === 1 ? 'fila' : 'filas'}`} sub={`${validas.length} listas para crear (${porContrato} ${porContrato === 1 ? 'contrato' : 'contratos'}, un solo correo inicial por contrato) · ${filas.length - validas.length} con errores: corrígelas en el Excel y vuelve a subirlo.`} acciones={<Boton icono="check" disabled={!validas.length} onClick={() => crearTodos()}>Crear {validas.length} casos</Boton>} cuerpo="p-0">
           <div className="max-h-[520px] overflow-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs">
               <thead className="sticky top-0 bg-fondo text-left text-xs text-tinta-suave"><tr>{['Fila', 'Estado', 'Contrato', 'PRG', 'Matrícula', 'Locatario', 'Municipio', 'Contactos', 'Gerentes', 'Qué corregir o revisar'].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
               <tbody>
                 {filas.map((f) => (
@@ -426,16 +426,16 @@ function Cargue() {
       )}
       {creados && (
         <Tarjeta titulo={rechazados.length ? 'Resultado de la carga' : 'Carga realizada exitosamente'}>
-          <p className="text-sm text-tinta-suave">Registros cargados: <b>{creados.length}</b> · Rechazados: <b>{rechazados.length}</b>. Quedaron en Contacto inicial, con la llamada agendada. El correo inicial sale uno por contrato, a los que tienen correo válido.</p>
+          <p className="text-xs text-tinta-suave">Registros cargados: <b>{creados.length}</b> · Rechazados: <b>{rechazados.length}</b>. Quedaron en Contacto inicial, con la llamada agendada. El correo inicial sale uno por contrato, a los que tienen correo válido.</p>
           {rechazados.length > 0 && <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs"><b className="text-red-800">Corrige estos registros y vuelve a cargarlos:</b><ul className="mt-1 list-disc space-y-1 pl-5 text-red-800">{rechazados.map((f) => <li key={f.fila}>Fila {f.fila}{f.datos.prg ? ` (${f.datos.prg})` : ''}: {f.errores.join(' · ')}</li>)}</ul></div>}
           {creados.length > 0 && <>
-            <p className="mt-3 rounded-lg bg-primario-suave/50 p-2.5 text-sm"><b>Siguiente paso interno:</b> descarga de Mercurio los documentos de cada contrato y cárgalos en su caso. No bloquea las llamadas; la alerta queda hasta que se complete.</p>
-            <div className="mt-2 flex flex-wrap gap-2">{creados.map((c) => <Link key={c} href={`/inmuebles/caso?id=${c}&tab=docs`} className="rounded-md bg-fondo px-2 py-1 text-sm font-medium text-primario hover:underline">{casos.find((x) => x.codigo === c)?.prgs.at(-1)?.prg ?? c} · cargar Mercurio</Link>)}</div>
+            <p className="mt-3 rounded-lg bg-primario-suave/50 p-2.5 text-xs"><b>Siguiente paso interno:</b> descarga de Mercurio los documentos de cada contrato y cárgalos en su caso. No bloquea las llamadas; la alerta queda hasta que se complete.</p>
+            <div className="mt-2 flex flex-wrap gap-2">{creados.map((c) => <Link key={c} href={`/inmuebles/caso?id=${c}&tab=docs`} className="rounded-md bg-fondo px-2 py-1 text-xs font-medium text-primario hover:underline">{casos.find((x) => x.codigo === c)?.prgs.at(-1)?.prg ?? c} · cargar Mercurio</Link>)}</div>
           </>}
         </Tarjeta>
       )}
       <Modal abierto={confirmarMasivo} onCerrar={() => setConfirmarMasivo(false)} titulo="Hay datos de contacto que irían al banco" pie={<><Boton v="secundario" onClick={() => setConfirmarMasivo(false)}>Revisar archivo</Boton><Boton v="peligro" icono="check" onClick={() => { setConfirmarMasivo(false); crearTodos(true); }}>Continuar con {conAvisoContacto} caso(s)</Boton></>}>
-        <p className="text-sm">{conAvisoContacto} caso(s) quedarán <b>Sin validación de datos de contacto</b> y se enviará un aviso a <b>Marbel y Michael</b>, porque no hay ningún número válido o falta el correo o el nombre principal.</p>
+        <p className="text-xs">{conAvisoContacto} caso(s) quedarán <b>Sin validación de datos de contacto</b> y se enviará un aviso a <b>Marbel y Michael</b>, porque no hay ningún número válido o falta el correo o el nombre principal.</p>
         <p className="mt-2 text-xs text-tinta-tenue">Queda en la trazabilidad. Esta versión de pruebas no transmite correos reales.</p>
       </Modal>
     </div>
@@ -447,7 +447,7 @@ export default function NuevoCaso() {
   const router = useRouter();
   const { usuario, hoy } = useDatos();
   // Solo el equipo de contacto (y la coordinación) crea casos: escrituración, catastro y jurídico no.
-  if (usuario && usuario.rol !== 'COORDINADOR' && usuario.grupo !== 'CONTACTO') return <Tarjeta><p className="text-sm text-tinta-suave">La creación de casos la hace el equipo de contacto con el locatario.</p></Tarjeta>;
+  if (usuario && usuario.rol !== 'COORDINADOR' && usuario.grupo !== 'CONTACTO') return <Tarjeta><p className="text-xs text-tinta-suave">La creación de casos la hace el equipo de contacto con el locatario.</p></Tarjeta>;
   return (
     <>
       <Encabezado titulo="Nuevo caso" />

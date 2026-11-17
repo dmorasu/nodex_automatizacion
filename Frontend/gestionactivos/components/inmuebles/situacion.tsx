@@ -54,13 +54,13 @@ export function Situacion({ caso, dg, onActividad, onDocs, onComentar, onNotific
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-borde-suave px-5 py-3">
         <span className={cx('grid h-7 w-7 place-items-center rounded-full', e.fondo)}><Icon n={e.icono} className={cx('h-4 w-4', e.texto)} /></span>
         <span className={cx('font-semibold', e.texto)}>{dg.titular}</span>
-        {principal && <span className="text-sm text-tinta-suave">{principal.texto}</span>}
+        {principal && <span className="text-xs text-tinta-suave">{principal.texto}</span>}
       </div>
       <div className="space-y-3 px-5 py-4">
         <p className="text-[15px] leading-relaxed text-tinta">{pasoBreve[caso.actividadId.startsWith('escalado-banco') ? 'escalado-banco' : caso.actividadId] ?? dg.queHacer}</p>
-        {cita && <p className="flex gap-2 text-sm"><Icon n="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-primario" /><span><b>Firma en notaría:</b> el locatario va el <b>{fmt(cita.fecha)}</b>{cita.historial.length > 0 && <span className="text-tinta-suave"> · la cambió {cita.historial.length} {cita.historial.length === 1 ? 'vez' : 'veces'}</span>}.</span></p>}
+        {cita && <p className="flex gap-2 text-xs"><Icon n="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-primario" /><span><b>Firma en notaría:</b> el locatario va el <b>{fmt(cita.fecha)}</b>{cita.historial.length > 0 && <span className="text-tinta-suave"> · la cambió {cita.historial.length} {cita.historial.length === 1 ? 'vez' : 'veces'}</span>}.</span></p>}
         {otras.length > 0 && (
-          <details className="group text-sm">
+          <details className="group text-xs">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-tinta-suave hover:text-tinta">
               <Icon n="alert" className={cx('h-3.5 w-3.5', otras.some((s) => s.gravedad === 'critica') ? 'text-rojo' : 'text-ambar')} />
               {otras.length} {otras.length === 1 ? 'alerta' : 'alertas'}
@@ -78,7 +78,7 @@ export function Situacion({ caso, dg, onActividad, onDocs, onComentar, onNotific
         )}
         {!cerrado && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {visibles.map((x) => <Boton key={x.id} v={x.principal ? 'primario' : 'secundario'} icono={x.icono} onClick={x.onClick} className="h-9 px-3.5 text-sm">{x.t}</Boton>)}
+            {visibles.map((x) => <Boton key={x.id} v={x.principal ? 'primario' : 'secundario'} icono={x.icono} onClick={x.onClick} className="h-9 px-3.5 text-xs">{x.t}</Boton>)}
             {mas.length > 0 && <MasAcciones acciones={mas} />}
           </div>
         )}
@@ -92,10 +92,10 @@ function MasAcciones({ acciones }: { acciones: { id: string; t: string; icono: s
   const [abierto, setAbierto] = useState(false);
   return (
     <div className="relative" onMouseLeave={() => setAbierto(false)}>
-      <Boton v="secundario" onClick={() => setAbierto((v) => !v)} className="h-9 px-3.5 text-sm" aria-expanded={abierto}>Más acciones<Icon n="right" className="h-3.5 w-3.5 rotate-90" /></Boton>
+      <Boton v="secundario" onClick={() => setAbierto((v) => !v)} className="h-9 px-3.5 text-xs" aria-expanded={abierto}>Más acciones<Icon n="right" className="h-3.5 w-3.5 rotate-90" /></Boton>
       {abierto && (
         <ul className="absolute left-0 z-30 mt-1 min-w-[240px] rounded-lg border border-borde bg-white py-1 shadow-lg">
-          {acciones.map((x) => <li key={x.id}><button type="button" onClick={() => { setAbierto(false); x.onClick(); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-fondo"><Icon n={x.icono} className="h-4 w-4 text-tinta-tenue" />{x.t}</button></li>)}
+          {acciones.map((x) => <li key={x.id}><button type="button" onClick={() => { setAbierto(false); x.onClick(); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-fondo"><Icon n={x.icono} className="h-4 w-4 text-tinta-tenue" />{x.t}</button></li>)}
         </ul>
       )}
     </div>
@@ -111,7 +111,7 @@ export function BarraCola({ codigo }: { codigo: string }) {
   const otro = (c: (typeof cola)[number]) => c.codigo !== codigo && (!contrato || c.contratos[0] !== contrato);
   const sig = cola.find((c, j) => otro(c) && j > i) ?? cola.find(otro);
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-tinta px-4 py-2.5 text-sm text-white">
+    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-tinta px-4 py-2.5 text-xs text-white">
       <Icon n="bolt" className="h-4 w-4 text-amber-300" />
       <span>{i >= 0 ? <>Caso <b>{i + 1}</b> de <b>{cola.length}</b> en tu cola</> : <>Caso gestionado · quedan <b>{cola.length}</b> en tu cola</>}</span>
       <span className="text-white/60">· {gestionesHoy} {gestionesHoy === 1 ? 'gestión registrada' : 'gestiones registradas'} hoy</span>

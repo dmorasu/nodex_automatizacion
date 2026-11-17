@@ -1,6 +1,8 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import type { AlertaActualizacion, Estado, Responsable } from '@/lib/inmuebles/dominio/tipos';
+import Link from 'next/link';
+import { toast } from 'react-toastify';
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
 
@@ -81,13 +83,17 @@ export const DatoContacto = ({ tipo, valor }: { tipo: 'tel' | 'correo'; valor?: 
 
 /* ------------------------------ Botones y campos ------------------------------ */
 type BtnVar = 'primario' | 'secundario' | 'fantasma' | 'peligro' | 'dorado';
+// Medidas de los botones de Nodex (components/ui/estilos.ts): 40 px de alto, 12 px semibold. Si quien lo usa
+// trae su propio alto, relleno o tamaño de letra (botones pequeños de tablas), se respeta el suyo.
+const propio = (c: string | undefined, re: RegExp, clase: string) => (re.test(c ?? '') ? '' : clase);
 export const Boton = ({ v = 'primario', className, icono, children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { v?: BtnVar; icono?: string }) => (
   <button
     {...p}
     className={cx(
-      'inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario',
+      'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario',
+      propio(className, /(^|\s)h-/, 'h-10'), propio(className, /(^|\s)px-/, 'px-4'), propio(className, /(^|\s)text-(xs|sm|base|\[)/, 'text-xs'),
       v === 'primario' && 'bg-primario text-white hover:bg-primario-oscuro shadow-sm',
-      v === 'secundario' && 'border border-borde bg-white text-tinta hover:bg-fondo',
+      v === 'secundario' && 'border border-borde bg-white text-slate-600 hover:bg-fondo',
       v === 'fantasma' && 'text-primario hover:bg-primario-suave',
       v === 'peligro' && 'bg-rojo text-white hover:opacity-90',
       v === 'dorado' && 'bg-dorado text-white hover:bg-dorado-oscuro shadow-sm',
@@ -102,7 +108,7 @@ export const Boton = ({ v = 'primario', className, icono, children, ...p }: Reac
 // `ayuda` se recibe pero no se muestra: en Nodex no van textos de ayuda en las pantallas (decisión del usuario)
 export const Campo = ({ etiqueta, error, children, className, req }: { etiqueta: string; error?: string; ayuda?: string; children: React.ReactNode; className?: string; req?: boolean }) => (
   <label className={cx('block', className)}>
-    <span className="mb-1 block text-xs font-semibold text-tinta-suave">{etiqueta}{req && <span className="text-rojo"> *</span>}</span>
+    <span className="mb-1.5 block text-xs font-medium text-slate-600">{etiqueta}{req && <span className="text-rojo"> *</span>}</span>
     {children}
     {error && <span className="mt-1 block text-xs text-rojo">{error}</span>}
   </label>
@@ -110,13 +116,14 @@ export const Campo = ({ etiqueta, error, children, className, req }: { etiqueta:
 
 /** Si el llamador fija un ancho (w-…), no se impone w-full. */
 const conAncho = (c?: string) => (/(^|\s)(w-|min-w-|flex-1)/.test(c ?? '') ? base.replace('w-full ', '') : base);
-const base = 'w-full rounded-lg border border-borde bg-white px-3 py-2 text-sm text-tinta placeholder:text-tinta-tenue focus:border-primario focus:outline-none focus:ring-2 focus:ring-primario/20 disabled:bg-fondo disabled:text-tinta-suave';
-export const Entrada = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => <input ref={ref} {...p} className={cx(conAncho(className), className)} />);
+// Como claseInput de Nodex: 40 px de alto y texto de 12 px
+const base = 'w-full rounded-md border border-borde bg-white px-3 py-2 text-xs text-slate-700 placeholder:text-slate-300 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-100 disabled:bg-fondo disabled:text-tinta-suave';
+export const Entrada = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => <input ref={ref} {...p} className={cx(conAncho(className), propio(className, /(^|\s)h-/, 'h-10'), className)} />);
 Entrada.displayName = 'Entrada';
 export const Area = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...p }, ref) => <textarea ref={ref} {...p} className={cx(base, 'min-h-[84px]', className)} />);
 Area.displayName = 'Area';
 export const Selector = ({ className, children, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) => (
-  <select {...p} className={cx(conAncho(className), 'appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-8', className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
+  <select {...p} className={cx(conAncho(className), propio(className, /(^|\s)h-/, 'h-10'), 'appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-8', className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
     {children}
   </select>
 );
@@ -142,9 +149,9 @@ export function Buscable({ opciones, valor, onCambio, placeholder, max = 60, des
       />
       {abierto && (
         <div className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-borde bg-white py-1 shadow-lg">
-          {lista.length === 0 && <div className="px-3 py-2 text-sm text-tinta-tenue">Sin resultados</div>}
+          {lista.length === 0 && <div className="px-3 py-2 text-xs text-tinta-tenue">Sin resultados</div>}
           {lista.map((o) => (
-            <button type="button" key={o.v} className={cx('block w-full px-3 py-1.5 text-left text-sm hover:bg-primario-suave', o.v === valor && 'bg-primario-suave font-medium')} onMouseDown={(e) => { e.preventDefault(); onCambio(o.v); setAbierto(false); }}>
+            <button type="button" key={o.v} className={cx('block w-full px-3 py-1.5 text-left text-xs hover:bg-primario-suave', o.v === valor && 'bg-primario-suave font-medium')} onMouseDown={(e) => { e.preventDefault(); onCambio(o.v); setAbierto(false); }}>
               {o.t}{o.d && <span className="ml-2 text-xs text-tinta-tenue">{o.d}</span>}
             </button>
           ))}
@@ -160,7 +167,7 @@ export const Tarjeta = ({ titulo, sub, acciones, children, className, cuerpo = '
     {(titulo || acciones) && (
       <header className="flex items-start justify-between gap-3 border-b border-borde-suave px-5 py-3.5">
         <div>
-          {titulo && <h3 className="text-[15px] font-semibold text-tinta">{titulo}</h3>}
+          {titulo && <h3 className="text-sm font-semibold text-slate-700">{titulo}</h3>}
           {sub && <p className="mt-0.5 text-xs text-tinta-tenue">{sub}</p>}
         </div>
         {acciones && <div className="flex shrink-0 items-center gap-2">{acciones}</div>}
@@ -187,7 +194,7 @@ export function Pestanas<T extends string>({ items, activa, onCambio, className 
     <div className={cx('flex gap-1 overflow-x-auto border-b border-borde', className)} role="tablist">
       {items.map((i) => (
         <button key={i.id} role="tab" aria-selected={activa === i.id} onClick={() => onCambio(i.id)}
-          className={cx('-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition', activa === i.id ? 'border-primario text-primario' : 'border-transparent text-tinta-suave hover:text-tinta')}>
+          className={cx('-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-xs font-semibold transition', activa === i.id ? 'border-cyan-600 bg-cyan-50/60 text-cyan-700' : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-700')}>
           {i.icono && <Icon n={i.icono} />}{i.t}
           {i.n !== undefined && <span className={cx('rounded-full px-1.5 text-[11px] tabular-nums', activa === i.id ? 'bg-primario-suave' : 'bg-fondo')}>{i.n}</span>}
         </button>
@@ -226,7 +233,7 @@ const NOMBRE_RESP: Record<Responsable, string> = { GPA: 'GPA', LOCATARIO: 'Locat
 
 /** «Quitar filtros»: siempre visible en toda barra de filtros; desactivado si no hay ninguno aplicado. */
 export const QuitarFiltros = ({ activo, onClick, n }: { activo: boolean; onClick: () => void; n?: number }) => (
-  <button type="button" onClick={onClick} disabled={!activo} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-primario hover:bg-primario-suave disabled:cursor-default disabled:text-tinta-tenue disabled:hover:bg-transparent"><Icon n="x" className="h-3.5 w-3.5" />Quitar filtros{n ? ` (${n})` : ''}</button>
+  <button type="button" onClick={onClick} disabled={!activo} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-primario hover:bg-primario-suave disabled:cursor-default disabled:text-tinta-tenue disabled:hover:bg-transparent"><Icon n="x" className="h-3.5 w-3.5" />Quitar filtros{n ? ` (${n})` : ''}</button>
 );
 
 export const Pildora = ({ children, className, titulo }: { children: React.ReactNode; className?: string; titulo?: string }) => (
@@ -255,31 +262,25 @@ export const EtiquetaAlerta = ({ a }: { a: AlertaActualizacion }) => <Pildora cl
 export const Vacio = ({ titulo, texto, icono = 'inbox' }: { titulo: string; texto?: string; icono?: string }) => (
   <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
     <div className="mb-3 rounded-full bg-fondo p-3 text-tinta-tenue"><Icon n={icono} className="h-6 w-6" /></div>
-    <p className="text-sm font-medium text-tinta">{titulo}</p>
+    <p className="text-xs font-medium text-tinta">{titulo}</p>
     {texto && <p className="mt-1 max-w-sm text-xs text-tinta-tenue">{texto}</p>}
   </div>
 );
 
 /* ------------------------------ Avisos (toast) ------------------------------ */
-type Aviso = { id: number; texto: string; tono: 'ok' | 'error' };
-let empujarAviso: ((a: Omit<Aviso, 'id'>) => void) | null = null;
-export const avisar = (texto: string, tono: Aviso['tono'] = 'ok') => empujarAviso?.({ texto, tono });
-export function Avisos() {
-  const [lista, setLista] = useState<Aviso[]>([]);
-  useEffect(() => {
-    empujarAviso = (a) => { const id = Date.now() + Math.random(); setLista((l) => [...l, { ...a, id }]); setTimeout(() => setLista((l) => l.filter((x) => x.id !== id)), 4200); };
-    return () => { empujarAviso = null; };
-  }, []);
-  return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite">
-      {lista.map((a) => (
-        <div key={a.id} className={cx('pointer-events-auto flex items-start gap-2 rounded-lg px-4 py-3 text-sm text-white shadow-lg', a.tono === 'ok' ? 'bg-tinta' : 'bg-rojo')}>
-          <Icon n={a.tono === 'ok' ? 'check' : 'alert'} className="mt-0.5 h-4 w-4 shrink-0" />{a.texto}
-        </div>
-      ))}
-    </div>
-  );
-}
+// Los mismos avisos de Trámites y Gastos (components/ui/Notificaciones.tsx, montado en el layout de la app).
+// Se conserva avisar(texto, tono) del prototipo para no tocar las pantallas que ya lo usan. Con `accion`, el
+// aviso trae un enlace (por ejemplo «Ir al siguiente»).
+type TonoAviso = 'ok' | 'error' | 'aviso' | 'info';
+const TIPO_TOAST = { ok: 'success', error: 'error', aviso: 'warning', info: 'info' } as const;
+export const avisar = (texto: string, tono: TonoAviso = 'ok', accion?: { t: string; href: string }) => {
+  const contenido = accion
+    ? <span className="flex flex-wrap items-center gap-x-3 gap-y-1">{texto}<Link href={accion.href} className="font-bold text-cyan-700 hover:underline">{accion.t} →</Link></span>
+    : texto;
+  toast(contenido, { type: TIPO_TOAST[tono], autoClose: tono === 'error' ? 5000 : accion ? 6000 : 2500 });
+};
+/** Ya no pinta nada: los avisos salen en el contenedor de Nodex. Se deja para no tocar el shell. */
+export function Avisos() { return null; }
 
 // Formato colombiano sin toLocale* (en Nodex no se usa en componentes de cliente: errores de hidratación)
 export const miles = (n: number, d = 0) => {

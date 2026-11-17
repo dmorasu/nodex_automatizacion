@@ -82,7 +82,7 @@ export function ColaTrabajo({ casos, max = 30, mostrarAnalista = false, distinti
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                   <Link href={`/inmuebles/caso?id=${c.codigo}&cola=1`} className="font-semibold text-tinta hover:text-primario">Contrato {contrato}</Link>
-                  <span className="min-w-0 truncate text-sm text-tinta-suave">{c.locatario}</span>
+                  <span className="min-w-0 truncate text-xs text-tinta-suave">{c.locatario}</span>
                   {distintivo && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">{distintivo}</span>}
                   {cubiertos.has(c.analistaId ?? '') && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">cubriendo a {nombreUsuario(c.analistaId).split(' ')[0]}</span>}
                   {esContingencia(c) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">de {nombreUsuario(c.analistaId).split(' ')[0]}</span>}
@@ -102,7 +102,7 @@ export function ColaTrabajo({ casos, max = 30, mostrarAnalista = false, distinti
           );
         })}
       </ol>
-      {grupos.length > max && <button onClick={() => setTodos(!todos)} className="w-full border-t border-borde-suave py-2.5 text-sm font-medium text-primario hover:bg-fondo">{todos ? 'Ver menos' : `Ver los ${grupos.length} contratos`}</button>}
+      {grupos.length > max && <button onClick={() => setTodos(!todos)} className="w-full border-t border-borde-suave py-2.5 text-xs font-medium text-primario hover:bg-fondo">{todos ? 'Ver menos' : `Ver los ${grupos.length} contratos`}</button>}
     </div>
   );
 }

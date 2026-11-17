@@ -91,7 +91,7 @@ export function CalendarioGestiones({ casos, mostrarAnalista = false }: { casos:
             {lista.map((c) => {
               const a = ACT[c.actividadId];
               return (
-                <li key={c.codigo} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <li key={c.codigo} className="flex items-center gap-3 px-3 py-2 text-xs">
                   <RefCaso c={c} href={`/inmuebles/caso?id=${c.codigo}`} className="w-36 shrink-0" />
                   <div className="min-w-0 flex-1"><div className="truncate">{c.locatario}</div><div className="truncate text-xs text-tinta-tenue">{ETAPA_CORTA[a.etapa]} · {a.nombre}{c.estado === 'SUSPENDIDO' && ' · suspendido'}{mostrarAnalista && ` · ${nombreUsuario(c.analistaId)}`}{esContingencia(c) && ` · de ${nombreUsuario(c.analistaId).split(' ')[0]} (contingencia)`}</div></div>
                   <span className="shrink-0 text-xs tabular-nums text-tinta-suave">{fmt(derivados.get(c.codigo)?.proxima)}</span>
@@ -99,7 +99,7 @@ export function CalendarioGestiones({ casos, mostrarAnalista = false }: { casos:
               );
             })}
           </ul>
-        ) : <p className="px-3 py-4 text-sm text-tinta-suave">{dia && dia > hoy ? 'Nada programado para ese día.' : 'Nada pendiente.'}</p>}
+        ) : <p className="px-3 py-4 text-xs text-tinta-suave">{dia && dia > hoy ? 'Nada programado para ese día.' : 'Nada pendiente.'}</p>}
       </div>
     </div>
   );

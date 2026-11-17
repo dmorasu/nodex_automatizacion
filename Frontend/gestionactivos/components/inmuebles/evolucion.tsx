@@ -130,7 +130,7 @@ export function EvolucionCasos({ casos, modo, hasta }: { casos: Caso[]; modo: 'g
       <Tarjeta titulo="Análisis y pasos a seguir">
         <ul className="space-y-2">
           {hallazgos.map((h, i) => (
-            <li key={i} className={cx('flex flex-wrap items-start gap-3 rounded-lg border p-3 text-sm', h.nivel === 'alta' ? 'border-red-200 bg-red-50/50' : h.nivel === 'media' ? 'border-amber-200 bg-amber-50/50' : 'border-green-200 bg-green-50/50')}>
+            <li key={i} className={cx('flex flex-wrap items-start gap-3 rounded-lg border p-3 text-xs', h.nivel === 'alta' ? 'border-red-200 bg-red-50/50' : h.nivel === 'media' ? 'border-amber-200 bg-amber-50/50' : 'border-green-200 bg-green-50/50')}>
               <Icon n={h.nivel === 'ok' ? 'check' : 'alert'} className={cx('mt-0.5 h-4 w-4 shrink-0', h.nivel === 'alta' ? 'text-rojo' : h.nivel === 'media' ? 'text-amber-700' : 'text-verde')} />
               <div className="min-w-[240px] flex-1"><div className="font-medium">{h.texto}</div><div className="text-xs text-tinta-suave"><b>Paso a seguir:</b> {h.paso}</div></div>
               {h.ver && <button onClick={h.ver} className="text-xs font-medium text-primario hover:underline">Ver los casos</button>}
@@ -152,7 +152,7 @@ export function EvolucionCasos({ casos, modo, hasta }: { casos: Caso[]; modo: 'g
       )}
       <Tarjeta titulo="Evolución por etapa Bizagi y actividad" cuerpo="p-0">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead className="bg-fondo text-xs text-tinta-suave"><tr><th className="sticky left-0 bg-fondo px-4 py-2 text-left font-medium">Etapa Bizagi / actividad</th>{cortes.map((c, i) => <th key={c} className="px-2 py-2 text-right font-medium" title={`Corte ${fmt(c)}`}>{etiq(i)}</th>)}<th className="px-3 py-2 text-right font-medium">Variación</th><th className="px-3 py-2 text-right font-medium" title="Casos que llegaron a esa actividad en el último periodo">Llegaron en el periodo</th></tr></thead>
             <tbody>
               {filas.map((f) => (
@@ -164,14 +164,14 @@ export function EvolucionCasos({ casos, modo, hasta }: { casos: Caso[]; modo: 'g
         </div>
       </Tarjeta>
       <Tarjeta titulo={`Alerta de estacionalidad: casos con más de ${ESTACIONADO} días en la misma actividad`}>
-        {estPorAct.length ? <BarrasH datos={estPorAct.map((x) => ({ etiqueta: x.a.nombre, valor: x.l.length, sub: RESPONSABLE_NOMBRE[x.a.responsable], color: ACTOR_COLOR[x.a.responsable], clave: x.a.id }))} onClick={(clave) => abrirZoom({ tipo: 'est', clave })} /> : <p className="text-sm text-tinta-suave">No hay casos estacionados más de {ESTACIONADO} días.</p>}
+        {estPorAct.length ? <BarrasH datos={estPorAct.map((x) => ({ etiqueta: x.a.nombre, valor: x.l.length, sub: RESPONSABLE_NOMBRE[x.a.responsable], color: ACTOR_COLOR[x.a.responsable], clave: x.a.id }))} onClick={(clave) => abrirZoom({ tipo: 'est', clave })} /> : <p className="text-xs text-tinta-suave">No hay casos estacionados más de {ESTACIONADO} días.</p>}
       </Tarjeta>
       {zoom && (
         <div id="zoom-evolucion">
         <Tarjeta titulo={zoom.tipo === 'lista' ? `${zoom.titulo} · ${listaZoom.length}` : zoom.tipo === 'mov' ? `Casos que se movieron · ${rango(iniUlt, finUlt)}${zoom.clave ? ` · ${ACT[zoom.clave].nombre}` : ''}` : zoom.tipo === 'est' ? `Estacionados más de ${ESTACIONADO} días${zoom.clave ? ` · ${ACT[zoom.clave].nombre}` : ''}` : `${ACT[zoom.clave!]?.nombre ?? zoom.clave} · corte ${fmt(cortes[zoom.i!])}`} acciones={<button onClick={() => setZoom(null)} className="text-xs font-medium text-primario hover:underline">Cerrar</button>} cuerpo="p-0">
           <ul className="max-h-[360px] divide-y divide-borde-suave overflow-auto">
-            {listaZoom.slice(0, 300).map((x, i) => <li key={x.c.codigo + i} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm"><Link href={hrefCaso(x.c)} className="w-28 font-semibold text-primario hover:underline">{x.c.contratos[0] ?? x.c.codigo}<span className="block text-[10px] font-normal text-tinta-tenue">{prgActual(x.c)}</span></Link><span className="min-w-[180px] flex-1 truncate">{x.c.locatario}</span><span className="text-xs text-tinta-suave">{x.detalle}</span></li>)}
-            {!listaZoom.length && <li className="px-4 py-4 text-sm text-tinta-suave">Sin casos.</li>}
+            {listaZoom.slice(0, 300).map((x, i) => <li key={x.c.codigo + i} className="flex flex-wrap items-center gap-3 px-4 py-2 text-xs"><Link href={hrefCaso(x.c)} className="w-28 font-semibold text-primario hover:underline">{x.c.contratos[0] ?? x.c.codigo}<span className="block text-[10px] font-normal text-tinta-tenue">{prgActual(x.c)}</span></Link><span className="min-w-[180px] flex-1 truncate">{x.c.locatario}</span><span className="text-xs text-tinta-suave">{x.detalle}</span></li>)}
+            {!listaZoom.length && <li className="px-4 py-4 text-xs text-tinta-suave">Sin casos.</li>}
           </ul>
         </Tarjeta>
         </div>

@@ -41,7 +41,7 @@ export function MarcoCorreo({ plantilla, valores, texto, alto = 520 }: { plantil
 export function VistaCorreo({ correo, caso }: { correo: CorreoArmado; caso: Caso }) {
   const bajar = async (nombre: string) => { const b = await generarAdjunto(nombre, caso); if (b) descargar(b, `Contrato ${caso.contratos[0] ?? caso.codigo} - ${nombre}`); };
   return (
-    <div className="space-y-2 rounded-lg border border-borde bg-white text-sm">
+    <div className="space-y-2 rounded-lg border border-borde bg-white text-xs">
       <div className="space-y-0.5 border-b border-borde-suave px-3 py-2 text-xs">
         <div><span className="text-tinta-tenue">De:</span> finalizacionesinmuebles@gomezpinedaabogados.com</div>
         <div><span className="text-tinta-tenue">Para:</span> {correo.para.join(', ') || <span className="text-rojo">sin correo</span>}</div>
@@ -69,7 +69,7 @@ export function EnviarNotificacion({ caso, id, onCerrar }: { caso: Caso; id: IdP
   return (
     <Modal abierto onCerrar={onCerrar} titulo="Notificar al locatario" pie={<><Boton v="secundario" onClick={onCerrar}>Cancelar</Boton><Boton icono="mail" onClick={enviar}>Enviar correo</Boton></>}>
       <div className="space-y-3">
-        <select value={plantilla} onChange={(e) => setPlantilla(e.target.value as IdPlantilla)} className="w-full rounded-lg border border-borde px-3 py-2 text-sm">
+        <select value={plantilla} onChange={(e) => setPlantilla(e.target.value as IdPlantilla)} className="w-full rounded-lg border border-borde px-3 py-2 text-xs">
           {(Object.keys(PLANTILLAS) as IdPlantilla[]).map((k) => <option key={k} value={k}>{k} · {PLANTILLAS[k].nombre}{yaEnviada(caso, k) ? ' (ya enviada)' : ''}</option>)}
         </select>
         <VistaCorreo correo={correo} caso={caso} />

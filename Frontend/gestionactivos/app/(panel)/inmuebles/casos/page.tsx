@@ -68,18 +68,18 @@ function Bandeja() {
        
         acciones={<>
           <Boton v="secundario" icono="download" onClick={() => descargarXlsx(`casos_${hoy}.xlsx`, [{ nombre: 'Casos', filas: filasInforme(lista, derivados, true, true, undefined, usuario?.rol !== 'COORDINADOR') }])}>Descargar casos en Excel ({lista.length})</Boton>
-          {esCoord && <div className="flex rounded-lg border border-borde bg-white p-0.5 text-sm">{([['lista', 'Listado'], ['graficos', 'Gráficos']] as const).map(([id, t]) => <button key={id} onClick={() => setVista(id)} className={cx('rounded-md px-3 py-1.5 font-medium', vista === id ? 'bg-primario text-white' : 'text-tinta-suave')}>{t}</button>)}</div>}
+          {esCoord && <div className="flex rounded-lg border border-borde bg-white p-0.5 text-xs">{([['lista', 'Listado'], ['graficos', 'Gráficos']] as const).map(([id, t]) => <button key={id} onClick={() => setVista(id)} className={cx('rounded-md px-3 py-1.5 font-medium', vista === id ? 'bg-primario text-white' : 'text-tinta-suave')}>{t}</button>)}</div>}
           {usuario?.rol !== 'ABOGADO' && <Link href="/inmuebles/nuevo"><Boton icono="plus">Nuevo caso</Boton></Link>}
         </>}
       />
       {cubiertos.length > 0 && (
-        <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <Icon n="users" className="mt-0.5 h-4 w-4 shrink-0" />
           <span>Estás cubriendo los casos de <b>{ausenciasVigentes.filter((a) => a.reemplazoId === usuario?.id).map((a) => `${nombreUsuario(a.usuarioId)} (hasta el ${fmt(a.hasta)})`).join(', ')}</b>. Aparecen en tu bandeja marcados como «cubriendo»; tus gestiones quedan a tu nombre y al terminar la ausencia vuelven solos.</span>
         </div>
       )}
       {esCoord && ausenciasVigentes.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-borde bg-white px-4 py-2.5 text-sm text-tinta-suave">
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-borde bg-white px-4 py-2.5 text-xs text-tinta-suave">
           <Icon n="users" className="h-4 w-4" />Ausencias hoy: {ausenciasVigentes.map((a) => `${nombreUsuario(a.usuarioId)} → ${nombreUsuario(a.reemplazoId)}`).join(' · ')}
           <Link href="/inmuebles/configuracion?tab=ausencias" className="ml-auto font-medium text-primario hover:underline">Gestionar ausencias</Link>
         </div>

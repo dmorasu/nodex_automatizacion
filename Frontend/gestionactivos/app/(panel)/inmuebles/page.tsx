@@ -27,7 +27,7 @@ function TableroBanco() {
           <Entrada value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por contrato, PRG, matrícula o documento" className="pl-9" />
           {res.length > 0 && (
             <div className="absolute z-30 mt-1 w-full rounded-lg border border-borde bg-white py-1 shadow-lg">
-              {res.map((c) => <Link key={c.codigo} href={`/inmuebles/caso?id=${c.codigo}`} onClick={() => setQ('')} className="block px-3 py-2 text-sm hover:bg-fondo"><b>Contrato {c.contratos.join(', ')}</b> · {c.prgs[c.prgs.length - 1]?.prg} · {c.locatario}<div className="text-xs text-tinta-tenue">{ACT[c.actividadId]?.nombre} · {c.estado}</div></Link>)}
+              {res.map((c) => <Link key={c.codigo} href={`/inmuebles/caso?id=${c.codigo}`} onClick={() => setQ('')} className="block px-3 py-2 text-xs hover:bg-fondo"><b>Contrato {c.contratos.join(', ')}</b> · {c.prgs[c.prgs.length - 1]?.prg} · {c.locatario}<div className="text-xs text-tinta-tenue">{ACT[c.actividadId]?.nombre} · {c.estado}</div></Link>)}
             </div>
           )}
         </div>

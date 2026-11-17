@@ -34,18 +34,18 @@ export function MutacionesCatastro({ casos }: { casos: Caso[] }) {
       {tab === 'radicar' ? (
         <div className="max-h-[420px] overflow-auto">
           {vencidas > 0 && <p className="border-b border-borde-suave bg-red-50 px-4 py-2 text-xs font-medium text-red-800">{vencidas} {vencidas === 1 ? 'caso superó' : 'casos superaron'} los {TIEMPOS.ansRadicacion} días hábiles para radicar.</p>}
-          <table className="w-full text-sm">{th(['Contrato', 'PRG', 'Matrícula', 'Locatario', 'Buen registro', 'ANS de radicación', 'Último comentario'])}
+          <table className="w-full text-xs">{th(['Contrato', 'PRG', 'Matrícula', 'Locatario', 'Buen registro', 'ANS de radicación', 'Último comentario'])}
             <tbody>{radicar.map(({ c, desde, lleva, quedan }) => <tr key={c.codigo} className="border-t border-borde-suave"><td className="px-3 py-2">{contrato(c)}</td><td className="whitespace-nowrap px-3 py-2 text-xs">{prgActual(c)}</td><td className="whitespace-nowrap px-3 py-2">{c.matricula}</td><td className="max-w-[240px] truncate px-3 py-2">{c.locatario}</td><td className="px-3 py-2 tabular-nums">{fmt(desde)}</td><td className="whitespace-nowrap px-3 py-2"><Pildora className={quedan < 0 ? 'bg-red-100 text-red-700' : quedan <= 1 ? 'bg-amber-100 text-amber-800' : 'bg-green-50 text-green-700'}>{quedan < 0 ? `Vencido hace ${-quedan} d` : quedan === 0 ? 'Vence hoy' : `Quedan ${quedan} d`}</Pildora><span className="ml-2 text-xs tabular-nums text-tinta-tenue">{lleva} de {TIEMPOS.ansRadicacion}</span></td><td className="px-3 py-2"><CeldaComentario c={c} /></td></tr>)}</tbody>
           </table>
-          {!radicar.length && <p className="px-4 py-6 text-center text-sm text-tinta-suave">No tienes mutaciones por radicar.</p>}
+          {!radicar.length && <p className="px-4 py-6 text-center text-xs text-tinta-suave">No tienes mutaciones por radicar.</p>}
         </div>
       ) : (
         <div className="max-h-[420px] overflow-auto">
           {fuera > 0 && <p className="border-b border-borde-suave bg-red-50 px-4 py-2 text-xs font-medium text-red-800">{fuera} {fuera === 1 ? 'mutación lleva' : 'mutaciones llevan'} más de {TIEMPOS.mutacion} días: van de primeras.</p>}
-          <table className="w-full text-sm">{th(['Contrato', 'PRG', 'Matrícula', 'Locatario', 'Radicado', 'Radicada el', 'Días desde la radicación', 'Último comentario'])}
+          <table className="w-full text-xs">{th(['Contrato', 'PRG', 'Matrícula', 'Locatario', 'Radicado', 'Radicada el', 'Días desde la radicación', 'Último comentario'])}
             <tbody>{radicadas.map(({ c, dias }) => <tr key={c.codigo} className="border-t border-borde-suave"><td className="px-3 py-2">{contrato(c)}</td><td className="whitespace-nowrap px-3 py-2 text-xs">{prgActual(c)}</td><td className="whitespace-nowrap px-3 py-2">{c.matricula}</td><td className="max-w-[240px] truncate px-3 py-2">{c.locatario}</td><td className="whitespace-nowrap px-3 py-2 text-xs">{c.escritura.numeroRadicadoMutacion ?? '—'}</td><td className="px-3 py-2 tabular-nums">{fmt(c.hitos.solicitudMutacion)}</td><td className="whitespace-nowrap px-3 py-2"><Pildora className={dias > TIEMPOS.mutacion ? 'bg-red-100 text-red-700' : TIEMPOS.mutacion - dias <= TIEMPOS.porVencerMutacion ? 'bg-amber-100 text-amber-800' : 'bg-green-50 text-green-700'}>{dias} días</Pildora></td><td className="px-3 py-2"><CeldaComentario c={c} /></td></tr>)}</tbody>
           </table>
-          {!radicadas.length && <p className="px-4 py-6 text-center text-sm text-tinta-suave">No tienes mutaciones radicadas en seguimiento.</p>}
+          {!radicadas.length && <p className="px-4 py-6 text-center text-xs text-tinta-suave">No tienes mutaciones radicadas en seguimiento.</p>}
         </div>
       )}
     </Tarjeta>

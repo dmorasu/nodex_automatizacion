@@ -18,7 +18,7 @@ export function TipificarDocs({ casos, valor, onCambio }: { casos: Caso[]; valor
         {tipos.map((t) => {
           const marcado = valor.includes(t.id);
           return (
-            <label key={t.id} className={cx('flex cursor-pointer items-start gap-2 rounded-md px-2 py-1 text-sm', marcado && 'bg-white')}>
+            <label key={t.id} className={cx('flex cursor-pointer items-start gap-2 rounded-md px-2 py-1 text-xs', marcado && 'bg-white')}>
               <input type="checkbox" className="mt-0.5" checked={marcado} onChange={(e) => onCambio(e.target.checked ? [...valor, t.id] : valor.filter((x) => x !== t.id))} />
               <span className="min-w-0 flex-1">{t.nombre}</span>
               {estado(t.id) && <span className="shrink-0 text-[11px] text-tinta-tenue">{estado(t.id)}</span>}
@@ -57,7 +57,7 @@ export function TipificarEscalado({ valor, onCambio, hoy, sugerido, enContacto =
         </Selector>
       </Campo>
       {valor?.motivo === 'AMPLIAR_PLAZO' && <Campo etiqueta="¿Para qué fecha pidió el plazo?" req ayuda={valor.fechaPlazo ? `El seguimiento queda para el ${fmt(valor.fechaPlazo)} y sale en el aviso al banco.` : 'Esa fecha será la del seguimiento.'}><CalendarioHabil sinTope hoy={hoy} minimo={hoy} valor={valor.fechaPlazo ?? ''} onCambio={(d) => onCambio({ ...valor, fechaPlazo: d })} /></Campo>}
-      {valor?.motivo === 'NO_EN_MERCURIO' && <div><div className="text-sm font-medium">¿Qué no se encontró en Mercurio? <span className="text-rojo">*</span></div><div className="mt-1 space-y-1">{DOCS_BANCO.map((d) => <label key={d} className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={docs.includes(d)} onChange={(e) => onCambio({ ...valor, documentosBanco: e.target.checked ? [...docs, d] : docs.filter((x) => x !== d) })} />{d}</label>)}</div></div>}
+      {valor?.motivo === 'NO_EN_MERCURIO' && <div><div className="text-xs font-medium">¿Qué no se encontró en Mercurio? <span className="text-rojo">*</span></div><div className="mt-1 space-y-1">{DOCS_BANCO.map((d) => <label key={d} className="flex cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked={docs.includes(d)} onChange={(e) => onCambio({ ...valor, documentosBanco: e.target.checked ? [...docs, d] : docs.filter((x) => x !== d) })} />{d}</label>)}</div></div>}
       {valor?.motivo === 'OTRO' && <Campo etiqueta="¿Cuál es el motivo?" req><Entrada value={valor.otroMotivo ?? ''} maxLength={300} onChange={(e) => onCambio({ ...valor, otroMotivo: e.target.value })} /></Campo>}
       {valor?.motivo === 'DESISTE_PROCESO' && <p className="text-[11px] text-ambar">Sale aviso a Marbel y Michael para que validen. El caso queda en Escalado al banco y solo pasa a Desistido con su confirmación.</p>}
       {valor && !avisaAlBanco(valor.motivo) && <p className="text-[11px] text-tinta-tenue">Este motivo queda en la trazabilidad y no genera aviso automático a Marbel y Michael.</p>}

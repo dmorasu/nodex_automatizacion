@@ -64,7 +64,7 @@ function LoQueHice({ u, p }: { u: Usuario; p: Periodo }) {
       <div className="space-y-4">
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="text-sm"><b className="tabular-nums">{num(delPeriodo.length)}</b> gestiones en {p.mes ? `${NOMBRE_MES[Number(p.mes) - 1]} ${p.anio}` : p.anio} · promedio <b className="tabular-nums">{(delPeriodo.length / Math.max(1, valores.seg.filter((_, i) => valores.seg[i] + valores.mov[i] > 0).length || 1)).toFixed(1)}</b> por {esc === 'dia' ? 'día con gestión' : esc === 'semana' ? 'semana' : 'mes'}</div>
+            <div className="text-xs"><b className="tabular-nums">{num(delPeriodo.length)}</b> gestiones en {p.mes ? `${NOMBRE_MES[Number(p.mes) - 1]} ${p.anio}` : p.anio} · promedio <b className="tabular-nums">{(delPeriodo.length / Math.max(1, valores.seg.filter((_, i) => valores.seg[i] + valores.mov[i] > 0).length || 1)).toFixed(1)}</b> por {esc === 'dia' ? 'día con gestión' : esc === 'semana' ? 'semana' : 'mes'}</div>
             <div className="flex rounded-lg border border-borde bg-white p-0.5 text-xs">
               {([['dia', 'Por día'], ['semana', 'Por semana'], ['mes', 'Por mes']] as const).filter(([id]) => p.mes || id !== 'dia').map(([id, t]) => <button key={id} onClick={() => setEscala(id)} className={cx('rounded-md px-2.5 py-1 font-medium', esc === id ? 'bg-primario text-white' : 'text-tinta-suave')}>{t}</button>)}
             </div>
@@ -125,7 +125,7 @@ function Contacto({ u, p }: { u: Usuario; p: Periodo }) {
       <div className="space-y-2.5">
         {pasos.map((x, i) => (
           <div key={x.t} className="grid items-center gap-3 sm:grid-cols-[180px_minmax(0,1fr)_170px]">
-            <div className="text-sm font-medium">{x.t}</div>
+            <div className="text-xs font-medium">{x.t}</div>
             <div className="h-7 rounded-md bg-fondo"><div className="flex h-full items-center rounded-md px-2 text-xs font-semibold text-white" style={{ width: `${Math.max(6, (x.n / max) * 100)}%`, background: SERIE[i === 3 ? 2 : 0], opacity: 1 - i * 0.1 }}>{num(x.n)}</div></div>
             <div className="text-xs text-tinta-suave">{i === 0 ? '100 %' : `${pct(x.n / max)} del total`}{x.med != null && <div className={cx(i === 3 && 'font-semibold text-tinta')}>{i === 3 ? 'El cliente tarda ' : ''}{x.med} d háb. desde el paso anterior</div>}</div>
           </div>
@@ -133,7 +133,7 @@ function Contacto({ u, p }: { u: Usuario; p: Periodo }) {
       </div>
       <div className="mt-4 grid gap-3 border-t border-borde-suave pt-4 sm:grid-cols-2">
         <div className="rounded-lg bg-fondo p-3"><div className="text-2xl font-semibold tabular-nums">{mediana(gestionesPorCaso) ?? '—'}</div><div className="text-xs text-tinta-suave">gestiones de contacto por caso hasta recibir documentos (mediana)</div></div>
-        <div className="rounded-lg bg-fondo p-3"><div className="text-2xl font-semibold tabular-nums">{pasos[3].med ?? '—'}<span className="ml-1 text-sm font-normal text-tinta-tenue">d háb.</span></div><div className="text-xs text-tinta-suave">tarda el cliente en entregar documentos desde el contacto efectivo</div></div>
+        <div className="rounded-lg bg-fondo p-3"><div className="text-2xl font-semibold tabular-nums">{pasos[3].med ?? '—'}<span className="ml-1 text-xs font-normal text-tinta-tenue">d háb.</span></div><div className="text-xs text-tinta-suave">tarda el cliente en entregar documentos desde el contacto efectivo</div></div>
       </div>
     </Tarjeta>
   );
@@ -182,7 +182,7 @@ function MisActividadesTiempo({ u }: { u: Usuario }) {
   if (!filas.length) return null;
   return (
     <Tarjeta titulo="Tiempo en tus actividades" cuerpo="p-0">
-      <table className="w-full text-sm">
+      <table className="w-full text-xs">
         <thead className="bg-fondo text-xs text-tinta-suave"><tr>{['Actividad', 'Casos', 'Tu mediana', 'Mediana general', 'ANS', 'Dentro del ANS'].map((h, i) => <th key={h} className={cx('px-4 py-2 font-medium', i ? 'text-right' : 'text-left')}>{h}</th>)}</tr></thead>
         <tbody>{filas.map((f) => <tr key={f.a.id} className="border-t border-borde-suave"><td className="px-4 py-2">{f.a.nombre}<div className="text-[11px] text-tinta-tenue">{ETAPA_CORTA[f.a.etapa]}</div></td><td className="px-4 py-2 text-right tabular-nums">{num(f.n)}</td><td className="px-4 py-2 text-right tabular-nums">{f.med ?? '—'} d</td><td className="px-4 py-2 text-right tabular-nums text-tinta-suave">{f.normal ?? '—'} d</td><td className="px-4 py-2 text-right tabular-nums text-tinta-suave">{f.a.ansDias ?? '—'} d</td><td className="px-4 py-2 text-right tabular-nums">{f.ok == null ? <span className="text-tinta-tenue">sin ANS</span> : pct(f.ok / f.n)}</td></tr>)}</tbody>
       </table>
@@ -224,7 +224,7 @@ function ComoMeMiden({ u }: { u: Usuario }) {
   return (
     <Tarjeta titulo="¿Cómo miden mi gestión?" sub={`${filas.filter((x) => x.ok).length} de ${filas.filter((x) => x.ok != null).length} indicadores en meta (últimos 90 días)`} acciones={<Boton v="secundario" icono={abierto ? 'x' : 'eye'} onClick={() => setAbierto(!abierto)}>{abierto ? 'Minimizar' : 'Ver detalle'}</Boton>} cuerpo="p-0">
       {abierto && <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs">
           <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['Indicador', 'Qué mide', 'Meta', 'Tu resultado', 'Quién lo mide'].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
           <tbody>{filas.map((f) => (
             <tr key={f.ind} className="border-t border-borde-suave align-top">
@@ -262,7 +262,7 @@ export function MisIndicadores({ u }: { u: Usuario }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-borde bg-white px-4 py-3">
-        <span className="text-sm text-tinta-suave">Equipo <b className="text-tinta">{EQUIPO_NOMBRE[u.grupo ?? ''] ?? u.cargo}</b></span>
+        <span className="text-xs text-tinta-suave">Equipo <b className="text-tinta">{EQUIPO_NOMBRE[u.grupo ?? ''] ?? u.cargo}</b></span>
         <div className="ml-auto flex items-center gap-2">
           <span className="text-xs font-medium text-tinta-tenue">Periodo</span>
           <Selector value={p.anio} onChange={(e) => setP({ anio: e.target.value, mes: e.target.value === hoy.slice(0, 4) ? p.mes : '' })} className="w-24">{anios.map((a) => <option key={a}>{a}</option>)}</Selector>

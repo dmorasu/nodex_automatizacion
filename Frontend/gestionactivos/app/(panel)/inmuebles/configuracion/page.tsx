@@ -72,7 +72,7 @@ function Ausencias() {
       </Tarjeta>
       <Tarjeta titulo="Ausencias registradas" cuerpo="p-0">
         {ausencias.length === 0 ? <Vacio titulo="No hay ausencias registradas" texto="Cuando registres una, aparecerá aquí con su estado." icono="users" /> : (
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['Ausente', 'Cubre', 'Fechas', 'Motivo', 'Estado', ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>
               {[...ausencias].reverse().map((a) => {
@@ -139,7 +139,7 @@ function ReasignarLote() {
         <Campo etiqueta="Motivo" req><Entrada value={f.motivo} onChange={(e) => setF({ ...f, motivo: e.target.value })} placeholder="Ej.: vacaciones de 3 semanas" /></Campo>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <span className="text-sm text-tinta-suave">{f.origen ? <><b className="text-tinta">{lote.length}</b> casos ({new Set(lote.map((c) => c.contratos[0] ?? c.codigo)).size} contratos) cumplen los filtros.</> : 'Elige una persona para ver sus casos.'}</span>
+        <span className="text-xs text-tinta-suave">{f.origen ? <><b className="text-tinta">{lote.length}</b> casos ({new Set(lote.map((c) => c.contratos[0] ?? c.codigo)).size} contratos) cumplen los filtros.</> : 'Elige una persona para ver sus casos.'}</span>
         {lote.length > 0 && <button type="button" onClick={() => setVer(!ver)} className="text-xs font-medium text-primario hover:underline">{ver ? 'Ocultar' : 'Ver'} los casos</button>}
         <Boton className="ml-auto" icono="users" disabled={!!error} onClick={ejecutar}>Reasignar {lote.length || ''} casos</Boton>
       </div>
@@ -183,7 +183,7 @@ function Usuarios() {
   return (
     <div className="space-y-5">
       <Tarjeta titulo="Personas y horarios" acciones={<Link href="/administracion"><Boton v="secundario" icono="users">Perfiles en Administración</Boton></Link>} cuerpo="p-0">
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-xs">
           <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['Nombre', 'Correo', 'Perfil', 'Equipo', 'Cargo', 'Horario', 'Casos activos'].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
           <tbody>
             {usuarios.map((u) => (
@@ -233,13 +233,13 @@ function Equipos() {
             <Tarjeta key={g} titulo={EQUIPO_NOMBRE[g]} sub={GRUPO_TXT[g]} acciones={<Boton v="secundario" icono="plus" onClick={() => { setF({ id: '', nombre: '', correo: '', motivo: '' }); setAgregar(g); }}>Agregar</Boton>} cuerpo="p-0">
               <ul className="divide-y divide-borde-suave">
                 {miembros.map((u, i) => (
-                  <li key={u.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+                  <li key={u.id} className="flex items-center gap-3 px-5 py-2.5 text-xs">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primario-suave text-xs font-semibold text-primario">{u.nombre.split(' ').map((p) => p[0]).slice(0, 2).join('')}</span>
                     <div className="min-w-0 flex-1"><div className="font-medium">{u.nombre}</div><div className="text-xs text-tinta-tenue">{casos.length > 0 && `${activos(u.id)} casos activos`}{g === 'CONTACTO' && `${casos.length ? ' · ' : ''}reparto: ${miembros.length === 1 ? 'todos los contratos' : miembros.length === 2 ? (i === 0 ? '1.º, 3.º, 5.º… contrato que llega' : '2.º, 4.º, 6.º… contrato que llega') : `turno ${i + 1} de cada ${miembros.length} contratos`}`}</div></div>
                     {u.rol !== 'COORDINADOR' && <Boton v="fantasma" onClick={() => { setMotivoR(''); setRetirar(u.id); }}>Retirar</Boton>}
                   </li>
                 ))}
-                {!miembros.length && <li className="px-5 py-4 text-sm text-rojo">Sin personas: los casos nuevos de esta etapa quedarán sin asignar.</li>}
+                {!miembros.length && <li className="px-5 py-4 text-xs text-rojo">Sin personas: los casos nuevos de esta etapa quedarán sin asignar.</li>}
               </ul>
             </Tarjeta>
           );
@@ -247,7 +247,7 @@ function Equipos() {
       </div>
       <Tarjeta titulo="Historial de cambios de los equipos" cuerpo="p-0">
         {movimientosEquipo.length === 0 ? <Vacio titulo="Sin cambios registrados" texto="Cuando agregues o retires a alguien, quedará aquí." icono="users" /> : (
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['Fecha', 'Equipo', 'Cambio', 'Persona', 'Hecho por', 'Motivo'].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>{[...movimientosEquipo].reverse().map((m) => <tr key={m.id} className="border-t border-borde-suave"><td className="px-4 py-2 tabular-nums">{fmt(m.fecha)}</td><td className="px-4 py-2">{EQUIPO_NOMBRE[m.grupo]}</td><td className="px-4 py-2"><Pildora className={m.accion === 'AGREGAR' ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-600'}>{m.accion === 'AGREGAR' ? 'Entra' : 'Sale'}</Pildora></td><td className="px-4 py-2 font-medium">{nombreUsuario(m.usuarioId)}</td><td className="px-4 py-2">{nombreUsuario(m.porId)}</td><td className="px-4 py-2 text-tinta-suave">{m.motivo ?? '—'}</td></tr>)}</tbody>
           </table>
@@ -263,7 +263,7 @@ function Equipos() {
       </Modal>
       <Modal abierto={!!retirar} onCerrar={() => setRetirar(null)} titulo={`Retirar a ${nombreUsuario(retirar)}`} pie={<><Boton v="secundario" onClick={() => setRetirar(null)}>Cancelar</Boton><Boton v="peligro" disabled={!motivoR.trim()} onClick={async () => { if (!(await retirarDeEquipo(retirar!, motivoR.trim()))) return; avisar(`${nombreUsuario(retirar)} sale del equipo. Su historial se conserva.`); setRetirar(null); }}>Retirar</Boton></>}>
         <div className="space-y-3">
-          <p className="text-sm text-tinta-suave">Deja de recibir casos nuevos. Sus <b>{retirar ? activos(retirar) : 0} casos activos</b> siguen a su nombre hasta que los reasignes (con «Reasignar» en la ficha del caso); su trazabilidad no se borra.</p>
+          <p className="text-xs text-tinta-suave">Deja de recibir casos nuevos. Sus <b>{retirar ? activos(retirar) : 0} casos activos</b> siguen a su nombre hasta que los reasignes (con «Reasignar» en la ficha del caso); su trazabilidad no se borra.</p>
           <Campo etiqueta="Motivo" req><Entrada value={motivoR} onChange={(e) => setMotivoR(e.target.value)} placeholder="Ej.: cambio de proceso" /></Campo>
         </div>
       </Modal>
@@ -295,7 +295,7 @@ function Metas() {
       </div>
     } cuerpo="p-0">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs">
           <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['Persona', 'Mide', 'En fábrica', 'Promedio 3 meses', 'Sugerida', 'Meta del mes', 'Logrado', ''].map((h) => <th key={h} className="whitespace-nowrap px-4 py-2 font-medium">{h}</th>)}</tr></thead>
           <tbody>
             {filas.map(({ u, s, actual, logrado }) => (
@@ -351,7 +351,7 @@ function AsignacionContratos() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {equipo.map((u) => {
             const r = actuales.filter((x) => x.analistaId === u.id);
-            return <div key={u.id} className="rounded-lg bg-fondo p-3"><div className="text-sm font-medium">{u.nombre}{!u.activo && <span className="ml-1 text-xs text-tinta-tenue">(retirada)</span>}</div><div className="text-2xl font-semibold tabular-nums">{r.length}</div><div className="text-xs text-tinta-suave">contratos · {(['HISTORICO', 'AUTOMATICA', 'MANUAL'] as const).map((o) => `${r.filter((x) => x.origen === o).length} ${ORIGEN[o].toLowerCase()}`).join(' · ')}</div></div>;
+            return <div key={u.id} className="rounded-lg bg-fondo p-3"><div className="text-xs font-medium">{u.nombre}{!u.activo && <span className="ml-1 text-xs text-tinta-tenue">(retirada)</span>}</div><div className="text-2xl font-semibold tabular-nums">{r.length}</div><div className="text-xs text-tinta-suave">contratos · {(['HISTORICO', 'AUTOMATICA', 'MANUAL'] as const).map((o) => `${r.filter((x) => x.origen === o).length} ${ORIGEN[o].toLowerCase()}`).join(' · ')}</div></div>;
           })}
         </div>
         <div className="mt-4 rounded-lg border border-borde p-3 text-xs leading-relaxed text-tinta-suave">
@@ -360,7 +360,7 @@ function AsignacionContratos() {
       </Tarjeta>
       <Tarjeta titulo="Historial de asignaciones" acciones={<div className="relative w-56"><Icon n="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-tenue" /><Entrada value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contrato" className="pl-9" inputMode="numeric" /></div>} cuerpo="p-0">
         <div className="max-h-[480px] overflow-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead className="sticky top-0 bg-fondo text-left text-xs text-tinta-suave"><tr>{['Fecha', 'Contrato', 'Analista', 'Origen', 'Regla aplicada', 'Por', 'Motivo', ''].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>{lista.map((r, i) => <tr key={i} className="border-t border-borde-suave"><td className="px-4 py-2 tabular-nums">{fmt(r.fecha)}</td><td className="px-4 py-2 tabular-nums font-medium">{r.contrato}</td><td className="px-4 py-2">{nombreUsuario(r.analistaId)}</td><td className="px-4 py-2"><Pildora className={r.origen === 'MANUAL' ? 'bg-violet-50 text-violet-700' : r.origen === 'HISTORICO' ? 'bg-slate-100 text-slate-600' : 'bg-blue-50 text-blue-700'}>{ORIGEN[r.origen]}</Pildora></td><td className="px-4 py-2 text-xs text-tinta-suave">{r.regla}</td><td className="px-4 py-2 text-xs">{nombreUsuario(r.usuarioId)}</td><td className="px-4 py-2 text-xs text-tinta-suave">{r.motivo ?? ''}</td><td className="px-4 py-2 text-right">{asignaciones.actual.get(r.contrato) === r && <Boton v="fantasma" className="h-7 whitespace-nowrap px-2 text-xs" icono="edit" onClick={() => setCambiar({ contrato: r.contrato, analistaId: r.analistaId, nuevoId: '', motivo: '' })}>Cambiar analista</Boton>}</td></tr>)}</tbody>
           </table>
@@ -370,7 +370,7 @@ function AsignacionContratos() {
       {cambiar && (
         <Modal abierto onCerrar={() => setCambiar(null)} titulo={`Cambiar analista · contrato ${cambiar.contrato}`} pie={<><Boton v="secundario" onClick={() => setCambiar(null)}>Cancelar</Boton><Boton icono="check" onClick={guardarCambio}>Guardar</Boton></>}>
           <div className="space-y-3">
-            <p className="text-sm text-tinta-suave">Hoy lo tiene <b>{nombreUsuario(cambiar.analistaId)}</b>. Pasan todos los PRG del contrato que estén dentro de la regla de reparto; lo gestionado antes queda a nombre de quien lo hizo.</p>
+            <p className="text-xs text-tinta-suave">Hoy lo tiene <b>{nombreUsuario(cambiar.analistaId)}</b>. Pasan todos los PRG del contrato que estén dentro de la regla de reparto; lo gestionado antes queda a nombre de quien lo hizo.</p>
             <Campo etiqueta="Nueva analista" req><Selector value={cambiar.nuevoId} onChange={(e) => setCambiar({ ...cambiar, nuevoId: e.target.value })}><option value="">Elegir…</option>{usuarios.filter((u) => u.activo && u.grupo === 'CONTACTO' && u.id !== cambiar.analistaId).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}</Selector></Campo>
             <Campo etiqueta="Motivo" req><Entrada value={cambiar.motivo} onChange={(e) => setCambiar({ ...cambiar, motivo: e.target.value })} placeholder="Ej.: redistribución de carga" /></Campo>
           </div>

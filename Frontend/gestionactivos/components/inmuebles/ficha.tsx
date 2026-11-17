@@ -58,13 +58,13 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
     <div className="space-y-4">
       {modo === 'gpa' && modoCola && <BarraCola codigo={caso.codigo} />}
       {soloConsulta && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
           <Icon n="eye" className="h-4 w-4" />Este caso ya pasó a <b>{ACT[caso.actividadId].nombre}</b> y ahora lo gestiona <b>{nombreUsuario(caso.analistaId)}</b>. Puedes consultarlo, pero no registrar gestiones.
           {!modoCola && sigCola && <Link href={`/inmuebles/caso?id=${sigCola.codigo}&cola=1`} className="ml-auto font-medium text-blue-800 hover:underline">Ir a tu siguiente pendiente ({sigCola.codigo}) →</Link>}
         </div>
       )}
       {modo === 'gpa' && esContingencia(caso) && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <Icon n="users" className="h-4 w-4" />Gestionas este caso por <b>contingencia</b>: sigue asignado a <b>{nombreUsuario(caso.analistaId)}</b> y tu gestión queda a tu nombre.
         </div>
       )}
@@ -72,7 +72,7 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
       <div className={cx('grid gap-4', conPanel && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
         <div className="min-w-0 space-y-4">
           {editable && guardado && !modoCola && sigCola && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-sm text-green-900">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-xs text-green-900">
               <Icon n="check" className="h-4 w-4" />Gestión guardada. Tu siguiente pendiente es el <b>contrato {sigCola.contratos[0] ?? sigCola.codigo}</b> · {diag.get(sigCola.codigo)?.titular}.
               <Link href={`/inmuebles/caso?id=${sigCola.codigo}&cola=1`} className="ml-auto font-medium text-green-800 hover:underline">Ir al siguiente →</Link>
             </div>
@@ -101,7 +101,7 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
               {tab === 'datos' && <Datos key={caso.gestiones.length} caso={caso} editable={editable} />}
               {tab === 'rel' && (
                 <div className="space-y-3">
-                  <p className="text-sm text-tinta-suave">Casos del mismo contrato, matrícula o documento. Los PRG de un contrato terminan en una sola escritura: gestiónalos juntos.</p>
+                  <p className="text-xs text-tinta-suave">Casos del mismo contrato, matrícula o documento. Los PRG de un contrato terminan en una sola escritura: gestiónalos juntos.</p>
                   {rel.length > 0 && editable && !(tieneCoordinacion && modoApp === 'supervision') && <Link href={`/inmuebles/masiva?codigos=${[caso.codigo, ...rel.map((r) => r.codigo)].join(',')}`}><Boton v="secundario" icono="users">Gestionar los {rel.length + 1} casos juntos</Boton></Link>}
                   <div className="-mx-5"><TablaCasos comentariosInternos={modo === 'gpa'} casos={rel} columnas={['codigo', 'prg', 'matricula', 'locatario', 'estado', 'actividad', 'analista', 'alerta']} hrefCaso={modo === 'gpa' ? (c) => `/inmuebles/caso?id=${c.codigo}` : null} vacio={<Vacio titulo="Sin casos relacionados" />} /></div>
                 </div>
@@ -151,7 +151,7 @@ function Cabecera({ caso, d, modo }: { caso: Caso; d: Derivados; modo: Modo }) {
             {caso.validacionDatosContacto === 'SIN_VALIDACION_DATOS_CONTACTO' && <Pildora className="bg-amber-50 text-amber-900">Sin validación de datos de contacto</Pildora>}
             {caso.transferenciaTercero && <Pildora className="bg-violet-50 text-violet-800">Transferencia a tercero</Pildora>}
           </div>
-          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-tinta-suave">
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-tinta-suave">
             <span className="font-medium text-tinta">{caso.locatario}</span><span>· {caso.tipoDocumento} {caso.documento}</span>
             <span>· {prgActual(caso)}{prgsContrato > 1 && ` (${prgsContrato} PRG en el contrato)`}</span>
             {modo === 'gpa' && caso.prgs.length < 5 && <button onClick={() => setPrg('')} className="text-primario" title="Agregar PRG nuevo"><Icon n="plus" className="h-3.5 w-3.5" /></button>}
@@ -171,11 +171,11 @@ function Cabecera({ caso, d, modo }: { caso: Caso; d: Derivados; modo: Modo }) {
       <Modal abierto={reas} onCerrar={() => setReas(false)} titulo={`Reasignar contrato ${caso.contratos[0] ?? caso.codigo}`} pie={<><Boton v="secundario" onClick={() => setReas(false)}>Cancelar</Boton><Boton disabled={!nuevoAn || !motivo.trim()} onClick={async () => { if (!(await reasignar(caso.codigo, nuevoAn, motivo.trim()))) return; setReas(false); avisar(porContrato && delContrato.length > 1 ? `Contrato ${clave} reasignado a ${nombreUsuario(nuevoAn)} (${delContrato.length} casos).` : `${caso.codigo} reasignado a ${nombreUsuario(nuevoAn)}.`); }}>Reasignar</Boton></>}>
         <div className="space-y-3">
           {porContrato ? (
-            <div className="rounded-lg bg-fondo p-3 text-sm text-tinta-suave">
+            <div className="rounded-lg bg-fondo p-3 text-xs text-tinta-suave">
               Este caso está en la regla de <b className="text-tinta">reparto por contrato</b>: se reasigna el contrato <b className="text-tinta">{clave || 'sin número'}</b>{delContrato.length > 1 && <> y sus <b className="text-tinta">{delContrato.length} casos</b> ({delContrato.map((c) => prgActual(c)).join(', ')})</>}, para que un mismo contrato no quede repartido. La asignación queda guardada y no la cambia el reparto automático.
               {asig && <div className="mt-1 text-xs">Asignación actual: {nombreUsuario(asig.analistaId)} · {ORIGEN[asig.origen]} · {fmt(asig.fecha)}{asig.posicion ? ` · posición ${asig.posicion}` : ''}</div>}
             </div>
-          ) : <p className="text-sm text-tinta-suave">La actividad actual ({a.nombre}) es del equipo <b>{a.grupo ?? '—'}</b>. La persona elegida prevalece sobre el reparto por carga mientras el caso esté en actividades de su equipo.</p>}
+          ) : <p className="text-xs text-tinta-suave">La actividad actual ({a.nombre}) es del equipo <b>{a.grupo ?? '—'}</b>. La persona elegida prevalece sobre el reparto por carga mientras el caso esté en actividades de su equipo.</p>}
           <Campo etiqueta="Nueva persona responsable" req><Selector value={nuevoAn} onChange={(e) => setNuevoAn(e.target.value)}><option value="">Selecciona…</option>{candidatos.map((u) => <option key={u.id} value={u.id}>{u.nombre}{u.grupo === a.grupo ? '' : ` — ${u.grupo} (otro equipo)`}</option>)}</Selector></Campo>
           <Campo etiqueta="Motivo" req ayuda="Queda en la trazabilidad del caso y en el historial de asignaciones."><Entrada value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: equilibrar carga, cambio de equipo…" /></Campo>
           {hist.length > 0 && (
@@ -262,7 +262,7 @@ function AnsCaso({ caso, d }: { caso: Caso; d: Derivados }) {
     <div className={cx('rounded-xl border p-3', tono === 'rojo' ? 'border-red-200 bg-red-50/60' : tono === 'ambar' ? 'border-amber-200 bg-amber-50/60' : 'border-borde bg-fondo/60')}>
       <div className="flex items-baseline justify-between gap-2"><span className="text-[11px] font-medium uppercase tracking-wide text-tinta-tenue">ANS contractual Bancolombia</span>
         <Pildora className={tono === 'rojo' ? 'bg-red-100 text-red-700' : tono === 'ambar' ? 'bg-amber-100 text-amber-800' : 'bg-green-50 text-green-700'}>{cerrado ? (v <= META_CONTRACTUAL ? 'Cumplió' : 'Cerró fuera') : tono === 'rojo' ? 'Vencido' : tono === 'ambar' ? 'En riesgo' : 'En tiempo'}</Pildora></div>
-      <div className="mt-1 flex items-baseline gap-1.5"><span className={cx('text-3xl font-semibold tabular-nums', tono === 'rojo' ? 'text-rojo' : tono === 'ambar' ? 'text-amber-700' : 'text-tinta')}>{v}</span><span className="text-sm text-tinta-tenue">de {META_CONTRACTUAL} días calendario</span></div>
+      <div className="mt-1 flex items-baseline gap-1.5"><span className={cx('text-3xl font-semibold tabular-nums', tono === 'rojo' ? 'text-rojo' : tono === 'ambar' ? 'text-amber-700' : 'text-tinta')}>{v}</span><span className="text-xs text-tinta-tenue">de {META_CONTRACTUAL} días calendario</span></div>
       <div className="mt-2 h-2 rounded-full bg-white"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (v / META_CONTRACTUAL) * 100)}%`, background: tono === 'rojo' ? '#d03b3b' : tono === 'ambar' ? '#eda100' : '#0ca30c' }} /></div>
       <div className="mt-1.5 text-[11px] text-tinta-suave">{cerrado ? `Cerró al radicar la mutación el ${fmt(caso.hitos.solicitudMutacion)}.` : v > META_CONTRACTUAL ? `Lleva ${v - META_CONTRACTUAL} días por encima del ANS.` : `Quedan ${META_CONTRACTUAL - v} días; cierra al radicar la mutación catastral.`}</div>
       <ContadorEtapa caso={caso} d={d} />
@@ -275,7 +275,7 @@ export function TarjetaContactos({ caso, compacta = false }: { caso: Caso; compa
   const ESTILO: Record<string, string> = { Locatario: 'bg-primario-suave text-primario', 'Contacto del locatario': 'bg-blue-50 text-blue-800', Adquiriente: 'bg-purple-50 text-purple-800', 'Comercial del banco': 'bg-amber-50 text-amber-800' };
   const persona = (k: string, nombre: string, rol: string, tel?: string, correo?: string) => (
     <div key={k} className="min-w-0 rounded-lg border border-borde-suave bg-fondo/60 px-3 py-2">
-      <div className="flex items-center gap-1.5 text-sm font-medium"><span className="truncate">{nombre || '—'}</span><Copiar valor={nombre} /></div>
+      <div className="flex items-center gap-1.5 text-xs font-medium"><span className="truncate">{nombre || '—'}</span><Copiar valor={nombre} /></div>
       <span className={cx('mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10.5px] font-medium', ESTILO[rol])}>{rol}</span>
       <div className="mt-1 flex flex-col gap-0.5"><DatoContacto tipo="tel" valor={tel} /><DatoContacto tipo="correo" valor={correo} /></div>
     </div>
@@ -318,7 +318,7 @@ function Recorrido({ caso, d }: { caso: Caso; d: Derivados }) {
             <li key={i} className="relative mb-4 ml-5">
               <span className={cx('absolute -left-[29px] top-0.5 grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold text-white ring-4 ring-white', actual ? 'bg-primario' : 'bg-green-600')}>{actual ? '●' : '✓'}</span>
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className={cx('text-sm', actual ? 'font-semibold text-primario' : 'font-medium')}>{ETAPA_CORTA[e.etapa] ?? e.etapa}</span>
+                <span className={cx('text-xs', actual ? 'font-semibold text-primario' : 'font-medium')}>{ETAPA_CORTA[e.etapa] ?? e.etapa}</span>
                 <span className="text-xs tabular-nums text-tinta-suave">{fmt(e.desde)}{actual ? ' → hoy' : e.hasta ? ` → ${fmt(e.hasta)}` : ''} · {dias} {dias === 1 ? 'día hábil' : 'días hábiles'}</span>
               </div>
               <div className="text-[11px] text-tinta-tenue">{e.acts.join(' → ')}</div>
@@ -349,14 +349,14 @@ function Resumen({ caso, d }: { caso: Caso; d: Derivados }) {
     return (
       <div className="rounded-lg border border-borde p-3">
         <div className="flex items-baseline justify-between"><span className="text-xs font-medium text-tinta-suave">{titulo}</span><Pildora className={ok ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}>{ok ? (caso.hitos.solicitudMutacion ? 'Cumplió' : 'En tiempo') : 'Fuera de meta'}</Pildora></div>
-        <div className="mt-1 text-2xl font-semibold tabular-nums">{v}<span className="ml-1 text-sm font-normal text-tinta-tenue">/ {meta} {unidad}</span></div>
+        <div className="mt-1 text-2xl font-semibold tabular-nums">{v}<span className="ml-1 text-xs font-normal text-tinta-tenue">/ {meta} {unidad}</span></div>
         <div className="mt-2 h-1.5 rounded-full bg-fondo"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (v / meta) * 100)}%`, background: ok ? '#0ca30c' : '#d03b3b' }} /></div>
         <div className="mt-1.5 text-[11px] text-tinta-tenue">{sub}</div>
       </div>
     );
   };
   const dato = (t: string, v: React.ReactNode) => (
-    <div className="min-w-0"><dt className="text-xs text-tinta-tenue">{t}</dt><dd className="mt-0.5 truncate text-sm font-medium text-tinta">{v || '—'}</dd></div>
+    <div className="min-w-0"><dt className="text-xs text-tinta-tenue">{t}</dt><dd className="mt-0.5 truncate text-xs font-medium text-tinta">{v || '—'}</dd></div>
   );
   return (
     <div className="space-y-6">
@@ -392,7 +392,7 @@ function Resumen({ caso, d }: { caso: Caso; d: Derivados }) {
       )}
       <SeguimientoMutacion caso={caso} />
       {susp.length > 0 && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
           <div className="font-medium">Tiempo en suspendido: {susp.reduce((s, p) => s + p.dias, 0)} días calendario</div>
           <ul className="mt-1 text-xs text-tinta-suave">{susp.map((p, i) => <li key={i}>Del {fmt(p.desde)} {p.hasta ? `al ${fmt(p.hasta)}` : 'a hoy (sigue suspendido)'} · {p.dias} días</li>)}</ul>
           <div className="mt-1 text-[11px] text-tinta-tenue">El caso sigue generando alertas mientras está suspendido y estos días cuentan dentro del ANS.</div>
@@ -407,7 +407,7 @@ function Resumen({ caso, d }: { caso: Caso; d: Derivados }) {
             {t.total > 0 && <p className="mt-2 text-xs text-tinta-suave">Mayor concentración: <b>{RESPONSABLE_NOMBRE[d.ans.concentracion.actor]}</b> con {d.ans.concentracion.dias} días hábiles.</p>}
           </div>
           <ol className="grid gap-x-6 sm:grid-cols-2">
-            {hitos.map((h) => <li key={h.n} className="flex justify-between gap-3 border-b border-borde-suave py-1.5 text-sm"><span className="text-tinta-suave">{h.n}</span><span className="tabular-nums font-medium">{fmt(h.f)}</span></li>)}
+            {hitos.map((h) => <li key={h.n} className="flex justify-between gap-3 border-b border-borde-suave py-1.5 text-xs"><span className="text-tinta-suave">{h.n}</span><span className="tabular-nums font-medium">{fmt(h.f)}</span></li>)}
           </ol>
         </div>
       </details>
@@ -431,7 +431,7 @@ function SeguimientoMutacion({ caso }: { caso: Caso }) {
     return (
       <div className={cx('rounded-lg border p-3', ok ? 'border-borde' : 'border-red-200 bg-red-50')}>
         <div className="flex items-baseline justify-between"><span className="text-xs font-medium text-tinta-suave">Radicación de la mutación · ANS</span><Pildora className={ok ? 'bg-green-50 text-green-700' : 'bg-red-100 text-red-700'}>{ok ? 'En tiempo' : 'Vencida'}</Pildora></div>
-        <div className="mt-1 text-2xl font-semibold tabular-nums">{dias}<span className="ml-1 text-sm font-normal text-tinta-tenue">/ {TIEMPOS.ansRadicacion} días hábiles desde el buen registro ({fmt(desde)})</span></div>
+        <div className="mt-1 text-2xl font-semibold tabular-nums">{dias}<span className="ml-1 text-xs font-normal text-tinta-tenue">/ {TIEMPOS.ansRadicacion} días hábiles desde el buen registro ({fmt(desde)})</span></div>
       </div>
     );
   }
@@ -445,7 +445,7 @@ function SeguimientoMutacion({ caso }: { caso: Caso }) {
         <span className="text-xs font-medium text-tinta-suave">Mutación catastral · radicado {caso.escritura.numeroRadicadoMutacion ?? 's/n'} del {fmt(radicado)}</span>
         <Pildora className={tono === 'rojo' ? 'bg-red-100 text-red-700' : tono === 'verde' ? 'bg-green-50 text-green-700' : tono === 'ambar' ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-blue-700'}>{fin ? (dias <= TIEMPOS.mutacion ? 'Finalizada a tiempo' : 'Finalizada fuera de plazo') : faltan < 0 ? 'Seguimiento urgente' : dias >= TIEMPOS.avisoMutacion ? `Faltan ${faltan} días` : 'En plazo'}</Pildora>
       </div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{dias}<span className="ml-1 text-sm font-normal text-tinta-tenue">/ {TIEMPOS.mutacion} días {TIEMPOS.unidadMutacion} con catastro {fin ? `(finalizada el ${fmt(fin)})` : 'a hoy'}</span></div>
+      <div className="mt-1 text-2xl font-semibold tabular-nums">{dias}<span className="ml-1 text-xs font-normal text-tinta-tenue">/ {TIEMPOS.mutacion} días {TIEMPOS.unidadMutacion} con catastro {fin ? `(finalizada el ${fmt(fin)})` : 'a hoy'}</span></div>
       <div className="mt-2 h-1.5 rounded-full bg-white"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (dias / TIEMPOS.mutacion) * 100)}%`, background: tono === 'rojo' ? '#d03b3b' : tono === 'ambar' ? '#eda100' : '#0ca30c' }} /></div>
       <p className="mt-1.5 text-[11px] text-tinta-tenue">Se mide aparte: el ANS del banco cerró al radicar y este tiempo no suma.</p>
     </div>
@@ -544,7 +544,7 @@ function Trazabilidad({ caso, modo }: { caso: Caso; modo: Modo }) {
             {g.notificacion && <EtiquetaMensaje g={g} />}
             {g.avisoBanco && <AvisoBanco g={g} />}
             {g.contacto && <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs"><Pildora className="bg-sky-50 text-sky-800">Tipificación de llamada</Pildora><b className="text-tinta">{etiquetaResultadoContacto(g.contacto.resultado)}</b><span className="text-tinta-tenue">· Intento {g.contacto.intento}{g.contacto.franja ? ` · ${g.contacto.franja}` : ''}{g.contacto.fechaCompromiso ? ` · Fecha acordada ${fmt(g.contacto.fechaCompromiso)}` : ''}</span></div>}
-            {!(g.origen === 'SISTEMA' && (g.notificacion || g.avisoBanco)) && <p className="mt-1 text-sm text-tinta">{g.comentario}</p>}
+            {!(g.origen === 'SISTEMA' && (g.notificacion || g.avisoBanco)) && <p className="mt-1 text-xs text-tinta">{g.comentario}</p>}
             {(g.proximaGestion || g.fechaBizagi) && <p className="mt-0.5 text-xs text-tinta-tenue">{[g.fechaBizagi && `Fecha Bizagi: ${fmt(g.fechaBizagi)}`, g.proximaGestion && `Próxima: ${fmt(g.proximaGestion)}`].filter(Boolean).join(' · ')}</p>}
           </li>
         ))}
@@ -730,13 +730,13 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
       <p className="text-[11px] text-tinta-tenue">Máximo {MAX_DIAS_AGENDA} días, solo días hábiles. Esa fecha reemplaza la próxima gestión automática.</p>
     </div>
   );
-  if (cerrado && usuario?.rol !== 'COORDINADOR') return <Tarjeta titulo="Registrar gestión"><p className="text-sm text-tinta-suave">El caso está cerrado ({caso.estado === 'DESISTIDO' ? 'desistido' : 'mutación finalizada'}).</p></Tarjeta>;
+  if (cerrado && usuario?.rol !== 'COORDINADOR') return <Tarjeta titulo="Registrar gestión"><p className="text-xs text-tinta-suave">El caso está cerrado ({caso.estado === 'DESISTIDO' ? 'desistido' : 'mutación finalizada'}).</p></Tarjeta>;
   const formulario = (
     <Tarjeta titulo={guiada ? 'Otra gestión' : 'Registrar gestión'}>
       <div className="space-y-3">
         {caso.revisionFechas?.some((d) => !d.resolucion) && <p className="flex items-center gap-1.5 text-xs text-amber-800" title={caso.revisionFechas.filter((d) => !d.resolucion).map((d) => d.etiqueta.replace(/ \(columna.*$/, '')).join(', ')}><Icon n="clock" className="h-3.5 w-3.5" />{caso.revisionFechas.filter((d) => !d.resolucion).length} fecha(s) del cargue por aprobar en coordinación</p>}
         {caso.notificarBancoPendiente && (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs">
             <b>{MOTIVOS_ESCALADO.find((m) => m.id === caso.notificarBancoPendiente)?.etiqueta}</b>
             <p className="mt-0.5 text-xs text-amber-900">El caso llegó sin ese dato y quedó escalado. Pide al banco que lo actualice.</p>
             <Boton className="mt-2" icono="send" onClick={async () => { const esc = { motivo: caso.notificarBancoPendiente! }; const r = await gestionar([caso.codigo], () => ({ comentario: observacionAutomatica({ escalamiento: esc }), escalamiento: esc })); if (r.ok.length) { avisar('Aviso al banco registrado.'); onGuardado(); } else avisar(r.errores[0]?.error ?? 'No se pudo notificar.', 'error'); }}>Notificar al banco</Boton>
@@ -775,7 +775,7 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
         {act === 'mutacion-radicada' && (
           <div className="space-y-2 rounded-lg border border-primario/40 bg-primario-suave/40 p-3">
             <Campo etiqueta="Número del radicado de la mutación catastral" req ayuda={`Aquí cierra el ANS del banco. Desde hoy se cuenta lo que tarda catastro (~${textoPlazoMutacion()}).`}><Entrada value={radicado} onChange={(e) => setRadicado(e.target.value)} placeholder="Ej.: 2026-123456" /></Campo>
-            <label className={cx('flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm', soporte ? 'border-primario text-tinta' : 'border-borde text-tinta-tenue')}><Icon n="upload" className="h-4 w-4 shrink-0" /><span className="truncate">{soporte ? `${soporte.name} (${Math.round(soporte.size / 1024)} KB)` : 'Adjuntar el soporte del radicado (PDF, JPG o PNG) · obligatorio'}</span><input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => setSoporte(e.target.files?.[0] ?? null)} /></label>
+            <label className={cx('flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs', soporte ? 'border-primario text-tinta' : 'border-borde text-tinta-tenue')}><Icon n="upload" className="h-4 w-4 shrink-0" /><span className="truncate">{soporte ? `${soporte.name} (${Math.round(soporte.size / 1024)} KB)` : 'Adjuntar el soporte del radicado (PDF, JPG o PNG) · obligatorio'}</span><input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => setSoporte(e.target.files?.[0] ?? null)} /></label>
           </div>
         )}
         {esContacto && !actSel && (
@@ -787,13 +787,13 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
                 <label className="flex items-center gap-1.5 font-semibold text-tinta"><input type="checkbox" checked={llamadaOk} onChange={(e) => { setLlamadaOk(e.target.checked); if (e.target.checked) setCancelarAg(false); }} />Realicé la llamada agendada</label>
                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={cancelarAg} onChange={(e) => { setCancelarAg(e.target.checked); if (e.target.checked) setLlamadaOk(false); }} />Cancelarla (ya no se necesita)</label>
               </div>
-            ) : !agendar && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={registrarLlamada} onChange={(e) => setRegistrarLlamada(e.target.checked)} />Registré una llamada</label>}
+            ) : !agendar && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={registrarLlamada} onChange={(e) => setRegistrarLlamada(e.target.checked)} />Registré una llamada</label>}
             {registraLlamada && <>
               <Campo etiqueta="Resultado de la llamada" req><Selector value={resultadoLlamada} onChange={(e) => setResultadoLlamada(e.target.value as ResultadoContacto | '')}><option value="">Selecciona el resultado</option>{['Contacto logrado', 'Sin contacto', 'Dato por actualizar'].map((grupo) => <optgroup key={grupo} label={grupo}>{RESULTADOS_CONTACTO.filter((r) => r.grupo === grupo).map((r) => <option key={r.id} value={r.id}>{r.etiqueta}</option>)}</optgroup>)}</Selector></Campo>
               {requiereFechaCompromiso && <Campo etiqueta={resultadoLlamada === 'PIDE_RELLAMADA' ? 'Fecha solicitada para volver a llamar' : resultadoLlamada === 'SOLICITA_PLAZO_MAYOR_5' ? '¿Hasta qué fecha pide plazo?' : 'Fecha de compromiso de documentos'} req><Entrada type="date" min={hoy} value={fechaCompromiso} onChange={(e) => setFechaCompromiso(e.target.value)} /></Campo>}
               {clasif?.texto && <p className="rounded-md bg-primario-suave/50 p-2 text-xs text-tinta"><b>Al guardar:</b> {clasif.texto}</p>}
             </>}
-            {puedeEscalar && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={escalado} onChange={(e) => setEscalado(e.target.checked)} />Escalé al banco</label>}
+            {puedeEscalar && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={escalado} onChange={(e) => setEscalado(e.target.checked)} />Escalé al banco</label>}
             {caso.hitos.notifBancoContactabilidad && <p className="text-[11px] text-tinta-tenue">Escalado al banco el {fmt(caso.hitos.notifBancoContactabilidad)}.</p>}
             {bloqueAgenda}
           </div>
@@ -806,7 +806,7 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
           </div>
         )}
         {plantilla && correo && (
-          <div className="rounded-lg border border-borde p-2.5 text-sm">
+          <div className="rounded-lg border border-borde p-2.5 text-xs">
             <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={notificar} onChange={(e) => setNotificarManual(e.target.checked)} /><span className="min-w-0 flex-1"><b className="font-medium">{act ? `Enviar Plantilla ${plantilla}` : `Enviar recordatorio · Plantilla ${plantilla}`}</b></span><button type="button" onClick={(e) => { e.preventDefault(); setVerCorreo(!verCorreo); }} className="shrink-0 text-xs font-medium text-primario hover:underline">{verCorreo ? 'Ocultar' : 'Ver el correo'}</button></label>
             {verCorreo && <div className="mt-2"><VistaCorreo correo={correo} caso={caso} /></div>}
           </div>
@@ -815,7 +815,7 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
           {autoTexto && <div className="mb-2 rounded-lg bg-fondo p-2.5 text-xs"><div className="mb-0.5 font-semibold text-tinta-suave">Quedará en la trazabilidad{objetivos.length > 1 ? ` de los ${objetivos.length} PRG` : ''}:</div><div className="text-tinta">{autoTexto}</div></div>}
           <Campo etiqueta={autoTexto ? 'Agregar un comentario (opcional)' : 'Comentario de la gestión'} req={!autoTexto}><Area ref={refComentario} value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Ej.: Enviará los paz y salvos el viernes." /></Campo>
         </div>
-        <details open={masOpc} onToggle={(e) => setMasOpc(e.currentTarget.open)} className="rounded-lg border border-borde text-sm">
+        <details open={masOpc} onToggle={(e) => setMasOpc(e.currentTarget.open)} className="rounded-lg border border-borde text-xs">
           <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-tinta-suave">Más opciones: fechas de Bizagi, estado del caso{!esContacto ? ', agendar llamada' : ''} y visibilidad</summary>
           <div className="space-y-3 border-t border-borde-suave p-3">
             {actSel && <div><div className="text-xs font-medium text-tinta-tenue">Fecha del movimiento en Bizagi</div><Entrada type="date" className="mt-1 w-44" value={fBizagi ?? ''} max={hoy} min={minBizagi} onChange={(e) => setFechaBizagi(e.target.value || null)} /><p className="mt-1 text-[11px] text-tinta-tenue">Por defecto, hoy. No puede ser anterior al {fmt(minBizagi)}.</p></div>}

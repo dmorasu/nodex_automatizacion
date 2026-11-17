@@ -47,11 +47,11 @@ export function EquidadContacto() {
   const eqMes = evaluar(filas.map((f) => f.mes));
   const eqTotal = evaluar(filas.map((f) => f.contratos));
   const sello = (ok: boolean, dif: number, unidad: string) => <Pildora className={ok ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}>{ok ? 'Equitativo' : `Desbalance de ${dif} ${unidad}`}</Pildora>;
-  if (filas.length < 2) return <p className="text-sm text-tinta-suave">Hay una sola analista en contacto: todo el reparto va a ella.</p>;
+  if (filas.length < 2) return <p className="text-xs text-tinta-suave">Hay una sola analista en contacto: todo el reparto va a ella.</p>;
   return (
     <div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs">
           <thead className="text-left text-xs text-tinta-suave"><tr>{['Colaborador', 'Contratos (total)', 'Este mes', 'Contratos activos', 'Contratos vencidos'].map((h) => <th key={h} className="pb-2 pr-3 font-medium">{h}</th>)}</tr></thead>
           <tbody>
             {filas.map((f) => <tr key={f.u.id} className="border-t border-borde-suave"><td className="py-2 pr-3 font-medium">{f.u.nombre}{!f.u.activo && <span className="ml-1 text-xs text-tinta-tenue">(fuera del reparto)</span>}</td><td className="py-2 pr-3 tabular-nums">{f.contratos}</td><td className="py-2 pr-3 tabular-nums">{f.mes}</td><td className="py-2 pr-3 tabular-nums">{f.activos} <span className="text-xs text-tinta-tenue">· {f.activosPrg} PRG</span></td><td className={cx('py-2 pr-3 tabular-nums', f.venc > 0 && 'font-semibold text-rojo')}>{f.venc}</td></tr>)}
@@ -128,7 +128,7 @@ function PronosticoOperacion({ casos }: { casos: Caso[] }) {
       </div>
       {alto.length > 0 ? (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead className="text-left text-xs text-tinta-suave"><tr>{['Caso', 'Actividad', 'Gestiona', 'Hoy va en', 'Radicaría hacia', 'Llegaría a', 'Último comentario'].map((h) => <th key={h} className="pb-2 pr-3 font-medium">{h}</th>)}</tr></thead>
             <tbody>
               {alto.slice(0, 12).map(({ c, p }) => (
@@ -146,7 +146,7 @@ function PronosticoOperacion({ casos }: { casos: Caso[] }) {
           </table>
           {alto.length > 12 && <p className="mt-1 text-xs text-tinta-tenue">Y {alto.length - 12} más.</p>}
         </div>
-      ) : <p className="text-sm text-tinta-suave">Ningún caso dentro del ANS pasaría los {META_CONTRACTUAL} días al ritmo actual.</p>}
+      ) : <p className="text-xs text-tinta-suave">Ningún caso dentro del ANS pasaría los {META_CONTRACTUAL} días al ritmo actual.</p>}
     </div>
   );
 }
@@ -234,9 +234,9 @@ export function TableroCoordinacion({ f, setF }: { f: Filtro; setF: (f: Filtro) 
       <section className="rounded-2xl border border-borde bg-white p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">{titular}</h2>
-          <span className="text-sm text-tinta-tenue">{fmtLargo(hoy)}</span>
+          <span className="text-xs text-tinta-tenue">{fmtLargo(hoy)}</span>
         </div>
-        {ausenciasVigentes.length > 0 && !sel && <p className="mt-1 text-sm text-tinta-suave">Ausentes hoy: {ausenciasVigentes.map((a) => `${nombreUsuario(a.usuarioId)} (cubre ${nombreUsuario(a.reemplazoId).split(' ')[0]})`).join(', ')}.</p>}
+        {ausenciasVigentes.length > 0 && !sel && <p className="mt-1 text-xs text-tinta-suave">Ausentes hoy: {ausenciasVigentes.map((a) => `${nombreUsuario(a.usuarioId)} (cubre ${nombreUsuario(a.reemplazoId).split(' ')[0]})`).join(', ')}.</p>}
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Link href={`/inmuebles/casos?vista=todos${qs}`}><Kpi etiqueta="Contratos activos" valor={miles(contratosActivos)} icono="layers" sub={`${miles(activos.length)} PRG`} /></Link>
           <Link href={`/inmuebles/casos?alerta=Seguimiento Vencido${qs}`}><Kpi etiqueta="Seguimiento vencido" valor={venc} tono={venc ? 'rojo' : 'verde'} icono="alert" sub={`${pctV} % de los activos`} /></Link>
@@ -252,13 +252,13 @@ export function TableroCoordinacion({ f, setF }: { f: Filtro; setF: (f: Filtro) 
               {alertas.map((a) => (
                 <li key={a.t}><Link href={a.href} onClick={a.alClic} title={a.prg !== a.n ? `${a.prg} PRG` : undefined} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-fondo">
                   <span className={cx('grid h-8 w-8 shrink-0 place-items-center rounded-lg', TONO[a.tono])}><Icon n={a.icono} /></span>
-                  <span className="min-w-0 flex-1 text-sm font-medium">{a.t}</span>
+                  <span className="min-w-0 flex-1 text-xs font-medium">{a.t}</span>
                   <span className="text-lg font-semibold tabular-nums">{miles(a.n)}</span>
                 </Link></li>
               ))}
             </ul>
-          ) : <p className="p-3 text-sm text-tinta-suave">Nada pendiente fuera de lo normal.</p>}
-          {facturar.length > 0 && !f.colab && <Link href="/inmuebles/control?tab=facturacion" className="mt-1 flex items-center justify-between rounded-lg border-t border-borde-suave px-2 py-2.5 text-sm hover:bg-fondo"><span className="text-tinta-suave">Listos para facturar: <b className="text-tinta">{facturar.length}</b></span><span className="font-medium text-verde">{pesos(facturar.reduce((s, c) => s + (c.honorarios ?? tarifaPara(c.hitos.ingresoRegistro!)), 0))}</span></Link>}
+          ) : <p className="p-3 text-xs text-tinta-suave">Nada pendiente fuera de lo normal.</p>}
+          {facturar.length > 0 && !f.colab && <Link href="/inmuebles/control?tab=facturacion" className="mt-1 flex items-center justify-between rounded-lg border-t border-borde-suave px-2 py-2.5 text-xs hover:bg-fondo"><span className="text-tinta-suave">Listos para facturar: <b className="text-tinta">{facturar.length}</b></span><span className="font-medium text-verde">{pesos(facturar.reduce((s, c) => s + (c.honorarios ?? tarifaPara(c.hitos.ingresoRegistro!)), 0))}</span></Link>}
         </Tarjeta>
 
         {sel ? (
@@ -271,7 +271,7 @@ export function TableroCoordinacion({ f, setF }: { f: Filtro; setF: (f: Filtro) 
         ) : (
           <Tarjeta titulo="Colaboradores" acciones={<Link href="/inmuebles/configuracion?tab=metas" className="text-xs font-medium text-primario hover:underline">Fijar metas</Link>} cuerpo="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs">
                 <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['Colaborador', 'Contratos', 'Vencidos', 'Meta del mes', 'Pronóstico', 'Hoy'].map((h, i) => <th key={h} className={cx('px-4 py-2 font-medium', (i === 1 || i === 2 || i === 5) && 'text-right')}>{h}</th>)}</tr></thead>
                 <tbody>
                   {filas.map((x) => (
@@ -300,7 +300,7 @@ export function TableroCoordinacion({ f, setF }: { f: Filtro; setF: (f: Filtro) 
           {analisis === 'pronostico' && <PronosticoOperacion casos={activos} />}
           {analisis === 'cuellos' && (cuellos.length
             ? <BarrasH datos={cuellos} color={SERIE[1]} />
-            : <p className="text-sm text-tinta-suave">No hay casos detenidos fuera de lo normal.</p>)}
+            : <p className="text-xs text-tinta-suave">No hay casos detenidos fuera de lo normal.</p>)}
           {analisis === 'flujo' && <Barras categorias={cortes} etiquetasX={cortes.map((k) => fmtCorto(k).replace(/ \d{4}$/, ''))} series={[{ id: 'cre', nombre: 'Asignados', color: SERIE[0] }, { id: 'fin', nombre: 'Radicaron mutación', color: SERIE[2] }]} valores={sem} />}
         </Tarjeta>
       </div>

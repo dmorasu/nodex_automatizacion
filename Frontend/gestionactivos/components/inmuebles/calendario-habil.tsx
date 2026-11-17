@@ -26,7 +26,7 @@ export function CalendarioHabil({ valor, onCambio, hoy, minimo, color = '#7d6645
       <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-tinta-tenue">{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <span key={i}>{d}</span>)}</div>
       <div className="mt-1 grid grid-cols-7 gap-1">
         {Array.from({ length: blancos }, (_, i) => <span key={`b${i}`} />)}
-        {diasMes.map((d) => { const ok = disponible(d), sel = d === valor; return <button key={d} type="button" disabled={!ok} aria-label={fmtLargo(d)} aria-pressed={sel} onClick={() => onCambio(d)} className={cx('rounded py-1.5 text-sm tabular-nums', sel ? 'font-semibold text-white' : ok ? 'hover:bg-crema' : 'cursor-not-allowed text-slate-300')} style={sel ? { background: color } : undefined}>{Number(d.slice(8))}</button>; })}
+        {diasMes.map((d) => { const ok = disponible(d), sel = d === valor; return <button key={d} type="button" disabled={!ok} aria-label={fmtLargo(d)} aria-pressed={sel} onClick={() => onCambio(d)} className={cx('rounded py-1.5 text-xs tabular-nums', sel ? 'font-semibold text-white' : ok ? 'hover:bg-crema' : 'cursor-not-allowed text-slate-300')} style={sel ? { background: color } : undefined}>{Number(d.slice(8))}</button>; })}
       </div>
       <p className="mt-2 text-xs text-tinta-tenue">{sinTope ? 'Solo días hábiles.' : `Solo días hábiles, hasta ${MAX_DIAS_AGENDA} días desde hoy.`}</p>
     </div>

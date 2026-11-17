@@ -172,7 +172,7 @@ export function RevisionChecklist({ caso, doc, onCerrar }: { caso: Caso; doc: Do
   return (
     <Modal abierto onCerrar={onCerrar} titulo={`Revisar: ${t?.nombre ?? doc.tipo}`} pie={<><Boton v="secundario" onClick={onCerrar}>Cancelar</Boton><Boton v={todos ? 'primario' : 'peligro'} icono={todos ? 'check' : 'x'} onClick={guardar}>{todos ? 'Marcar revisado' : estadoNo === 'FALTA' ? 'Guardar como faltante' : 'Rechazar'}</Boton></>}>
       <div className="space-y-4">
-        <div className="flex items-center gap-3 rounded-lg bg-fondo p-3 text-sm">
+        <div className="flex items-center gap-3 rounded-lg bg-fondo p-3 text-xs">
           <Icon n="file" className="h-5 w-5 text-tinta-tenue" />
           <div className="min-w-0 flex-1"><div className="truncate font-medium">{doc.nombreArchivo}</div><div className="text-xs text-tinta-tenue">Contrato {caso.contratos[0]} · {prgActual(caso)} · {doc.origen === 'PORTAL' ? 'cargado por el locatario' : `cargado por ${nombreUsuario(doc.cargadoPor)}`} el {fmt(doc.fechaCarga.slice(0, 10))}</div></div>
           <EnlacesArchivo doc={doc} codigo={caso.codigo} />
@@ -182,7 +182,7 @@ export function RevisionChecklist({ caso, doc, onCerrar }: { caso: Caso; doc: Do
           <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-tinta-suave"><span>Checklist de revisión</span><button className="font-medium text-primario hover:underline" onClick={() => setMarcas(Object.fromEntries(criterios.map((c) => [c, !todos])))}>{todos ? 'Desmarcar todo' : 'Marcar todo'}</button></div>
           <ul className="space-y-1.5">
             {criterios.map((c) => (
-              <li key={c}><label className={cx('flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm', marcas[c] ? 'border-green-200 bg-green-50' : 'border-borde')}>
+              <li key={c}><label className={cx('flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-xs', marcas[c] ? 'border-green-200 bg-green-50' : 'border-borde')}>
                 <input type="checkbox" checked={!!marcas[c]} onChange={(e) => setMarcas({ ...marcas, [c]: e.target.checked })} className="h-4 w-4" />{c}
               </label></li>
             ))}
@@ -215,7 +215,7 @@ function FilaDocumento({ caso, t, editable, destacar }: { caso: Caso; t: TipoDoc
       <div className="flex flex-wrap items-center gap-3">
         <Icon n="file" className={cx('h-5 w-5', doc ? 'text-primario' : 'text-tinta-tenue')} />
         <div className="min-w-[220px] flex-1">
-          <div className="text-sm font-medium">{t.nombre}{t.obligatorio ? <span className="ml-1.5 text-[11px] font-normal text-rojo">obligatorio</span> : <span className="ml-1.5 text-[11px] font-normal text-tinta-tenue">opcional</span>}{t.vigencia && <span className="ml-1.5 rounded bg-amber-50 px-1 text-[10.5px] font-normal text-amber-800">vigencia: {t.vigencia}</span>}</div>
+          <div className="text-xs font-medium">{t.nombre}{t.obligatorio ? <span className="ml-1.5 text-[11px] font-normal text-rojo">obligatorio</span> : <span className="ml-1.5 text-[11px] font-normal text-tinta-tenue">opcional</span>}{t.vigencia && <span className="ml-1.5 rounded bg-amber-50 px-1 text-[10.5px] font-normal text-amber-800">vigencia: {t.vigencia}</span>}</div>
           <div className="text-[11px] text-tinta-tenue">Carga: {t.carga.map(quien).join(' o ')} · {t.revisa ? `Revisa: ${EQUIPO_NOMBRE[t.revisa]} con checklist` : 'Queda como soporte (sin revisión)'}{t.actividades.length > 0 && ` · en ${t.actividades.map((a) => ACT[a].nombre).slice(0, 2).join(', ')}`}</div>
           {doc && <div className="mt-0.5 text-xs text-tinta-suave">{doc.nombreArchivo} ({doc.tamanoKb} KB) · {doc.origen === 'PORTAL' ? 'locatario (portal)' : nombreUsuario(doc.cargadoPor)} · {fmt(doc.fechaCarga.slice(0, 10))}{doc.revisadoPor && ` · revisó ${nombreUsuario(doc.revisadoPor)} el ${fmt(doc.fechaRevision)}`}</div>}
           {t.id === 'boleta-registro' && !caso.escritura.turno && ['pago-rentas', 'programacion-funcionario'].includes(caso.actividadId) && <div className="mt-0.5 text-xs text-ambar">Registra el turno en el panel de gestión: sin turno no pasa a Seguimiento Registro EP.</div>}
@@ -271,7 +271,7 @@ export function RepositorioCaso({ caso, editable }: { caso: Caso; editable: bool
         {resumen.map((r, i) => (
           <button key={r.e} onClick={() => { const s = new Set(abiertas); s.has(r.e) ? s.delete(r.e) : s.add(r.e); setAbiertas(s); }} className={cx('rounded-lg border px-3 py-2 text-left', i === iActual ? 'border-primario bg-primario-suave/50' : 'border-borde', i > iActual && 'opacity-60')}>
             <div className="text-[11px] font-semibold uppercase tracking-wide text-tinta-suave">{ETAPA_CORTA[r.e]}</div>
-            <div className="text-sm"><b className="tabular-nums">{r.ok}</b><span className="text-tinta-tenue"> / {r.total} obligatorios listos</span></div>
+            <div className="text-xs"><b className="tabular-nums">{r.ok}</b><span className="text-tinta-tenue"> / {r.total} obligatorios listos</span></div>
             <div className="mt-1 h-1 rounded-full bg-fondo"><div className="h-full rounded-full bg-green-600" style={{ width: `${r.total ? (r.ok / r.total) * 100 : 0}%` }} /></div>
           </button>
         ))}

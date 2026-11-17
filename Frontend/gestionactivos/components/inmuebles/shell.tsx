@@ -38,7 +38,7 @@ const NAV_SUPERVISION = [
 const SOLO_PERSONAL = ["/inmuebles", "/inmuebles/masiva", "/inmuebles/documentos", "/inmuebles/indicadores"]
 
 export const Cargando = () => (
-  <div className="grid min-h-[40vh] place-items-center text-sm text-slate-400">
+  <div className="grid min-h-[40vh] place-items-center text-xs text-slate-400">
     <div className="flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-600 border-t-transparent" />Cargando…</div>
   </div>
 )
@@ -54,7 +54,7 @@ export const Encabezado = ({ titulo, sub, acciones, migas }: { titulo: React.Rea
         </div>
       )}
       {titulo && <h1 className="text-xl font-semibold text-slate-800">{titulo}</h1>}
-      {sub && <p className="mt-0.5 text-sm text-slate-500">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}
     </div>
     {acciones && <div className="flex flex-wrap items-center gap-2">{acciones}</div>}
   </div>
@@ -77,12 +77,12 @@ const Pendientes = () => {
               const dg = diag.get(c.codigo)!
               return (
                 <li key={c.codigo}><Link href={`/inmuebles/caso?id=${c.codigo}&cola=1`} onClick={() => setAbierto(false)} className="block px-4 py-2 hover:bg-slate-50">
-                  <div className="flex items-center gap-2 text-sm"><b className="text-cyan-700">Contrato {c.contratos[0] ?? c.codigo}</b><span className="text-[10.5px] text-slate-400">{prgActual(c)}</span><span className={cx("text-xs font-medium", dg.nivel === "vencido" ? "text-red-600" : dg.nivel === "hoy" ? "text-amber-700" : "text-slate-500")}>{dg.titular}</span></div>
+                  <div className="flex items-center gap-2 text-xs"><b className="text-cyan-700">Contrato {c.contratos[0] ?? c.codigo}</b><span className="text-[10.5px] text-slate-400">{prgActual(c)}</span><span className={cx("text-xs font-medium", dg.nivel === "vencido" ? "text-red-600" : dg.nivel === "hoy" ? "text-amber-700" : "text-slate-500")}>{dg.titular}</span></div>
                   <div className="truncate text-xs text-slate-400">{c.locatario}</div>
                 </Link></li>
               )
             })}
-            {cola.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-500">Sin pendientes</li>}
+            {cola.length === 0 && <li className="px-4 py-6 text-center text-xs text-slate-500">Sin pendientes</li>}
           </ul>
         </div>
       )}
@@ -104,14 +104,14 @@ export function ShellInmuebles({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white py-12">
         <Icon n="alert" className="h-7 w-7 text-red-500" />
-        <p className="text-sm text-slate-600">{error}</p>
+        <p className="text-xs text-slate-600">{error}</p>
         <Boton v="secundario" icono="refresh" onClick={() => void recargar()}>Reintentar</Boton>
       </div>
     )
   }
   if (!listo) return <Cargando />
   if (!usuario) {
-    return <div className="rounded-xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">No tiene perfil en Finalizaciones Leasing Inmuebles</div>
+    return <div className="rounded-xl border border-slate-200 bg-white py-12 text-center text-xs text-slate-500">No tiene perfil en Finalizaciones Leasing Inmuebles</div>
   }
 
   // Como en las reglas de documentos (grupoDe): la abogada es del equipo jurídico aunque no tenga equipo asignado

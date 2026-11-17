@@ -32,7 +32,7 @@ function Control() {
   const porPersona = tab === 'operacion' || tab === 'colaboradores' || tab === 'tableros';
   return (
     <>
-      {listo && !casos.length && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-primario/40 bg-primario-suave/40 px-4 py-3 text-sm"><span className="mr-auto"><b>Aún no hay casos.</b></span><Link href="/inmuebles/nuevo"><Boton icono="plus">Crear casos</Boton></Link><Link href="/inmuebles/configuracion?tab=cargue"><Boton v="secundario" icono="upload">Cargar la base actual</Boton></Link></div>}
+      {listo && !casos.length && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-primario/40 bg-primario-suave/40 px-4 py-3 text-xs"><span className="mr-auto"><b>Aún no hay casos.</b></span><Link href="/inmuebles/nuevo"><Boton icono="plus">Crear casos</Boton></Link><Link href="/inmuebles/configuracion?tab=cargue"><Boton v="secundario" icono="upload">Cargar la base actual</Boton></Link></div>}
       <Encabezado titulo="Control general" acciones={porPersona ? <FiltroSupervision f={f} setF={setF} soloPersonas={tab === 'tableros'} /> : undefined} />
       <Pestanas className="mb-5" activa={tab} onCambio={setTab} items={[
         { id: 'operacion', t: 'Resumen de hoy', icono: 'home' },

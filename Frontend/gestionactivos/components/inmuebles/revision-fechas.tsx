@@ -59,13 +59,13 @@ export function RevisionFechas() {
           <span className="ml-auto text-xs text-tinta-suave">{num(vis.length)} en esta lista</span>
         </div>
         {estado === 'pendiente' && pendVis.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-borde-suave bg-fondo px-4 py-2.5 text-sm">
+          <div className="flex flex-wrap items-center gap-2 border-b border-borde-suave bg-fondo px-4 py-2.5 text-xs">
             {!confirma && <><Boton disabled={!aplicables.length} icono="check" onClick={() => setConfirma('PROPUESTA')}>Aprobar las {num(aplicables.length)} propuestas de esta lista</Boton><Boton v="secundario" onClick={() => setConfirma('ORIGINAL')}>Mantener las {num(pendVis.length)} como están</Boton></>}
             {confirma && <><span className="mr-2"><b>{confirma === 'PROPUESTA' ? `Se cambiarán ${num(aplicables.length)} fechas.` : `Se mantendrán ${num(pendVis.length)} fechas como están en la base.`}</b> Queda registrado quién lo aprobó y la fecha original.</span><Boton onClick={() => { decidir(confirma === 'PROPUESTA' ? aplicables : pendVis, confirma); avisar('Decisión registrada.'); setConfirma(null); }}>Confirmar</Boton><Boton v="secundario" onClick={() => setConfirma(null)}>Cancelar</Boton></>}
           </div>
         )}
         <div className="max-h-[620px] overflow-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead className="sticky top-0 z-10 bg-fondo text-left text-xs text-tinta-suave"><tr>{['Caso', 'Fecha', 'En la base', 'Propuesta', 'Por qué', estado === 'pendiente' ? 'Decisión' : 'Decidido'].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>{vis.slice(0, n).map((x) => {
               const { caso, duda: d } = x; const k = `${caso.codigo}-${d.id}`;
@@ -75,7 +75,7 @@ export function RevisionFechas() {
             })}</tbody>
           </table>
           {vis.length > n && <button type="button" onClick={() => setN(n + 200)} className="w-full border-t border-borde-suave py-2 text-xs font-medium text-primario hover:bg-fondo">Ver 200 más ({num(vis.length - n)} restantes)</button>}
-          {!vis.length && <p className="px-4 py-4 text-sm text-tinta-suave">Nada que mostrar con estos filtros.</p>}
+          {!vis.length && <p className="px-4 py-4 text-xs text-tinta-suave">Nada que mostrar con estos filtros.</p>}
         </div>
       </Tarjeta>
     </div>

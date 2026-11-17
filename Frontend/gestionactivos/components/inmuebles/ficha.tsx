@@ -2,7 +2,8 @@
 import { diasMutacion, textoPlazoMutacion, TIEMPOS } from '@/lib/inmuebles/dominio/parametros';
 import { flujoDe } from '@/lib/inmuebles/dominio/actividades';
 import Link from 'next/link';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ACT, ACTIVIDADES, actividadesPermitidas, esEscalado, ETAPAS, ETAPA_CORTA, etapaBizagi, GUIA, RESPONSABLE_NOMBRE, SIGUIENTES } from '@/lib/inmuebles/dominio/actividades';
 import { analistaDeContrato, esElegible, historialContrato, contratoClave } from '@/lib/inmuebles/dominio/asignacion';
 import { aDia, deDia, diasCalendario, diasHabiles, fmt, fmtHora, sumarHabiles } from '@/lib/inmuebles/dominio/calendario';
@@ -14,7 +15,10 @@ import { analistaPara, cargaPorUsuario, MAX_DIAS_AGENDA, prgActual, ultimaFechaB
 export const AGENDAR = '__agendar';
 /** Preset de «Registrar llamada realizada» (llamada agendada del día o vencida). */
 export const LLAMADA = '__llamada';
+/** Preset de «Registrar llamada o seguimiento» en contacto: abre el panel con la llamada ya marcada. */
+export const LLAMAR = '__llamar';
 import type { Caso, Documento, Estado, Etapa, Hito, ResultadoContacto } from '@/lib/inmuebles/dominio/tipos';
+import type { Diagnostico } from '@/lib/inmuebles/dominio/prioridad';
 import { agendaDeLlamada, clasificarLlamada, opcionesManuales } from '@/lib/inmuebles/dominio/clasificacion';
 import { esSinContacto, etiquetaResultadoContacto, intentosSinContactoEfectivo, llamadasDelTramoActual, RESULTADOS_CONTACTO } from '@/lib/inmuebles/dominio/contactabilidad';
 import { APODERADOS, CHECKLIST, CHK, COM, COMERCIALES, MUNICIPIOS, NOTARIAS, ORIP, regionalDe, TIPOS_CORRECCION, TIPOS_INMUEBLE, etiquetaMunicipio } from '@/lib/inmuebles/datos/catalogos';
@@ -27,40 +31,57 @@ import { A_NOTARIA, CONTEXTO_PLANTILLA, PLANTILLA_AL_ENTRAR, PLANTILLA_RECORDATO
 import { RepositorioCaso } from './documentos';
 import { ACTIVIDADES_GUIADAS, PanelGuiado } from './gestion-guiada';
 import { faltanParaPasar, ultimoDoc } from '@/lib/inmuebles/dominio/documentos';
-import { BarraCola, Situacion } from './situacion';
+import { BarraCola, pasoSiguiente, Situacion } from './situacion';
 import { ACTOR_COLOR, Segmentos } from './graficos';
-import { avisar, Boton, Buscable, Campo, Copiar, cx, DatoContacto, Entrada, Area, EtiquetaAlerta, EtiquetaEstado, EtiquetaResponsable, Icon, Modal, Pestanas, pesos, Pildora, Selector, Tarjeta, Vacio } from './ui';
+import { avisar, Boton, Buscable, Campo, Copiar, cx, DatoContacto, Entrada, Area, EtiquetaAlerta, EtiquetaEstado, EtiquetaResponsable, Icon, Modal, PanelLateral, Pestanas, pesos, Pildora, Selector, Tarjeta, Vacio } from './ui';
 
 type Modo = 'gpa' | 'banco';
+
+// El panel de gestión vive en la dirección (?gestion=1), como los modales de Trámites (src/lib/modalesDetalle.ts):
+// «Atrás» lo cierra y se abre al instante, sin volver a pedir la página.
+const conGestion = (abrir: boolean) => {
+  const u = new URL(window.location.href);
+  if (abrir) { u.searchParams.set('gestion', '1'); window.history.pushState(null, '', u); }
+  else { u.searchParams.delete('gestion'); window.history.replaceState(null, '', u); }
+};
+
+const tituloGestion = (act: string) => (act === LLAMADA ? 'Registrar la llamada agendada' : act === LLAMAR ? 'Registrar llamada' : act === AGENDAR ? 'Agendar llamada' : act ? `Pasar a ${ACT[act]?.nombre ?? act}` : 'Registrar gestión');
 
 export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }: { codigo: string; modo?: Modo; modoCola?: boolean; tabInicial?: string | null }) {
   const { porCodigo, derivados, casos, usuario, diag, cola, acceso, esContingencia, modo: modoApp, tieneCoordinacion } = useDatos();
   const caso = porCodigo.get(codigo);
-  type TabFicha = 'resumen' | 'traza' | 'docs' | 'notif' | 'datos' | 'rel';
-  const inicial = (['resumen', 'traza', 'docs', 'datos', 'rel'].includes(tabInicial ?? '') ? tabInicial : 'resumen') as TabFicha;
+  type TabFicha = 'resumen' | 'historial' | 'docs' | 'rel';
+  // Enlaces viejos: «traza» y «notif» quedaron en Historial; «datos» se edita desde Resumen
+  const inicial = (tabInicial === 'traza' || tabInicial === 'notif' ? 'historial' : ['historial', 'docs', 'rel'].includes(tabInicial ?? '') ? tabInicial : 'resumen') as TabFicha;
   const [tab, setTab] = useState<TabFicha>(inicial);
   const [preset, setPreset] = useState<{ act: string; n: number }>({ act: '', n: 0 });
-  const [guardado, setGuardado] = useState(false);
   const [notif, setNotif] = useState(false);
-  useEffect(() => { setGuardado(false); setPreset({ act: '', n: 0 }); setTab(inicial); }, [codigo]);
+  const sp = useSearchParams();
+  const panelAbierto = sp.get('gestion') === '1';
+  useEffect(() => { setPreset({ act: '', n: 0 }); setTab(inicial); }, [codigo]);
+  const cerrarPanel = useCallback(() => conGestion(false), []);
   if (!caso) return <Tarjeta><Vacio titulo={`No existe el caso ${codigo}`} texto="Revisa el código o búscalo en la bandeja." icono="search" /></Tarjeta>;
   const d = derivados.get(codigo)!;
   const rel = relacionados(caso, casos);
   const a = ACT[caso.actividadId];
   const soloConsulta = modo === 'gpa' && acceso(caso) === 'consulta';
   const editable = modo === 'gpa' && usuario?.rol !== 'BANCO' && !soloConsulta;
-  // El panel permanece en la columna derecha al navegar todas las pestañas del caso editable.
-  // Las pestañas informativas no cambian los permisos del caso: el control sigue en `editable`.
-  const conPanel = editable;
   const docsPend = caso.documentos.filter((x) => x.estado === 'POR REVISAR').length;
-  const sigCola = cola.find((c) => c.codigo !== caso.codigo);
+  const sigCola = cola.find((c) => c.codigo !== caso.codigo && (!caso.contratos[0] || c.contratos[0] !== caso.contratos[0]));
+  const abrir = (act: string) => { setPreset((p) => ({ act, n: p.n + 1 })); if (!panelAbierto) conGestion(true); };
+  const alGuardar = () => {
+    conGestion(false);
+    setPreset({ act: '', n: 0 });
+    // El siguiente pendiente sale en el aviso (antes era una franja verde encima de la ficha)
+    if (!modoCola && sigCola) avisar(`Tu siguiente pendiente: contrato ${sigCola.contratos[0] ?? sigCola.codigo}`, 'info', { t: 'Ir', href: `/inmuebles/caso?id=${sigCola.codigo}&cola=1` });
+  };
   return (
     <div className="space-y-4">
       {modo === 'gpa' && modoCola && <BarraCola codigo={caso.codigo} />}
       {soloConsulta && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
           <Icon n="eye" className="h-4 w-4" />Este caso ya pasó a <b>{ACT[caso.actividadId].nombre}</b> y ahora lo gestiona <b>{nombreUsuario(caso.analistaId)}</b>. Puedes consultarlo, pero no registrar gestiones.
-          {!modoCola && sigCola && <Link href={`/inmuebles/caso?id=${sigCola.codigo}&cola=1`} className="ml-auto font-medium text-blue-800 hover:underline">Ir a tu siguiente pendiente ({sigCola.codigo}) →</Link>}
+          {!modoCola && sigCola && <Link href={`/inmuebles/caso?id=${sigCola.codigo}&cola=1`} className="ml-auto font-semibold text-sky-800 hover:underline">Ir a tu siguiente pendiente →</Link>}
         </div>
       )}
       {modo === 'gpa' && esContingencia(caso) && (
@@ -68,55 +89,45 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
           <Icon n="users" className="h-4 w-4" />Gestionas este caso por <b>contingencia</b>: sigue asignado a <b>{nombreUsuario(caso.analistaId)}</b> y tu gestión queda a tu nombre.
         </div>
       )}
-      <Cabecera caso={caso} d={d} modo={modo} />
-      <div className={cx('grid gap-4', conPanel && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
-        <div className="min-w-0 space-y-4">
-          {editable && guardado && !modoCola && sigCola && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-xs text-green-900">
-              <Icon n="check" className="h-4 w-4" />Gestión guardada. Tu siguiente pendiente es el <b>contrato {sigCola.contratos[0] ?? sigCola.codigo}</b> · {diag.get(sigCola.codigo)?.titular}.
-              <Link href={`/inmuebles/caso?id=${sigCola.codigo}&cola=1`} className="ml-auto font-medium text-green-800 hover:underline">Ir al siguiente →</Link>
+      <Cabecera caso={caso} d={d} modo={modo}>
+        {editable && <Situacion caso={caso} dg={diag.get(caso.codigo)!} onActividad={abrir} onComentar={() => abrir(ACT[caso.actividadId].grupo === 'CONTACTO' ? LLAMAR : '')} onDocs={() => setTab('docs')} onNotificar={(PLANTILLA_AL_ENTRAR[caso.actividadId] || PLANTILLA_RECORDATORIO[caso.actividadId]) && !(caso.actividadId === 'contacto-inicial' && (caso.hitos.notificacionInicial || caso.validacionDatosContacto === 'SIN_VALIDACION_DATOS_CONTACTO')) ? () => setNotif(true) : undefined} onAgendar={() => abrir(AGENDAR)} onLlamada={() => abrir(LLAMADA)} />}
+      </Cabecera>
+      {notif && <EnviarNotificacion caso={caso} id={PLANTILLA_AL_ENTRAR[caso.actividadId] ?? PLANTILLA_RECORDATORIO[caso.actividadId] ?? 'P2'} onCerrar={() => setNotif(false)} />}
+      <Tarjeta cuerpo="p-0">
+        <Pestanas
+          className="px-3"
+          activa={tab}
+          onCambio={setTab}
+          items={[
+            { id: 'resumen', t: 'Resumen', icono: 'home' },
+            { id: 'historial', t: 'Historial', icono: 'clock', n: caso.gestiones.filter((g) => modo === 'gpa' || !g.interno).length },
+            { id: 'docs', t: 'Documentos', icono: 'file', n: docsPend || undefined },
+            { id: 'rel', t: 'Relacionados', icono: 'link', n: rel.length },
+          ]}
+        />
+        <div className="p-5">
+          {tab === 'resumen' && <Resumen caso={caso} d={d} editable={editable} />}
+          {tab === 'historial' && <Historial caso={caso} modo={modo} />}
+          {tab === 'docs' && <RepositorioCaso caso={caso} editable={modo === 'gpa' && usuario?.rol !== 'BANCO' && (editable || usuario?.rol === 'ABOGADO' || usuario?.rol === 'COORDINADOR')} />}
+          {tab === 'rel' && (
+            <div className="space-y-3">
+              {rel.length > 0 && editable && !(tieneCoordinacion && modoApp === 'supervision') && <Link href={`/inmuebles/masiva?codigos=${[caso.codigo, ...rel.map((r) => r.codigo)].join(',')}`}><Boton v="secundario" icono="users">Gestionar los {rel.length + 1} casos juntos</Boton></Link>}
+              <div className="-mx-5"><TablaCasos comentariosInternos={modo === 'gpa'} casos={rel} columnas={['codigo', 'prg', 'matricula', 'locatario', 'estado', 'actividad', 'analista', 'alerta']} hrefCaso={modo === 'gpa' ? (c) => `/inmuebles/caso?id=${c.codigo}` : null} vacio={<Vacio titulo="Sin casos relacionados" />} /></div>
             </div>
           )}
-          {editable && <Situacion caso={caso} dg={diag.get(caso.codigo)!} onActividad={(id) => setPreset((p) => ({ act: id, n: p.n + 1 }))} onComentar={() => setPreset((p) => ({ act: '', n: p.n + 1 }))} onDocs={() => setTab('docs')} onNotificar={(PLANTILLA_AL_ENTRAR[caso.actividadId] || PLANTILLA_RECORDATORIO[caso.actividadId]) && !(caso.actividadId === 'contacto-inicial' && (caso.hitos.notificacionInicial || caso.validacionDatosContacto === 'SIN_VALIDACION_DATOS_CONTACTO')) ? () => setNotif(true) : undefined} onAgendar={() => setPreset((p) => ({ act: AGENDAR, n: p.n + 1 }))} onLlamada={() => setPreset((p) => ({ act: LLAMADA, n: p.n + 1 }))} />}
-          {notif && <EnviarNotificacion caso={caso} id={PLANTILLA_AL_ENTRAR[caso.actividadId] ?? PLANTILLA_RECORDATORIO[caso.actividadId] ?? 'P2'} onCerrar={() => setNotif(false)} />}
-          <Tarjeta cuerpo="p-0">
-            <Pestanas
-              className="px-3"
-              activa={tab}
-              onCambio={setTab}
-              items={[
-                { id: 'resumen', t: 'Resumen', icono: 'home' },
-                { id: 'traza', t: 'Trazabilidad', icono: 'clock', n: caso.gestiones.filter((g) => modo === 'gpa' || !g.interno).length },
-                { id: 'docs', t: 'Documentos', icono: 'file', n: docsPend || undefined },
-                ...(modo === 'gpa' ? [{ id: 'notif' as const, t: 'Notificaciones', icono: 'mail', n: caso.gestiones.filter((g) => g.notificacion || g.avisoBanco).length || undefined }] : []),
-                { id: 'datos', t: 'Datos del caso', icono: 'edit' },
-                { id: 'rel', t: 'Relacionados', icono: 'link', n: rel.length },
-              ]}
-            />
-            <div className="p-5">
-              {tab === 'resumen' && <Resumen caso={caso} d={d} />}
-              {tab === 'traza' && <Trazabilidad caso={caso} modo={modo} />}
-              {tab === 'notif' && <Notificaciones caso={caso} />}
-              {tab === 'docs' && <RepositorioCaso caso={caso} editable={modo === 'gpa' && usuario?.rol !== 'BANCO' && (editable || usuario?.rol === 'ABOGADO' || usuario?.rol === 'COORDINADOR')} />}
-              {tab === 'datos' && <Datos key={caso.gestiones.length} caso={caso} editable={editable} />}
-              {tab === 'rel' && (
-                <div className="space-y-3">
-                  <p className="text-xs text-tinta-suave">Casos del mismo contrato, matrícula o documento. Los PRG de un contrato terminan en una sola escritura: gestiónalos juntos.</p>
-                  {rel.length > 0 && editable && !(tieneCoordinacion && modoApp === 'supervision') && <Link href={`/inmuebles/masiva?codigos=${[caso.codigo, ...rel.map((r) => r.codigo)].join(',')}`}><Boton v="secundario" icono="users">Gestionar los {rel.length + 1} casos juntos</Boton></Link>}
-                  <div className="-mx-5"><TablaCasos comentariosInternos={modo === 'gpa'} casos={rel} columnas={['codigo', 'prg', 'matricula', 'locatario', 'estado', 'actividad', 'analista', 'alerta']} hrefCaso={modo === 'gpa' ? (c) => `/inmuebles/caso?id=${c.codigo}` : null} vacio={<Vacio titulo="Sin casos relacionados" />} /></div>
-                </div>
-              )}
-            </div>
-          </Tarjeta>
         </div>
-        {conPanel && <div className="lg:sticky lg:top-20 lg:self-start"><PanelGestion caso={caso} key={`${caso.codigo}|${caso.actividadId}|${caso.gestiones.filter((g) => !g.automatica).length}`} preset={preset} onGuardado={() => { setGuardado(true); setPreset({ act: '', n: 0 }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /></div>}
-      </div>
-      {modo === 'banco' && <p className="text-xs text-tinta-tenue">Vista de consulta para Bancolombia: no incluye comentarios internos de GPA. Responsable actual: {RESPONSABLE_NOMBRE[a.responsable]}.</p>}
+      </Tarjeta>
+      {editable && (
+        <PanelLateral abierto={panelAbierto} onCerrar={cerrarPanel} titulo={tituloGestion(preset.act)} sub={<>Contrato {caso.contratos[0] ?? caso.codigo} · {prgActual(caso)} · {a.nombre}</>}>
+          <PanelGestion caso={caso} key={`${caso.codigo}|${caso.actividadId}|${caso.gestiones.filter((g) => !g.automatica).length}`} preset={preset} onGuardado={alGuardar} />
+        </PanelLateral>
+      )}
+      {modo === 'banco' && <p className="text-xs text-tinta-tenue">Responsable actual: {RESPONSABLE_NOMBRE[a.responsable]}.</p>}
     </div>
   );
 }
 
-function Cabecera({ caso, d, modo }: { caso: Caso; d: Derivados; modo: Modo }) {
+function Cabecera({ caso, d, modo, children }: { caso: Caso; d: Derivados; modo: Modo; children?: React.ReactNode }) {
   const { usuario, reasignar, actualizarDatos, usuarios, asignaciones, casos, diag } = useDatos();
   const [reas, setReas] = useState(false);
   // «Eliminar caso» (quien lo creó) del prototipo: pendiente en el servidor, por ahora no se ofrece
@@ -135,39 +146,38 @@ function Cabecera({ caso, d, modo }: { caso: Caso; d: Derivados; modo: Modo }) {
   const ORIGEN: Record<string, string> = { HISTORICO: 'Distribución anterior', AUTOMATICA: 'Automática', MANUAL: 'Manual' };
   const prgsContrato = casos.filter((c) => c.contratos[0] && c.contratos[0] === caso.contratos[0] && requiereSeguimiento(c)).length;
   const dg = diag.get(caso.codigo);
-  const ans = caso.estado === 'DESISTIDO' ? null : d.ans.diasCalendario;
-  const tonoAns = ans == null ? '' : ans > META_CONTRACTUAL ? 'bg-red-50 text-red-700 ring-red-200' : ans >= TIEMPOS.riesgoAns ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200';
-  // Cabecera compacta (rediseño 2026-11-17): quién, en qué va y qué tan urgente. El resto de datos está en «Resumen».
+  // Rediseño 2026-11-17 (decisión del usuario): quién, en qué etapa va, tres relojes con nombre propio (solo se
+  // resalta la próxima gestión, que es lo que controla la analista) y debajo la barra de acciones.
   return (
-    <Tarjeta cuerpo="p-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">Contrato {caso.contratos.join(' · ') || '—'}</h1>
-            {modo === 'gpa' && dg?.nivel === 'vencido' && <Pildora className="bg-red-50 text-red-700 ring-1 ring-red-200">Vencido · {dg.diasAtraso} d</Pildora>}
-            {modo === 'gpa' && dg?.nivel === 'hoy' && <Pildora className="bg-amber-50 text-amber-800 ring-1 ring-amber-200">Para hoy</Pildora>}
-            {caso.estado !== 'EN TRÁMITE' && <EtiquetaEstado e={caso.estado} />}
-            {ans != null && <Pildora className={cx('ring-1', tonoAns)} titulo={`ANS contractual: ${ans} de ${META_CONTRACTUAL} días calendario`}>ANS {ans}/{META_CONTRACTUAL} d</Pildora>}
-            {caso.validacionDatosContacto === 'SIN_VALIDACION_DATOS_CONTACTO' && <Pildora className="bg-amber-50 text-amber-900">Sin validación de datos de contacto</Pildora>}
-            {caso.transferenciaTercero && <Pildora className="bg-violet-50 text-violet-800">Transferencia a tercero</Pildora>}
+    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="space-y-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-semibold text-slate-800">Contrato {caso.contratos.join(' · ') || '—'}</h1>
+              {caso.estado !== 'EN TRÁMITE' && <EtiquetaEstado e={caso.estado} />}
+              {caso.validacionDatosContacto === 'SIN_VALIDACION_DATOS_CONTACTO' && <Pildora className="bg-amber-50 text-amber-900">Sin validación de datos de contacto</Pildora>}
+              {caso.transferenciaTercero && <Pildora className="bg-violet-50 text-violet-800">Transferencia a tercero</Pildora>}
+            </div>
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
+              <span className="font-medium text-slate-700">{caso.locatario}</span><span>· {caso.tipoDocumento} {caso.documento}</span>
+              <span>· {prgActual(caso)}{prgsContrato > 1 && ` (${prgsContrato} PRG en el contrato)`}</span>
+              {modo === 'gpa' && caso.prgs.length < 5 && <button onClick={() => setPrg('')} className="text-primario" title="Agregar PRG nuevo"><Icon n="plus" className="h-3.5 w-3.5" /></button>}
+            </p>
+            {caso.motivoEstado && (caso.estado === 'SUSPENDIDO' || caso.estado === 'DESISTIDO') && <p className="mt-1 text-xs text-ambar">Motivo: {caso.motivoEstado}</p>}
           </div>
-          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-tinta-suave">
-            <span className="font-medium text-tinta">{caso.locatario}</span><span>· {caso.tipoDocumento} {caso.documento}</span>
-            <span>· {prgActual(caso)}{prgsContrato > 1 && ` (${prgsContrato} PRG en el contrato)`}</span>
-            {modo === 'gpa' && caso.prgs.length < 5 && <button onClick={() => setPrg('')} className="text-primario" title="Agregar PRG nuevo"><Icon n="plus" className="h-3.5 w-3.5" /></button>}
-          </p>
-          {caso.motivoEstado && (caso.estado === 'SUSPENDIDO' || caso.estado === 'DESISTIDO') && <p className="mt-1 text-xs text-ambar">Motivo: {caso.motivoEstado}</p>}
-        </div>
-        <div className="text-left sm:text-right">
-          <div className="text-xs text-tinta-tenue">Actividad actual · {d.estacionado} {d.estacionado === 1 ? 'día hábil' : 'días hábiles'}</div>
-          <div className="text-base font-semibold text-tinta">{a.nombre}</div>
-          <div className="mt-0.5 text-xs text-tinta-suave">
-            {modo === 'gpa' ? <>A cargo de <b className="font-medium text-tinta">{nombreUsuario(caso.analistaId)}</b></> : <>En manos de <b className="font-medium text-tinta">{RESPONSABLE_NOMBRE[a.responsable]}</b></>}
-            {esCoord && <button onClick={() => { setNuevoAn(''); setMotivo(''); setReas(true); }} className="ml-1.5 font-medium text-primario hover:underline">Reasignar</button>}
+          <div className="text-left text-xs sm:text-right">
+            <div className="text-sm font-semibold text-slate-800">{a.nombre}</div>
+            <div className="mt-0.5 text-slate-500">
+              {modo === 'gpa' ? <>A cargo de <b className="font-semibold text-slate-700">{nombreUsuario(caso.analistaId)}</b></> : <>En manos de <b className="font-semibold text-slate-700">{RESPONSABLE_NOMBRE[a.responsable]}</b></>}
+              {esCoord && <button onClick={() => { setNuevoAn(''); setMotivo(''); setReas(true); }} className="ml-2 font-semibold text-primario hover:underline">Reasignar</button>}
+            </div>
           </div>
         </div>
+        <Etapas caso={caso} />
+        <Relojes caso={caso} d={d} dg={modo === 'gpa' ? dg : undefined} />
       </div>
-      <Etapas caso={caso} />
+      {children}
       <Modal abierto={reas} onCerrar={() => setReas(false)} titulo={`Reasignar contrato ${caso.contratos[0] ?? caso.codigo}`} pie={<><Boton v="secundario" onClick={() => setReas(false)}>Cancelar</Boton><Boton disabled={!nuevoAn || !motivo.trim()} onClick={async () => { if (!(await reasignar(caso.codigo, nuevoAn, motivo.trim()))) return; setReas(false); avisar(porContrato && delContrato.length > 1 ? `Contrato ${clave} reasignado a ${nombreUsuario(nuevoAn)} (${delContrato.length} casos).` : `${caso.codigo} reasignado a ${nombreUsuario(nuevoAn)}.`); }}>Reasignar</Boton></>}>
         <div className="space-y-3">
           {porContrato ? (
@@ -189,28 +199,76 @@ function Cabecera({ caso, d, modo }: { caso: Caso; d: Derivados; modo: Modo }) {
       <Modal abierto={prg !== null} onCerrar={() => setPrg(null)} titulo="Agregar PRG" pie={<><Boton v="secundario" onClick={() => setPrg(null)}>Cancelar</Boton><Boton disabled={!prg?.trim()} onClick={async () => { if (!(await actualizarDatos(caso.codigo, { prgs: [...caso.prgs, { prg: prg!.trim().toUpperCase(), fecha: new Date().toISOString().slice(0, 10) }] }, `PRG nuevo ${prg!.trim().toUpperCase()} (queda como actual)`))) return; setPrg(null); avisar('PRG agregado; queda como PRG actual.'); }}>Agregar</Boton></>}>
         <Campo etiqueta="Nuevo PRG asignado por el banco" ayuda="El último PRG agregado queda como actual. Los anteriores se conservan para las búsquedas."><Entrada value={prg ?? ''} onChange={(e) => setPrg(e.target.value)} placeholder="PRG_2026_1234567" /></Campo>
       </Modal>
-    </Tarjeta>
+    </section>
   );
 }
 
+/** Las cinco etapas con la fecha en que el caso entró a cada una. */
 function Etapas({ caso }: { caso: Caso }) {
   const a = ACT[caso.actividadId];
   const iActual = ETAPAS.indexOf(a.etapa);
   const fin = caso.actividadId === 'mutacion-finalizada';
   const entrada = (e: string) => caso.historial.find((t) => ACT[t.actividadId].etapa === e)?.entrada;
   return (
-    <ol className="mt-5 grid grid-cols-5 gap-2">
+    <ol className="grid grid-cols-5 gap-2">
       {ETAPAS.map((e, i) => {
         const hecho = i < iActual || fin, actual = i === iActual && !fin;
         const desde = entrada(e);
         return (
-          <li key={e} className="min-w-0" title={desde ? `Desde el ${fmt(desde)}` : 'Pendiente'}>
+          <li key={e} className="min-w-0" title={desde ? `${ETAPA_CORTA[e]} · desde el ${fmt(desde)}` : `${ETAPA_CORTA[e]} · pendiente`}>
             <div className={cx('h-1.5 rounded-full', hecho ? 'bg-emerald-500' : actual ? 'bg-primario' : 'bg-slate-200')} />
-            <div className={cx('mt-1.5 truncate text-[11px] font-medium', actual ? 'text-primario' : hecho ? 'text-tinta-suave' : 'text-tinta-tenue')}>{ETAPA_CORTA[e]}</div>
+            <div className={cx('mt-1.5 truncate text-[11px] font-semibold', actual ? 'text-cyan-700' : hecho ? 'text-slate-600' : 'text-slate-400')}>{ETAPA_CORTA[e]}</div>
+            <div className="hidden truncate text-[10.5px] tabular-nums text-slate-400 sm:block">{desde && (hecho || actual) ? `desde ${fmt(desde).slice(0, 5)}` : ''}</div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+const TONO_RELOJ = {
+  rojo: { caja: 'border-red-200 bg-red-50', valor: 'text-red-700', barra: '#dc2626' },
+  ambar: { caja: 'border-amber-200 bg-amber-50', valor: 'text-amber-800', barra: '#d97706' },
+  azul: { caja: 'border-cyan-200 bg-cyan-50', valor: 'text-cyan-800', barra: '#0891b2' },
+  verde: { caja: 'border-emerald-200 bg-emerald-50', valor: 'text-emerald-700', barra: '#059669' },
+  neutro: { caja: 'border-slate-200 bg-white', valor: 'text-slate-800', barra: '#0891b2' },
+} as const;
+type TonoReloj = keyof typeof TONO_RELOJ;
+
+/**
+ * Los tres relojes del caso, cada uno con su nombre (antes había cuatro cifras de tiempo que se contradecían):
+ * la próxima gestión (lo que controla la analista, resaltado), el ANS de 90 días de Bancolombia y el plazo de la
+ * etapa según el Anexo Operativo. Los dos últimos van en blanco salvo que estén en riesgo o vencidos.
+ */
+function Relojes({ caso, d, dg }: { caso: Caso; d: Derivados; dg?: Diagnostico }) {
+  const { hoy: hoyIso, normasEtapa } = useDatos();
+  const ans = caso.estado === 'DESISTIDO' ? null : d.ans.diasCalendario;
+  const cerradoAns = !!caso.hitos.solicitudMutacion;
+  const tonoAns: TonoReloj = ans == null || cerradoAns ? 'neutro' : ans > META_CONTRACTUAL ? 'rojo' : ans >= TIEMPOS.riesgoAns ? 'ambar' : 'neutro';
+  const et = requiereSeguimiento(caso) && caso.actividadId !== 'mutacion-finalizada' ? estadoEtapa(caso, hoyIso, normasEtapa) : null;
+  const etapa = et && !et.cerrada ? et : null;
+  const tonoEt: TonoReloj = !etapa ? 'neutro' : etapa.nivel === 'ESTACIONADO' ? 'rojo' : etapa.nivel === 'EXCEDIDO' ? 'ambar' : 'neutro';
+  const pr = d.pronostico;
+  const conGestion = !!dg && dg.nivel !== 'sin-seguimiento';
+  const tonoG: TonoReloj = !dg ? 'neutro' : dg.nivel === 'vencido' ? 'rojo' : dg.nivel === 'hoy' ? 'ambar' : dg.nivel === 'pronto' ? 'azul' : 'verde';
+  const reloj = (tono: TonoReloj, etiqueta: string, valor: React.ReactNode, pie?: React.ReactNode, avance?: number, titulo?: string) => (
+    <div className={cx('min-w-0 rounded-lg border px-3.5 py-2.5', TONO_RELOJ[tono].caja)} title={titulo}>
+      <div className="text-[11px] font-semibold text-slate-500">{etiqueta}</div>
+      <div className={cx('mt-0.5 text-sm font-bold tabular-nums', TONO_RELOJ[tono].valor)}>{valor}</div>
+      {avance != null && <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200/70"><div className="h-full rounded-full" style={{ width: `${Math.min(100, avance * 100)}%`, background: TONO_RELOJ[tono].barra }} /></div>}
+      {pie && <div className="mt-1 text-xs leading-snug text-slate-600">{pie}</div>}
+    </div>
+  );
+  return (
+    <div className={cx('grid gap-2.5', conGestion ? 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'md:grid-cols-2')}>
+      {conGestion && reloj(tonoG, 'Próxima gestión', dg!.titular, pasoSiguiente(caso, dg!))}
+      {ans != null && reloj(tonoAns, `ANS Bancolombia · ${META_CONTRACTUAL} días`, cerradoAns ? `Cerró en el día ${ans}` : `Día ${ans} de ${META_CONTRACTUAL}`,
+        cerradoAns ? `Radicó la mutación el ${fmt(caso.hitos.solicitudMutacion)}` : ans > META_CONTRACTUAL ? `${ans - META_CONTRACTUAL} días por encima` : `Quedan ${META_CONTRACTUAL - ans} días calendario`, cerradoAns ? undefined : ans / META_CONTRACTUAL)}
+      {etapa && reloj(tonoEt, `Etapa de ${ETAPA_CORTA[etapa.etapa].toLowerCase()}`, `${etapa.lleva} de ${etapa.total} días hábiles`,
+        etapa.quedan < 0 ? `Excedida ${-etapa.quedan} ${-etapa.quedan === 1 ? 'día' : 'días'}${pr?.radicacionProbable ? ` · radicaría hacia el ${fmt(pr.radicacionProbable)}` : ''}` : `Quedan ${etapa.quedan}${etapa.finProyectado ? ` · termina hacia el ${fmt(etapa.finProyectado)}` : ''}`,
+        etapa.lleva / Math.max(1, etapa.total),
+        `${etapa.pasos.map((x) => `${x.t} ${x.dias}`).join(' · ')}. Se estaciona después del día ${etapa.umbral}${etapa.media != null ? ` (media de ${etapa.n} casos: ${etapa.media})` : ''}.`)}
+    </div>
   );
 }
 
@@ -222,53 +280,6 @@ const HITOS: [Hito | 'asignacion', string][] = [
   ['finProtocolizacion', 'Protocolización'], ['ingresoRegistro', 'Ingreso a registro'], ['notifInadmision', 'Inadmisión de registro'], ['finSubsanacion', 'Subsanación'],
   ['finRegistro', 'Escritura registrada'], ['notifClienteRegistro', 'Notificación al cliente'], ['envioBuenRegistro', 'Buen registro'], ['solicitudMutacion', 'Radicación mutación (fin ANS banco)'], ['finMutacion', 'Mutación finalizada'],
 ];
-
-/**
- * ANS contractual de 90 días calendario (protagonista de la ficha): días que lleva el caso desde la asignación hasta
- * hoy o hasta la radicación de la mutación.
- */
-/** Plazo y proyección de la etapa actual según el Anexo Operativo; no reemplaza el ANS de 90 días. */
-function ContadorEtapa({ caso, d }: { caso: Caso; d: Derivados }) {
-  const { hoy: hoyIso, normasEtapa } = useDatos();
-  if (!requiereSeguimiento(caso) || caso.actividadId === 'mutacion-finalizada') return null;
-  const p = estadoEtapa(caso, hoyIso, normasEtapa);
-  if (p.cerrada) return null;
-  const est = p.nivel === 'ESTACIONADO', exc = p.nivel === 'EXCEDIDO';
-  const pr = d.pronostico;
-  return (
-    <div className={cx('mt-3 rounded-lg border p-2.5 text-xs', est ? 'border-red-200 bg-red-50/60' : exc ? 'border-amber-200 bg-amber-50/60' : 'border-borde bg-white')}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>Etapa de {ETAPA_CORTA[p.etapa].toLowerCase()}</b><Pildora className={est ? 'bg-red-100 text-red-700' : exc ? 'bg-amber-100 text-amber-800' : 'bg-green-50 text-green-700'}>{NIVEL_ETAPA[p.nivel]}</Pildora></div>
-      <div className={cx('mt-0.5 font-semibold tabular-nums', est ? 'text-rojo' : 'text-tinta')}>Día {p.lleva} de {p.total} hábiles{p.quedan < 0 ? ` · excedida ${-p.quedan}` : ` · quedan ${p.quedan}`}</div>
-      <div className="mt-1.5 h-1.5 rounded-full bg-fondo"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (p.lleva / p.total) * 100)}%`, background: est ? '#d03b3b' : exc ? '#eda100' : '#7d6645' }} /></div>
-      <div className="mt-1.5 text-[11px] text-tinta-suave">{p.finProyectado ? <>Fin de etapa hacia el <b>{fmt(p.finProyectado)}</b></> : <>Ya superó el plazo y la media</>}{pr?.radicacionProbable && (!p.finProyectado || pr.radicacionProbable >= p.finProyectado) ? <> · radicación hacia el <b>{fmt(pr.radicacionProbable)}</b></> : null}{pr?.riesgo === 'alto' && <span className="font-medium text-rojo"> · riesgo alto</span>}</div>
-      <details className="mt-1 text-[11px] text-tinta-suave"><summary className="cursor-pointer text-tinta-tenue">Ver detalle</summary>
-        <ul className="mt-1 space-y-0.5">
-          <li>{p.pasos.map((x) => `${x.t} ${x.dias}`).join(' · ')}{caso.transferenciaTercero && p.etapa === ETAPA_CONTACTO ? ' · más la respuesta del banco' : ''}</li>
-          <li>Se estaciona después del día <b>{p.umbral}</b>{p.media != null ? ` (media de ${p.n} casos: ${p.media})` : ' (aún sin media: usa el plazo)'}.</li>
-          {p.etapa === ETAPA_CONTACTO && p.gestiones > 0 && <li>{p.gestiones} {p.gestiones === 1 ? 'gestión' : 'gestiones'} de contacto sin documentos.</li>}
-          <li>Tiempo total: <b>{p.diasTotales}</b> días hábiles{p.mediaTotal != null ? `; media al terminar esta etapa: ${p.mediaTotal}` : ''}{p.totalEstacionado ? ' (va por encima)' : ''}.</li>
-        </ul>
-      </details>
-    </div>
-  );
-}
-
-function AnsCaso({ caso, d }: { caso: Caso; d: Derivados }) {
-  if (caso.estado === 'DESISTIDO') return null;
-  const v = d.ans.diasCalendario;
-  const cerrado = !!caso.hitos.solicitudMutacion;
-  const tono = v > META_CONTRACTUAL ? 'rojo' : v >= TIEMPOS.riesgoAns ? 'ambar' : 'verde';
-  return (
-    <div className={cx('rounded-xl border p-3', tono === 'rojo' ? 'border-red-200 bg-red-50/60' : tono === 'ambar' ? 'border-amber-200 bg-amber-50/60' : 'border-borde bg-fondo/60')}>
-      <div className="flex items-baseline justify-between gap-2"><span className="text-[11px] font-medium uppercase tracking-wide text-tinta-tenue">ANS contractual Bancolombia</span>
-        <Pildora className={tono === 'rojo' ? 'bg-red-100 text-red-700' : tono === 'ambar' ? 'bg-amber-100 text-amber-800' : 'bg-green-50 text-green-700'}>{cerrado ? (v <= META_CONTRACTUAL ? 'Cumplió' : 'Cerró fuera') : tono === 'rojo' ? 'Vencido' : tono === 'ambar' ? 'En riesgo' : 'En tiempo'}</Pildora></div>
-      <div className="mt-1 flex items-baseline gap-1.5"><span className={cx('text-3xl font-semibold tabular-nums', tono === 'rojo' ? 'text-rojo' : tono === 'ambar' ? 'text-amber-700' : 'text-tinta')}>{v}</span><span className="text-xs text-tinta-tenue">de {META_CONTRACTUAL} días calendario</span></div>
-      <div className="mt-2 h-2 rounded-full bg-white"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (v / META_CONTRACTUAL) * 100)}%`, background: tono === 'rojo' ? '#d03b3b' : tono === 'ambar' ? '#eda100' : '#0ca30c' }} /></div>
-      <div className="mt-1.5 text-[11px] text-tinta-suave">{cerrado ? `Cerró al radicar la mutación el ${fmt(caso.hitos.solicitudMutacion)}.` : v > META_CONTRACTUAL ? `Lleva ${v - META_CONTRACTUAL} días por encima del ANS.` : `Quedan ${META_CONTRACTUAL - v} días; cierra al radicar la mutación catastral.`}</div>
-      <ContadorEtapa caso={caso} d={d} />
-    </div>
-  );
-}
 
 /** Contactos del caso: locatario (todos sus contactos) y gerente comercial, con teléfono y correo copiables. */
 export function TarjetaContactos({ caso, compacta = false }: { caso: Caso; compacta?: boolean }) {
@@ -309,7 +320,7 @@ function Recorrido({ caso, d }: { caso: Caso; d: Derivados }) {
   const sig = (SIGUIENTES[caso.actividadId] ?? []).map((id) => ACT[id].nombre);
   return (
     <div>
-      <h4 className="mb-3 text-sm font-semibold">Recorrido del caso</h4>
+      <h4 className="mb-3 text-sm font-semibold text-slate-700">Recorrido del caso</h4>
       <ol className="relative ml-2 border-l-2 border-borde">
         {etapas.map((e, i) => {
           const actual = i === etapas.length - 1 && !fin;
@@ -322,7 +333,7 @@ function Recorrido({ caso, d }: { caso: Caso; d: Derivados }) {
                 <span className="text-xs tabular-nums text-tinta-suave">{fmt(e.desde)}{actual ? ' → hoy' : e.hasta ? ` → ${fmt(e.hasta)}` : ''} · {dias} {dias === 1 ? 'día hábil' : 'días hábiles'}</span>
               </div>
               <div className="text-[11px] text-tinta-tenue">{e.acts.join(' → ')}</div>
-              {(() => { const pl = planEtapa(caso, hoyIso, e.etapa); const dif = pl.lleva - pl.total; return <div className={cx('mt-1 inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium', dif > 0 ? 'bg-red-50 text-red-700' : actual && dif >= -1 ? 'bg-amber-50 text-amber-800' : 'bg-green-50 text-green-700')}>Plazo {pl.total} {pl.total === 1 ? 'día hábil' : 'días hábiles'} · {actual ? 'lleva' : 'duró'} {pl.lleva}{dif > 0 ? ` · excedido ${dif} ` + (dif === 1 ? 'día' : 'días') : actual ? ` · le quedan ${-dif}` : ' · a tiempo'}</div>; })()}
+              {!actual && (() => { const pl = planEtapa(caso, hoyIso, e.etapa); const dif = pl.lleva - pl.total; return <div className={cx('mt-1 inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium', dif > 0 ? 'bg-red-50 text-red-700' : actual && dif >= -1 ? 'bg-amber-50 text-amber-800' : 'bg-green-50 text-green-700')}>Plazo {pl.total} {pl.total === 1 ? 'día hábil' : 'días hábiles'} · {actual ? 'lleva' : 'duró'} {pl.lleva}{dif > 0 ? ` · excedido ${dif} ` + (dif === 1 ? 'día' : 'días') : actual ? ` · le quedan ${-dif}` : ' · a tiempo'}</div>; })()}
             </li>
           );
         })}
@@ -339,9 +350,11 @@ function Recorrido({ caso, d }: { caso: Caso; d: Derivados }) {
   );
 }
 
-function Resumen({ caso, d }: { caso: Caso; d: Derivados }) {
+function Resumen({ caso, d, editable }: { caso: Caso; d: Derivados; editable: boolean }) {
   const t = d.tiempos;
   const { hoy: hoyIso, usuario } = useDatos();
+  // «Datos del caso» dejó de ser pestaña: se consultan aquí y se editan en un modal
+  const [editar, setEditar] = useState(false);
   const susp = periodosSuspension(caso, hoyIso);
   const hitos = HITOS.map(([k, n]) => ({ n, f: k === 'asignacion' ? caso.fechaAsignacion : caso.hitos[k] })).filter((h) => h.f);
   const barra = (v: number, meta: number, unidad: string, titulo: string, sub: string) => {
@@ -361,11 +374,14 @@ function Resumen({ caso, d }: { caso: Caso; d: Derivados }) {
   return (
     <div className="space-y-6">
       <section>
-        <h4 className="mb-2 text-sm font-semibold">Contactos</h4>
+        <h4 className="mb-2 text-sm font-semibold text-slate-700">Contactos</h4>
         <TarjetaContactos caso={caso} compacta />
       </section>
       <section>
-        <h4 className="mb-2 text-sm font-semibold">Datos del caso</h4>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold text-slate-700">Datos del caso</h4>
+          <Boton v="secundario" icono={editable ? 'edit' : 'eye'} className="h-8 px-3" onClick={() => setEditar(true)}>{editable ? 'Editar datos' : 'Ver todos los datos'}</Boton>
+        </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-3">
           {dato('Matrícula', caso.matricula)}
           {dato('Inmueble', caso.tipoInmueble)}
@@ -381,10 +397,10 @@ function Resumen({ caso, d }: { caso: Caso; d: Derivados }) {
           {caso.prgs.length > 1 && dato('PRG anteriores', caso.prgs.slice(0, -1).map((p) => `${p.prg} (${fmt(p.fecha)})`).join(' · '))}
         </dl>
       </section>
-      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_280px]">
-        <Recorrido caso={caso} d={d} />
-        <AnsCaso caso={caso} d={d} />
-      </div>
+      <Recorrido caso={caso} d={d} />
+      <Modal abierto={editar} onCerrar={() => setEditar(false)} titulo={`Datos del caso · contrato ${caso.contratos[0] ?? caso.codigo}`} ancho="max-w-4xl">
+        <Datos key={caso.gestiones.length} caso={caso} editable={editable} />
+      </Modal>
       {caso.estado !== 'DESISTIDO' && usuario?.rol === 'COORDINADOR' && (
         <div className="grid gap-3 md:grid-cols-2">
           {barra(t.GPA, META_GPA, 'días hábiles', 'Desempeño operativo GPA', 'Solo el tiempo atribuible a GPA (excluye cliente, banco, notaría y registro). Visible para coordinación.')}
@@ -487,69 +503,119 @@ function AvisoBanco({ g }: { g: Caso['gestiones'][number] }) {
   </div>;
 }
 
-/** Comunicaciones del caso: correo al locatario y solicitudes dirigidas al banco. */
+type Gest = Caso['gestiones'][number];
+type TipoEvento = 'llamada' | 'correo' | 'cambio' | 'estado' | 'portal' | 'base' | 'seguimiento';
+const tipoEvento = (g: Gest): TipoEvento =>
+  g.notificacion || g.avisoBanco ? 'correo' : g.actividadNueva ? 'cambio' : g.estadoNuevo ? 'estado' : g.contacto ? 'llamada'
+    : g.origen === 'PORTAL' ? 'portal' : g.origen === 'MIGRACION' ? 'base' : 'seguimiento';
+const EVENTO: Record<TipoEvento, { icono: string; c: string }> = {
+  llamada: { icono: 'phone', c: 'bg-cyan-50 text-cyan-700' },
+  correo: { icono: 'mail', c: 'bg-sky-50 text-sky-700' },
+  cambio: { icono: 'arrow', c: 'bg-emerald-50 text-emerald-700' },
+  estado: { icono: 'flag', c: 'bg-amber-50 text-amber-700' },
+  portal: { icono: 'upload', c: 'bg-violet-50 text-violet-700' },
+  base: { icono: 'inbox', c: 'bg-slate-100 text-slate-500' },
+  seguimiento: { icono: 'edit', c: 'bg-slate-100 text-slate-600' },
+};
+const FILTROS: { id: 'todo' | 'llamada' | 'correo' | 'cambio' | 'portal'; t: string }[] = [
+  { id: 'todo', t: 'Todo' }, { id: 'llamada', t: 'Llamadas' }, { id: 'correo', t: 'Correos' }, { id: 'cambio', t: 'Cambios' }, { id: 'portal', t: 'Portal' },
+];
+const MES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** Estado real de cada correo (cola de envío y rebotes de SendGrid). */
 type EnvioCorreo = { id: number; gestionClave: string | null; plantilla: string | null; para: string[]; estado: string; error: string | null; enviadoEn: string | null };
 const ESTADO_ENVIO: Record<string, { t: string; c: string }> = {
   EN_COLA: { t: 'En cola', c: 'bg-slate-100 text-slate-600' },
-  ENVIADO: { t: 'Enviado', c: 'bg-green-50 text-green-700' },
+  ENVIADO: { t: 'Enviado', c: 'bg-emerald-50 text-emerald-700' },
   REBOTADO: { t: 'Rebotó', c: 'bg-red-50 text-red-700' },
   ERROR: { t: 'No salió', c: 'bg-red-50 text-red-700' },
   NO_ENVIADO_ENSAYO: { t: 'Ensayo: no enviado', c: 'bg-amber-50 text-amber-800' },
 };
 
-function Notificaciones({ caso }: { caso: Caso }) {
-  const msgs = [...caso.gestiones].filter((g) => g.notificacion || g.avisoBanco).sort((a, b) => b.fecha.localeCompare(a.fecha));
-  // Estado real de cada correo (cola de envío y rebotes de SendGrid)
+/**
+ * Historial del caso (rediseño del 2026-11-17, decisión del usuario): une la trazabilidad y las notificaciones.
+ * Agrupado por día, con un ícono por tipo y, en cada correo, su estado de entrega. Lo que vino en la base del
+ * cargue inicial queda plegado.
+ */
+function Historial({ caso, modo }: { caso: Caso; modo: Modo }) {
+  const { hoy } = useDatos();
+  const [f, setF] = useState<(typeof FILTROS)[number]['id']>('todo');
+  const [verBase, setVerBase] = useState(false);
   const [envios, setEnvios] = useState<EnvioCorreo[]>([]);
-  useEffect(() => { let vivo = true; void api<EnvioCorreo[]>(`/casos/${encodeURIComponent(caso.codigo)}/notificaciones`).then((r) => { if (vivo) setEnvios(r); }).catch(() => undefined); return () => { vivo = false; }; }, [caso.codigo, caso.gestiones.length]);
-  if (!msgs.length) return <Vacio titulo="Aún no hay comunicaciones registradas" icono="mail" />;
-  return (
-    <div className="space-y-3">
-      <p className="text-xs text-tinta-suave">{msgs.length} {msgs.length === 1 ? 'comunicación registrada' : 'comunicaciones registradas'}</p>
-      <ol className="space-y-2">{msgs.map((g) => (
-        <li key={g.id} className="rounded-lg border border-borde-suave p-2.5">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-tinta-tenue">{fmtHora(g.fecha)} · {g.origen === 'SISTEMA' || g.usuarioId === 'sistema' ? 'Plataforma' : nombreUsuario(g.usuarioId)}
-            {envios.filter((e) => e.gestionClave === g.id).map((e) => <Pildora key={e.id} className={ESTADO_ENVIO[e.estado]?.c ?? 'bg-slate-100 text-slate-600'}>{ESTADO_ENVIO[e.estado]?.t ?? e.estado}</Pildora>)}
-          </div>
-          {envios.filter((e) => e.gestionClave === g.id && e.error).map((e) => <div key={e.id} className="mt-0.5 text-[11px] text-red-700">{e.error}</div>)}
-          {g.avisoBanco && <AvisoBanco g={g} />}{g.notificacion && <EtiquetaMensaje g={g} />}
-        </li>
-      ))}</ol>
-    </div>
-  );
-}
-
-function Trazabilidad({ caso, modo }: { caso: Caso; modo: Modo }) {
-  const [f, setF] = useState<'todas' | 'actividad' | 'portal' | 'mensajes'>('todas');
-  // Siempre en secuencia de fecha y hora (lo más reciente arriba).
-  const lista = [...caso.gestiones].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((g) => (modo === 'gpa' || !g.interno) && (f === 'todas' || (f === 'actividad' ? g.actividadNueva || g.estadoNuevo : f === 'mensajes' ? !!g.notificacion || !!g.avisoBanco : g.origen === 'PORTAL')));
+  useEffect(() => {
+    if (modo !== 'gpa') return;
+    let vivo = true;
+    void api<EnvioCorreo[]>(`/casos/${encodeURIComponent(caso.codigo)}/notificaciones`).then((r) => { if (vivo) setEnvios(r); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [caso.codigo, caso.gestiones.length, modo]);
+  const todas = [...caso.gestiones].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((g) => modo === 'gpa' || !g.interno);
+  const pasa = (g: Gest) => { const t = tipoEvento(g); return f === 'todo' || t === f || (f === 'cambio' && t === 'estado'); };
+  const filtradas = todas.filter(pasa);
+  // Lo de la base se pliega, salvo el registro más reciente (para no dejar el historial vacío en casos sin gestión)
+  const base = filtradas.filter((g) => tipoEvento(g) === 'base');
+  const ocultas = !verBase && f === 'todo' && base.length > 1 ? new Set(base.slice(1).map((g) => g.id)) : new Set<string>();
+  const lista = filtradas.filter((g) => !ocultas.has(g.id));
+  const dia = (g: Gest) => g.fecha.slice(0, 10);
+  const ayer = deDia(aDia(hoy) - 1);
+  const nombreDia = (iso: string) => (iso === hoy ? 'Hoy' : iso === ayer ? 'Ayer' : `${Number(iso.slice(8))} de ${MES_LARGO[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) !== hoy.slice(0, 4) ? ` de ${iso.slice(0, 4)}` : ''}`);
+  const quien = (g: Gest) => (g.origen === 'SISTEMA' || g.usuarioId === 'sistema' ? 'Plataforma' : g.origen === 'MIGRACION' ? 'Base del cargue' : g.origen === 'PORTAL' ? 'Locatario (portal)' : nombreUsuario(g.usuarioId));
+  const titulo = (g: Gest, t: TipoEvento) => {
+    if (t === 'llamada') return `Llamada · ${etiquetaResultadoContacto(g.contacto!.resultado)}`;
+    if (t === 'correo') return g.avisoBanco ? 'Aviso a Bancolombia' : `Correo · ${PLANTILLAS[g.notificacion!.plantilla as IdPlantilla]?.nombre ?? `Plantilla ${g.notificacion!.plantilla}`}`;
+    if (t === 'cambio') return `Pasó a ${actividadNombre(g.actividadNueva!)}`;
+    if (t === 'estado') return `Estado: ${g.estadoNuevo}`;
+    if (t === 'portal') return 'Desde el portal del locatario';
+    if (t === 'base') return 'Registro de la base';
+    return 'Seguimiento';
+  };
+  let diaAnterior = '';
   return (
     <div>
-      <div className="mb-4 flex gap-1 text-xs">
-        {(['todas', 'actividad', 'mensajes', 'portal'] as const).map((x) => <button key={x} onClick={() => setF(x)} className={cx('rounded-full px-3 py-1 font-medium', f === x ? 'bg-primario text-white' : 'bg-fondo text-tinta-suave')}>{x === 'todas' ? 'Todas' : x === 'actividad' ? 'Cambios de actividad' : x === 'mensajes' ? 'Notificaciones' : 'Desde el portal'}</button>)}
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {FILTROS.map((x) => {
+          const n = x.id === 'todo' ? todas.length : todas.filter((g) => { const t = tipoEvento(g); return t === x.id || (x.id === 'cambio' && t === 'estado'); }).length;
+          return <button key={x.id} type="button" onClick={() => setF(x.id)} className={cx('rounded-full px-3 py-1 text-xs font-semibold transition', f === x.id ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-500 hover:text-slate-700')}>{x.t}{n > 0 && <span className={cx('ml-1.5 tabular-nums', f === x.id ? 'text-white/70' : 'text-slate-400')}>{n}</span>}</button>;
+        })}
       </div>
-      <ol className="relative ml-2 border-l border-borde">
-        {lista.map((g) => (
-          <li key={g.id} className="mb-4 ml-5">
-            <span className={cx('absolute -left-[7px] mt-1.5 h-3 w-3 rounded-full ring-4 ring-white', g.actividadNueva ? 'bg-primario' : g.estadoNuevo ? 'bg-ambar' : g.origen === 'PORTAL' ? 'bg-dorado' : 'bg-slate-300')} />
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-tinta-tenue">
-              <span className="font-medium text-tinta-suave">{fmtHora(g.fecha)}</span>·<span>{g.origen === 'SISTEMA' || g.usuarioId === 'sistema' ? 'Plataforma' : nombreUsuario(g.usuarioId)}</span>
-              {g.creacion && <Pildora className={g.creacion === 'MASIVO' ? 'bg-sky-50 text-sky-800' : 'bg-fondo text-tinta-suave'}>{g.creacion === 'MASIVO' ? 'Cargue masivo' : 'Creación individual'} · creado por {nombreUsuario(g.usuarioId)}</Pildora>}
-              {g.lote && <Pildora className="bg-violet-50 text-violet-700">Gestión masiva</Pildora>}
-              {g.clasificadaSola && <Pildora className="bg-sky-50 text-sky-800">Clasificación automática</Pildora>}
-              {g.interno && <Pildora className="bg-slate-100 text-slate-600">Interno</Pildora>}
-            </div>
-            {g.actividadNueva && <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">{g.actividadAnterior && <><span className="text-tinta-suave line-through decoration-slate-300">{actividadNombre(g.actividadAnterior)}</span><Icon n="arrow" className="h-3 w-3 text-tinta-tenue" /></>}<b className="text-primario">{actividadNombre(g.actividadNueva)}</b></div>}
-            {g.estadoNuevo && <div className="mt-1 text-xs font-semibold text-ambar">Estado: {g.estadoNuevo}</div>}
-            {g.notificacion && <EtiquetaMensaje g={g} />}
-            {g.avisoBanco && <AvisoBanco g={g} />}
-            {g.contacto && <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs"><Pildora className="bg-sky-50 text-sky-800">Tipificación de llamada</Pildora><b className="text-tinta">{etiquetaResultadoContacto(g.contacto.resultado)}</b><span className="text-tinta-tenue">· Intento {g.contacto.intento}{g.contacto.franja ? ` · ${g.contacto.franja}` : ''}{g.contacto.fechaCompromiso ? ` · Fecha acordada ${fmt(g.contacto.fechaCompromiso)}` : ''}</span></div>}
-            {!(g.origen === 'SISTEMA' && (g.notificacion || g.avisoBanco)) && <p className="mt-1 text-xs text-tinta">{g.comentario}</p>}
-            {(g.proximaGestion || g.fechaBizagi) && <p className="mt-0.5 text-xs text-tinta-tenue">{[g.fechaBizagi && `Fecha Bizagi: ${fmt(g.fechaBizagi)}`, g.proximaGestion && `Próxima: ${fmt(g.proximaGestion)}`].filter(Boolean).join(' · ')}</p>}
-          </li>
-        ))}
+      {!lista.length && <Vacio titulo="Sin registros con este filtro" icono="clock" />}
+      <ol>
+        {lista.map((g, k) => {
+          const t = tipoEvento(g);
+          const nuevoDia = dia(g) !== diaAnterior;
+          diaAnterior = dia(g);
+          const ultimoDelDia = k === lista.length - 1 || dia(lista[k + 1]) !== dia(g);
+          const susEnvios = envios.filter((e) => e.gestionClave === g.id);
+          const sinTexto = g.origen === 'SISTEMA' && (g.notificacion || g.avisoBanco);
+          return (
+            <React.Fragment key={g.id}>
+              {nuevoDia && <li className={cx('mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400', k > 0 && 'mt-2')}>{nombreDia(dia(g))}</li>}
+              <li className="relative grid grid-cols-[32px_minmax(0,1fr)] gap-3 pb-4">
+                {!ultimoDelDia && <span className="absolute bottom-0 left-[15px] top-9 w-0.5 bg-slate-100" aria-hidden />}
+                <span className={cx('grid h-8 w-8 place-items-center rounded-full', EVENTO[t].c)}><Icon n={EVENTO[t].icono} className="h-4 w-4" /></span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-xs font-semibold text-slate-800">{titulo(g, t)}</span>
+                    <span className="text-[11px] text-slate-400">{fmtHora(g.fecha).slice(11)} · {quien(g)}{g.contacto ? ` · intento ${g.contacto.intento}` : ''}</span>
+                    {susEnvios.map((e) => <Pildora key={e.id} className={ESTADO_ENVIO[e.estado]?.c ?? 'bg-slate-100 text-slate-600'}>{ESTADO_ENVIO[e.estado]?.t ?? e.estado}</Pildora>)}
+                    {g.lote && <Pildora className="bg-violet-50 text-violet-700">Gestión masiva</Pildora>}
+                    {g.clasificadaSola && <Pildora className="bg-sky-50 text-sky-800">Clasificación automática</Pildora>}
+                    {g.interno && <Pildora className="bg-slate-100 text-slate-600">Interno</Pildora>}
+                    {g.creacion && <Pildora className="bg-slate-100 text-slate-600">{g.creacion === 'MASIVO' ? 'Cargue masivo' : 'Creación individual'}</Pildora>}
+                  </div>
+                  {t === 'cambio' && g.actividadAnterior && <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]"><span className="text-slate-400 line-through decoration-slate-300">{actividadNombre(g.actividadAnterior)}</span><Icon n="arrow" className="h-3 w-3 text-slate-300" /><b className="text-cyan-700">{actividadNombre(g.actividadNueva!)}</b></div>}
+                  {g.contacto?.fechaCompromiso && <div className="mt-0.5 text-[11px] text-slate-500">Fecha acordada: {fmt(g.contacto.fechaCompromiso)}{g.contacto.franja ? ` · ${g.contacto.franja}` : ''}</div>}
+                  {susEnvios.filter((e) => e.error).map((e) => <div key={e.id} className="mt-0.5 text-[11px] text-red-700">{e.error}</div>)}
+                  {!sinTexto && g.comentario && <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700">{g.comentario}</p>}
+                  {g.notificacion && <EtiquetaMensaje g={g} />}
+                  {g.avisoBanco && <AvisoBanco g={g} />}
+                  {(g.proximaGestion || g.fechaBizagi) && <p className="mt-0.5 text-[11px] text-slate-400">{[g.fechaBizagi && `Bizagi: ${fmt(g.fechaBizagi)}`, g.proximaGestion && `Próxima: ${fmt(g.proximaGestion)}`].filter(Boolean).join(' · ')}</p>}
+                </div>
+              </li>
+            </React.Fragment>
+          );
+        })}
       </ol>
-      {!lista.length && <Vacio titulo="Sin registros con este filtro" />}
+      {ocultas.size > 0 && <button type="button" onClick={() => setVerBase(true)} className="ml-11 rounded-lg border border-dashed border-slate-200 px-3 py-2 text-xs font-semibold text-cyan-700 hover:bg-cyan-50">Ver {ocultas.size} {ocultas.size === 1 ? 'registro anterior' : 'registros anteriores'} de la base</button>}
     </div>
   );
 }
@@ -597,6 +663,7 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
   useEffect(() => {
     if (!preset.n) return;
     if (preset.act === LLAMADA) { setLlamadaOk(true); setAct(''); refComentario.current?.focus(); refComentario.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (preset.act === LLAMAR) { setRegistrarLlamada(true); setAct(''); return; }
     if (preset.act === AGENDAR) { setAgendar(true); setMasOpc(true); setAct(''); refComentario.current?.focus(); refComentario.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     setAct(preset.act);
     if (preset.act) setManual(true);
@@ -730,9 +797,9 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
       <p className="text-[11px] text-tinta-tenue">Máximo {MAX_DIAS_AGENDA} días, solo días hábiles. Esa fecha reemplaza la próxima gestión automática.</p>
     </div>
   );
-  if (cerrado && usuario?.rol !== 'COORDINADOR') return <Tarjeta titulo="Registrar gestión"><p className="text-xs text-tinta-suave">El caso está cerrado ({caso.estado === 'DESISTIDO' ? 'desistido' : 'mutación finalizada'}).</p></Tarjeta>;
+  if (cerrado && usuario?.rol !== 'COORDINADOR') return <p className="text-xs text-tinta-suave">El caso está cerrado ({caso.estado === 'DESISTIDO' ? 'desistido' : 'mutación finalizada'}).</p>;
+  // Va dentro del panel lateral de la ficha: sin marco de tarjeta y con «Guardar» fijo abajo
   const formulario = (
-    <Tarjeta titulo={guiada ? 'Otra gestión' : 'Registrar gestión'}>
       <div className="space-y-3">
         {caso.revisionFechas?.some((d) => !d.resolucion) && <p className="flex items-center gap-1.5 text-xs text-amber-800" title={caso.revisionFechas.filter((d) => !d.resolucion).map((d) => d.etiqueta.replace(/ \(columna.*$/, '')).join(', ')}><Icon n="clock" className="h-3.5 w-3.5" />{caso.revisionFechas.filter((d) => !d.resolucion).length} fecha(s) del cargue por aprobar en coordinación</p>}
         {caso.notificarBancoPendiente && (
@@ -841,18 +908,19 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
           {faltanDocs.length > 0 && <p className="rounded-md bg-amber-50 p-2 text-amber-900"><b>Deberían estar antes de pasar:</b> {faltanDocs.map((t) => t.nombre.split(' (')[0]).join(', ')}. Si avanzas igual, queda la alerta.</p>}
           {act === 'mutacion-radicada' && <p className="text-ambar">Con el radicado el caso queda FINALIZADO y listo para facturar; sigue en seguimiento hasta la mutación finalizada (~{textoPlazoMutacion()}).</p>}
         </div>
-        <Boton className="w-full" icono="check" disabled={!!pendiente} onClick={guardar}>{objetivos.length > 1 ? `Guardar en los ${objetivos.length} PRG` : 'Guardar gestión'}</Boton>
-        {pendiente && <p className="text-center text-[11px] text-ambar">{pendiente}</p>}
+        <div className="sticky -bottom-4 -mx-5 border-t border-slate-100 bg-white px-5 py-3">
+          <Boton className="w-full" icono="check" disabled={!!pendiente} onClick={guardar}>{objetivos.length > 1 ? `Guardar en los ${objetivos.length} PRG` : 'Guardar gestión'}</Boton>
+          {pendiente && <p className="mt-1.5 text-center text-[11px] text-slate-400">{pendiente}</p>}
+        </div>
       </div>
-    </Tarjeta>
   );
   if (!guiada) return formulario;
   return (
     <div className="space-y-3">
       <PanelGuiado caso={caso} onGuardado={onGuardado} />
-      <details open={preset.n > 0 || undefined} className="rounded-xl border border-borde bg-white">
-        <summary className="cursor-pointer px-4 py-2.5 text-xs font-medium text-tinta-suave">Otra gestión: comentario, marcación manual, estado del caso</summary>
-        <div className="p-2">{formulario}</div>
+      <details open={(preset.n > 0 && preset.act !== '') || undefined} className="rounded-xl border border-borde bg-white">
+        <summary className="cursor-pointer px-4 py-2.5 text-xs font-semibold text-slate-600">Otra gestión: comentario, marcación manual, estado del caso</summary>
+        <div className="px-5 pb-4 pt-1">{formulario}</div>
       </details>
     </div>
   );

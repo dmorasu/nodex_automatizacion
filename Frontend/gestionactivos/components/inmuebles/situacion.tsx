@@ -19,71 +19,69 @@ export const NIVEL_ESTILO: Record<Nivel, { borde: string; fondo: string; texto: 
 
 const GRAV: Record<Gravedad, string> = { critica: 'bg-red-600', alta: 'bg-amber-500', media: 'bg-blue-500', info: 'bg-slate-400' };
 
-/** Panel de situación de la ficha: estado, qué hacer, por qué y atajos de acción. */
+const PASO_BREVE: Record<string, string> = {
+  'contacto-inicial': 'Llama hoy (máximo el siguiente día hábil). Confirma que recibió el correo y registra el resultado.',
+  'segundo-contacto': 'Envía el recordatorio y llama hoy. Tras 3 intentos sin respuesta, coordinación revisa el caso.',
+  'contacto-no-efectivo': 'Reintenta en otro día y franja. Tras 3 intentos sin respuesta, coordinación revisa posible escalamiento.',
+  ilocalizado: 'Solicita datos de contacto actualizados al banco y registra la respuesta.',
+  'contacto-ok': 'Cada 5 días hábiles: llama y reenvía el recordatorio de entrega de documentos.',
+  'escalado-banco': 'Espera la respuesta del banco y registra la decisión.',
+};
+
+/** Qué hacer ahora en el caso (va en el reloj principal de la cabecera de la ficha). */
+export const pasoSiguiente = (caso: Caso, dg: Diagnostico) => PASO_BREVE[caso.actividadId.startsWith('escalado-banco') ? 'escalado-banco' : caso.actividadId] ?? dg.queHacer;
+
+/**
+ * Barra de acciones de la ficha (rediseño del 2026-11-17, decisión del usuario): a la izquierda las alertas y la
+ * cita de firma; a la derecha la acción principal, dos más y el resto en «Más acciones». Cada botón abre el panel
+ * lateral de gestión ya preparado. El estado y el siguiente paso están en los relojes de la cabecera.
+ */
 export function Situacion({ caso, dg, onActividad, onDocs, onComentar, onNotificar, onAgendar, onLlamada }: {
   caso: Caso; dg: Diagnostico; onActividad: (id: string) => void; onDocs: () => void; onComentar: () => void; onNotificar?: () => void; onAgendar?: () => void; onLlamada?: () => void;
 }) {
-  const e = NIVEL_ESTILO[dg.nivel];
-  const a = ACT[caso.actividadId];
-  const cerrado = dg.siguientes.length === 0 && dg.nivel === 'sin-seguimiento';
-  // ANS, plazo de etapa y proyección ya tienen un bloque propio en la ficha; no repetirlos aquí.
-  const otras = dg.senales.filter((s) => !['vencido', 'hoy', 'pronto', 'ans', 'prediccion'].includes(s.id));
-  const principal = dg.senales.find((s) => ['vencido', 'hoy', 'pronto'].includes(s.id));
   const { hoy } = useDatos();
+  const cerrado = dg.siguientes.length === 0 && dg.nivel === 'sin-seguimiento';
+  // ANS, plazo de etapa y proyección ya están en los relojes; aquí solo las demás alertas.
+  const otras = dg.senales.filter((s) => !['vencido', 'hoy', 'pronto', 'ans', 'prediccion'].includes(s.id));
   const cita = ['coordinacion-firmas', 'firma-locatario'].includes(caso.actividadId) ? caso.citaFirma : undefined;
-  const pasoBreve: Record<string, string> = {
-    'contacto-inicial': 'Llama hoy (máximo el siguiente día hábil). Confirma que recibió el correo y registra el resultado.',
-    'segundo-contacto': 'Envía el recordatorio y llama hoy. Tras 3 intentos sin respuesta, coordinación revisa el caso.',
-    'contacto-no-efectivo': 'Reintenta en otro día y franja. Tras 3 intentos sin respuesta, coordinación revisa posible escalamiento.',
-    ilocalizado: 'Solicita datos de contacto actualizados al banco y registra la respuesta.',
-    'contacto-ok': 'Cada 5 días hábiles: llama y reenvía el recordatorio de entrega de documentos.',
-    'escalado-banco': 'Espera la respuesta del banco y registra la decisión.',
-  };
-  // Rediseño 2026-11-17: una línea de estado, el siguiente paso, alertas plegadas y tres acciones a la vista
-  // (el resto en «Más acciones»). Quién tiene el caso ya está en la cabecera.
+  const esContacto = ACT[caso.actividadId].grupo === 'CONTACTO';
   const acciones: { id: string; t: string; icono: string; onClick: () => void; principal?: boolean }[] = [];
   if (onLlamada && caso.llamadaAgendada && aDia(caso.llamadaAgendada.fecha) <= aDia(hoy)) acciones.push({ id: 'llamada', t: 'Realicé la llamada agendada', icono: 'phone', onClick: onLlamada, principal: true });
-  acciones.push({ id: 'seguimiento', t: 'Registrar seguimiento', icono: 'edit', onClick: onComentar, principal: !acciones.length });
+  acciones.push({ id: 'seguimiento', t: esContacto ? 'Registrar llamada o seguimiento' : 'Registrar seguimiento', icono: esContacto ? 'phone' : 'edit', onClick: onComentar, principal: !acciones.length });
+  if (onNotificar) acciones.push({ id: 'correo', t: 'Enviar correo', icono: 'mail', onClick: onNotificar });
   if (otras.some((s) => s.id === 'docs')) acciones.push({ id: 'docs', t: 'Revisar documentos', icono: 'file', onClick: onDocs });
   if (otras.some((s) => s.id === 'faltan-docs')) acciones.push({ id: 'cargar', t: 'Cargar documentos', icono: 'upload', onClick: onDocs });
-  if (onAgendar) acciones.push({ id: 'agendar', t: caso.llamadaAgendada ? 'Reprogramar llamada' : 'Agendar llamada', icono: 'calendar', onClick: onAgendar });
   if (!ACTIVIDADES_GUIADAS.includes(caso.actividadId)) for (const id of dg.siguientes) acciones.push({ id, t: `Pasar a ${ACT[id].nombre}`, icono: 'arrow', onClick: () => onActividad(id) });
+  if (onAgendar) acciones.push({ id: 'agendar', t: caso.llamadaAgendada ? 'Reprogramar llamada' : 'Agendar llamada', icono: 'calendar', onClick: onAgendar });
   const visibles = acciones.slice(0, 3), mas = acciones.slice(3);
   return (
-    <section className="rounded-xl border border-borde bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-borde-suave px-5 py-3">
-        <span className={cx('grid h-7 w-7 place-items-center rounded-full', e.fondo)}><Icon n={e.icono} className={cx('h-4 w-4', e.texto)} /></span>
-        <span className={cx('font-semibold', e.texto)}>{dg.titular}</span>
-        {principal && <span className="text-xs text-tinta-suave">{principal.texto}</span>}
-      </div>
-      <div className="space-y-3 px-5 py-4">
-        <p className="text-[15px] leading-relaxed text-tinta">{pasoBreve[caso.actividadId.startsWith('escalado-banco') ? 'escalado-banco' : caso.actividadId] ?? dg.queHacer}</p>
-        {cita && <p className="flex gap-2 text-xs"><Icon n="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-primario" /><span><b>Firma en notaría:</b> el locatario va el <b>{fmt(cita.fecha)}</b>{cita.historial.length > 0 && <span className="text-tinta-suave"> · la cambió {cita.historial.length} {cita.historial.length === 1 ? 'vez' : 'veces'}</span>}.</span></p>}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-slate-100 px-5 py-3.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
         {otras.length > 0 && (
-          <details className="group text-xs">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-tinta-suave hover:text-tinta">
-              <Icon n="alert" className={cx('h-3.5 w-3.5', otras.some((s) => s.gravedad === 'critica') ? 'text-rojo' : 'text-ambar')} />
-              {otras.length} {otras.length === 1 ? 'alerta' : 'alertas'}
-              <Icon n="right" className="h-3 w-3 transition group-open:rotate-90" />
+          <details className="group relative">
+            <summary className={cx('inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold', otras.some((s) => s.gravedad === 'critica') ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800')}>
+              <Icon n="alert" className="h-3.5 w-3.5" />{otras.length} {otras.length === 1 ? 'alerta' : 'alertas'}<Icon n="right" className="h-3 w-3 transition group-open:rotate-90" />
             </summary>
-            <ul className="mt-2 space-y-1.5">
+            <ul className="absolute left-0 z-30 mt-1.5 w-[min(420px,85vw)] space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
               {otras.map((s) => (
                 <li key={s.id} className="flex gap-2.5">
                   <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', GRAV[s.gravedad])} />
-                  <span className="text-tinta-suave">{s.texto}{s.accion && <> {s.accion}</>}</span>
+                  <span className="text-slate-600">{s.texto}{s.accion && <> {s.accion}</>}</span>
                 </li>
               ))}
             </ul>
           </details>
         )}
-        {!cerrado && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            {visibles.map((x) => <Boton key={x.id} v={x.principal ? 'primario' : 'secundario'} icono={x.icono} onClick={x.onClick} className="h-9 px-3.5 text-xs">{x.t}</Boton>)}
-            {mas.length > 0 && <MasAcciones acciones={mas} />}
-          </div>
-        )}
+        {cita && <span className="inline-flex items-center gap-1.5 text-slate-600"><Icon n="calendar" className="h-3.5 w-3.5 text-primario" />Firma en notaría el <b className="text-slate-800">{fmt(cita.fecha)}</b>{cita.historial.length > 0 && <span className="text-slate-400">· la cambió {cita.historial.length} {cita.historial.length === 1 ? 'vez' : 'veces'}</span>}</span>}
+        {!otras.length && !cita && !cerrado && <span className="text-slate-400">Sin alertas</span>}
       </div>
-    </section>
+      {!cerrado && (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {visibles.map((x) => <Boton key={x.id} v={x.principal ? 'primario' : 'secundario'} icono={x.icono} onClick={x.onClick} className="max-sm:w-full">{x.t}</Boton>)}
+          {mas.length > 0 && <MasAcciones acciones={mas} />}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -92,9 +90,9 @@ function MasAcciones({ acciones }: { acciones: { id: string; t: string; icono: s
   const [abierto, setAbierto] = useState(false);
   return (
     <div className="relative" onMouseLeave={() => setAbierto(false)}>
-      <Boton v="secundario" onClick={() => setAbierto((v) => !v)} className="h-9 px-3.5 text-xs" aria-expanded={abierto}>Más acciones<Icon n="right" className="h-3.5 w-3.5 rotate-90" /></Boton>
+      <Boton v="secundario" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto}>Más acciones<Icon n="right" className="h-3.5 w-3.5 rotate-90" /></Boton>
       {abierto && (
-        <ul className="absolute left-0 z-30 mt-1 min-w-[240px] rounded-lg border border-borde bg-white py-1 shadow-lg">
+        <ul className="absolute right-0 z-30 mt-1 min-w-[240px] rounded-lg border border-borde bg-white py-1 shadow-lg">
           {acciones.map((x) => <li key={x.id}><button type="button" onClick={() => { setAbierto(false); x.onClick(); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-fondo"><Icon n={x.icono} className="h-4 w-4 text-tinta-tenue" />{x.t}</button></li>)}
         </ul>
       )}

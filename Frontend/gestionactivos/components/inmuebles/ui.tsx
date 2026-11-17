@@ -210,12 +210,45 @@ export function Modal({ abierto, onCerrar, titulo, children, ancho = 'max-w-lg',
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-tinta/40 p-4 pt-[8vh]" onMouseDown={onCerrar}>
       <div className={cx('w-full rounded-xl bg-white shadow-2xl', ancho)} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={titulo}>
         <header className="flex items-center justify-between border-b border-borde-suave px-5 py-3.5">
-          <h3 className="text-[15px] font-semibold">{titulo}</h3>
+          <h3 className="text-sm font-semibold text-slate-700">{titulo}</h3>
           <button onClick={onCerrar} className="rounded p-1 text-tinta-suave hover:bg-fondo" aria-label="Cerrar"><Icon n="x" /></button>
         </header>
         <div className="p-5">{children}</div>
         {pie && <footer className="flex justify-end gap-2 border-t border-borde-suave px-5 py-3">{pie}</footer>}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Panel lateral (decisión del usuario, 2026-11-17): para trabajar sin perder de vista la pantalla de atrás
+ * (registrar una gestión, notificaciones). Se cierra con Esc, con la X o tocando fuera; en el celular ocupa
+ * toda la pantalla. El modal centrado queda para lo corto (confirmar, reasignar, agendar).
+ */
+export function PanelLateral({ abierto, onCerrar, titulo, sub, children, pie, ancho = 'sm:max-w-[460px]' }: { abierto: boolean; onCerrar: () => void; titulo: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode; pie?: React.ReactNode; ancho?: string }) {
+  useEffect(() => {
+    if (!abierto) return;
+    const f = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar();
+    window.addEventListener('keydown', f);
+    // La página de atrás no se desplaza mientras el panel está abierto
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', f); document.body.style.overflow = antes; };
+  }, [abierto, onCerrar]);
+  return (
+    <div className={cx('fixed inset-0 z-50', !abierto && 'pointer-events-none')} aria-hidden={!abierto}>
+      <div className={cx('absolute inset-0 bg-slate-900/30 transition-opacity duration-200 motion-reduce:transition-none', abierto ? 'opacity-100' : 'opacity-0')} onMouseDown={onCerrar} />
+      <aside role="dialog" aria-modal="true" className={cx('absolute inset-y-0 right-0 flex w-full flex-col bg-white shadow-2xl transition-transform duration-200 ease-out motion-reduce:transition-none', ancho, abierto ? 'translate-x-0' : 'translate-x-full')}>
+        <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-slate-700">{titulo}</h3>
+            {sub && <div className="mt-0.5 truncate text-xs text-slate-400">{sub}</div>}
+          </div>
+          <button type="button" onClick={onCerrar} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Cerrar"><Icon n="x" /></button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{abierto && children}</div>
+        {pie && <footer className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">{pie}</footer>}
+      </aside>
     </div>
   );
 }

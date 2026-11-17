@@ -44,6 +44,18 @@ class Municipios extends Model{
     })
     declare analistaId:number | null
 
+    // Gestión de Activos (2026-11-16): código DANE de 5 dígitos y abreviatura del departamento
+    // (ANT, CUN…). Los llena el script de catálogos; las columnas las agrega ajustesEsquemaActivos
+    @Column({
+        type: DataType.STRING(5)
+    })
+    declare codigoDane:string | null
+
+    @Column({
+        type: DataType.STRING(10)
+    })
+    declare abreviatura:string | null
+
     @HasMany(()=>SolicitudTramites,{
         onUpdate:'CASCADE',
         onDelete:'CASCADE'

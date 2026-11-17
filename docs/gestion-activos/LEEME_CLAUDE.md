@@ -1,0 +1,127 @@
+# Gestión de Activos: instrucciones para continuar (leer primero)
+
+_Preparado el 2026-11-16. El diseño aprobado está en `DISENO_GESTION_ACTIVOS.md` (misma carpeta): leerlo completo antes de empezar._
+
+## Qué es
+
+**Nodex Gestión de Activos** es una app nueva de Nodex para los procesos del área de Gestión de activos, organizada por **líneas de negocio**. La primera línea es **Finalizaciones Leasing Inmuebles**.
+
+- Un coordinador de procesos hizo un prototipo con Claude a partir del manual operativo. Tiene las pantallas y las reglas de negocio probadas, pero **no tiene servidor**: los datos viven en el navegador.
+- Nuestro trabajo es construir el servidor dentro del backend de Nodex y adaptar esas pantallas a una app nueva.
+- La app nueva debe permitir crear **trámites, gastos y anticipos desde el caso**, sin cambiar de pantalla.
+
+## Dónde está cada cosa
+
+| Qué | Ruta |
+|---|---|
+| Esta carpeta (worktree, rama `activos/base`) | `~/Documents/desarrollos/nodex_activos` |
+| Carpeta del día a día (rama `desarrollo`) | `~/Documents/desarrollos/nodex_automatizacion` |
+| Material del coordinador (**solo lectura, no copiar al repo**) | `~/Documents/desarrollos/nodex_gestionactivos/Recursos/Entrega info app Inmueble/` |
+| · Prototipo (Next 16; reglas en `lib/dominio`, contrato de datos en `lib/datos/store.tsx`) | `…/plataforma-finalizaciones/` |
+| · Manual técnico (contrato de API, vistas, correos, recordatorios, lista de trabajo) | `…/01 Manual/Arquitectura y manual tecnico V3.docx` (leer con `textutil -convert txt`) |
+| · Flujo funcional por etapas | `…/01 Manual/Flujo completo Nodex V3.docx` |
+| · Demostración (referencia de comportamiento) | `…/02 Demostracion/Plataforma Finalizaciones V3.html` |
+| · Tablas de referencia: actividades, notarías (924), comerciales (220), municipios, festivos, plantillas, permisos, parámetros | `…/03 Tablas/Tablas de referencia para Tecnologia.xlsx` |
+| · Datos ficticios para pruebas | `…/04 Datos de prueba/` |
+
+**Datos:** el paquete no trae datos reales de locatarios, y la base real llegará aparte. Las tablas solo traen catálogos (notarías, comerciales, municipios). Esos se cargan con un script que lee el Excel desde su ruta; **el Excel no se sube a git**.
+
+## Las dos carpetas
+
+Son el **mismo repositorio** (`git worktree`), cada una en su rama. Se abren en **dos ventanas de VS Code**.
+
+- **`nodex_automatizacion`** (rama `desarrollo`): los cambios de siempre de Trámites, Gastos y Tramitadores, sus despliegues y el resumen.
+- **`nodex_activos`** (rama `activos/base` y las que sigan): solo Gestión de Activos.
+
+**Para traer a Activos lo nuevo de `desarrollo`**, hacerlo seguido, por lo menos después de cada despliegue:
+
+```bash
+cd ~/Documents/desarrollos/nodex_activos && git merge desarrollo
+```
+
+**Para llevar una etapa terminada a `desarrollo`**, el módulo debe estar apagado en producción con `MODULO_ACTIVOS=no`. Se hace solo cuando el usuario lo pida:
+
+```bash
+cd ~/Documents/desarrollos/nodex_automatizacion && git merge activos/base
+```
+
+Las ramas deben vivir poco (días o un par de semanas) y fusionarse seguido, para no acumular conflictos en `server.ts`, `middleware/auth.ts`, los seeds y `package.json`.
+
+## Preparar esta carpeta (una sola vez)
+
+Los `.env` y `node_modules` no están en git: hay que crearlos aquí.
+
+1. `cp ../nodex_automatizacion/Backend/.env Backend/.env` y luego cambiar en `Backend/.env`:
+   - `PORT=4100`, para que corra a la par con el backend del día a día, que usa el 4000.
+   - `REDIS_DB=2`. **Obligatorio:** si no, el worker de esta carpeta tomaría los trabajos de la cola `notifications` del otro.
+   - `MODULO_ACTIVOS=si`.
+   - Misma base de desarrollo (`nodex_do`). Los cambios del módulo solo agregan tablas y columnas.
+2. `cd Backend && npm ci`.
+3. Para la app nueva (etapa 1): `Frontend/activos/.env` con `API_URL=http://localhost:4100/api`, `URL_NODEX_TRAMITES=http://localhost:3000` y `URL_NODEX_GASTOS=http://localhost:3001`.
+4. Reglas de `CLAUDE.md` vigentes:
+   - No arrancar el backend completo para probar: usar scripts aislados.
+   - Nada de envíos reales.
+   - Validar con `tsc --noEmit` y lint.
+
+## Decisiones del usuario (no volver a discutirlas)
+
+Están en la sección 1 del diseño. Las más importantes:
+
+- **Arquitectura:**
+  - Mismo backend de Nodex (módulo `activos`, tablas con prefijo `activos_`) y frontend propio `Frontend/activos`.
+  - Login propio, con **accesos a Trámites y Gastos** en el menú.
+  - **No hay portal:** la rama `portal` se borró el 2026-11-16. Si el resumen técnico menciona «pendiente de pasar a `portal`» o «Portal Nodex», eso ya no aplica: anotarlo así en el resumen.
+- **Perfiles:**
+  - Dos perfiles nuevos, **separados de los de Trámites y Gastos**: **Administrador Gestión Activos** (`ADMIN_GESTION_ACTIVOS`) y **Coordinador Gestión Activos** (`COORDINADOR_GESTION_ACTIVOS`, administra Gestión de Activos pero **no** Trámites). Ninguno da administración de Gastos ni de Trámites. Diferencia (confirmada): solo el Administrador crea y desactiva líneas; el Coordinador maneja todo lo demás del módulo.
+  - El usuario tiene por aparte los tres administradores (`ADMIN_TRAMITES`, `ADMIN_GASTOS`, `ADMIN_GESTION_ACTIVOS`). `ADMIN_GESTION_ACTIVOS` se asigna con una variable propia, `ACTIVOS_ADMIN_CORREOS`; **no** con `GASTOS_ADMIN_CORREOS`.
+  - Permisos **por línea**: `COORDINADOR`, `ANALISTA`, `ABOGADO`, `BANCO`.
+  - Los usuarios son los que tienen el perfil **Gestión de activos** en Trámites.
+- **Líneas** (8, catálogo): Finalizaciones Leasing Inmuebles, Finalizaciones Leasing Vehículos, Daciones en Pago (Daciones es la misma), Diferente Vivienda, Hipotecario, Vehículos Davivienda, Escrituración, Leasing Financiero.
+- **Catálogos y terceros:**
+  - Corresponsal = `Tramitador` de Nodex.
+  - Notarías: catálogo nuevo enlazado a `Entidad`.
+  - Locatario = `Clientes`, con `correo` y `tipoIdentificacion` nuevos.
+- **Crear desde el caso:** la analista elige el **tipo de trámite** del catálogo y el **tipo de gasto** de cada fila, y puede crear **varios gastos a la vez**. Los campos llegan precargados. Se usan los servicios que ya existen: `crearCargue`, `crearGastoEnTransaccion` y `crearAnticipo`.
+- **Envíos:**
+  - Correo por SendGrid, desde `finalizacionesinmuebles@`, en cola propia (`activos-correos`) con su worker `nodex-worker-activos`. La cola `notifications` y el programador actual **no se tocan**.
+  - Sin WhatsApp en la primera entrega.
+  - OCR después.
+- **Primera entrega:** completa (operativa, coordinador, banco y portal del locatario).
+- **Apps viejas:** `apiInmuebles`/`NodexInmuebles` y `ApiVehiculos`/`NodexVehiculos` se reemplazan sin migrar.
+- **Color: coral.**
+  - Tailwind `rose` como color principal, con acento `orange`.
+  - Degradado del saludo y de la franja de los correos: `#fb923c → #f43f5e → #be123c`.
+  - Ícono «N» en coral, como los de las otras apps.
+  - Diseño: el de siempre de Nodex (menú arriba con íconos, saludo con degradado, tarjetas de colores), **sin textos de ayuda**.
+
+## Siguiente paso: etapa 0 (sección 7 del diseño)
+
+Lista de trabajo, en orden:
+
+1. [x] Preparar esta carpeta (sección anterior).
+2. [x] Agregar `MODULO_ACTIVOS` en `server.ts`: con `no` no se monta nada del módulo y el arranque queda idéntico al de hoy.
+3. [x] Crear los modelos en `Backend/src/models/activos/` (el `db.ts` carga `models/**/*`) y `seeds/ajustesEsquemaActivos.ts`:
+   - Columnas nuevas en `Clientes` y `Municipios`.
+   - Perfiles `ADMIN_GESTION_ACTIVOS` y `COORDINADOR_GESTION_ACTIVOS` (módulo `GESTION_ACTIVOS` en `constantes.ts`, con su lista de asignables) y las 8 líneas.
+   - Asignación de `ADMIN_GESTION_ACTIVOS` por `ACTIVOS_ADMIN_CORREOS`.
+   - Que **falle con un mensaje claro**, no en silencio.
+   - Anotar los cambios en «Variables por versión» de la guía.
+4. [x] Script de catálogos desde el Excel de tablas: notarías (enlazadas a `Entidad` por nombre, con un informe de las que no casen), festivos, comerciales y código DANE de los municipios. Sin `--aplicar`, solo informa.
+5. [x] Cola `activos-correos`, `workers/activosWorker.ts`, y el programador de recordatorios con job schedulers de BullMQ (BullMQ 5.76 ya los tiene). Debe respetar `MODO_ENSAYO`.
+6. [x] Validar:
+   - `tsc` del Backend.
+   - Ajuste corrido dos veces (debe ser idempotente) contra `nodex_do`.
+   - Arranque con `MODULO_ACTIVOS=no` sin cambios.
+7. [x] Agregar la sección corta al `RESUMEN_TECNICO_NODEX.md` y mostrarle al usuario lo hecho antes de hacer commit.
+
+**Etapa 0 hecha el 2026-11-16, sin commit** (detalle en la sección «Gestión de Activos, etapa 0» del resumen). Lo que cambió respecto al plan:
+- `Entidades` es un catálogo de tipos (una sola «Notaría»): las notarías quedan enlazadas a esa entidad, no una por una.
+- La hoja «Municipios» no trae código DANE: sale del ID de las notarías (solo los municipios con notaría lo tienen).
+- El ajuste de `Clientes` y `Municipios` corre **siempre** (sus modelos ya declaran las columnas); lo demás solo con `MODULO_ACTIVOS=si`.
+- Variables nuevas: `ACTIVOS_EMAIL_FROM`, `ACTIVOS_CORREOS_POR_SEGUNDO`, `ACTIVOS_CRON_RECORDATORIOS`.
+
+Luego viene la **etapa 1**: la app `Frontend/activos` con login, portada de líneas, accesos a Trámites y Gastos, y la administración de perfiles por línea.
+
+## Al terminar cada etapa
+
+Actualizar la lista de arriba y el resumen técnico. Preguntar al usuario antes de hacer commit, fusionar o desplegar.

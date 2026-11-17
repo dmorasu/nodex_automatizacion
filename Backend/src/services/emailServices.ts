@@ -11,7 +11,8 @@ export type AdjuntoCorreo = { rutaDirectorio: string, nombreArchivo: string, nom
 const tipoAdjunto = (adjunto: AdjuntoCorreo) =>
   /\.xml$/i.test(adjunto.nombre) ? 'application/xml' : adjunto.tipo || 'application/octet-stream'
 
-const descargarAdjuntos = async (adjuntos?: AdjuntoCorreo[]) => {
+// También la usa el worker de Gestión de Activos (services/activos/correos.ts)
+export const descargarAdjuntos = async (adjuntos?: AdjuntoCorreo[]) => {
   if (!adjuntos?.length) return undefined
   return Promise.all(adjuntos.map(async adjunto => ({
     content: (await obtenerArchivo(adjunto.rutaDirectorio, adjunto.nombreArchivo)).toString('base64'),

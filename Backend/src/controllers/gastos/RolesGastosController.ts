@@ -8,7 +8,7 @@ import UsuarioRoles from '../../models/gastos/usuarioRoles'
 import { correoIgual, hashcontrasena } from '../../utils/auth'
 import { ErrorGastos } from '../../services/gastos/errores'
 import { responderError } from './utilidades'
-import { ROLES, ROLES_GASTOS_ASIGNABLES, ROLES_TRAMITES, rolesDelModulo, type ModuloRoles } from '../../services/gastos/constantes'
+import { ROLES, ROLES_GASTOS_ASIGNABLES, ROLES_GESTION_ACTIVOS, ROLES_TRAMITES, rolesDelModulo, type ModuloRoles } from '../../services/gastos/constantes'
 import { desbloquearCuenta, minutosBloqueoCuenta } from '../../utils/intentosLogin'
 
 // Cada app maneja solo sus perfiles (decisión del usuario, 2026-10-23): Nodex Gastos los de
@@ -19,9 +19,11 @@ const asignadosDe = (req: Request) => req.rolesAsignados ?? []
 
 const administra = (req: Request, modulo: ModuloRoles) => {
   const roles = asignadosDe(req)
-  return modulo === 'GASTOS'
-    ? roles.includes(ROLES.ADMIN_GASTOS)
-    : roles.includes(ROLES.ADMIN_TRAMITES) || roles.includes(ROLES.ADMIN_TORRE_CONTROL)
+  if (modulo === 'GASTOS') return roles.includes(ROLES.ADMIN_GASTOS)
+  if (modulo === 'TRAMITES') return roles.includes(ROLES.ADMIN_TRAMITES) || roles.includes(ROLES.ADMIN_TORRE_CONTROL)
+  // Gestión de Activos (2026-11-16): sus perfiles globales solo los da su Administrador
+  if (modulo === 'GESTION_ACTIVOS') return roles.includes(ROLES.ADMIN_GESTION_ACTIVOS)
+  return false
 }
 
 // Perfiles que puede poner o quitar en esa app
@@ -31,7 +33,13 @@ const asignablesPor = (req: Request, modulo: ModuloRoles) =>
     : []
 
 const moduloDe = (codigo: string): ModuloRoles | null =>
-  ROLES_GASTOS_ASIGNABLES.includes(codigo) ? 'GASTOS' : ROLES_TRAMITES.includes(codigo) ? 'TRAMITES' : null
+  ROLES_GASTOS_ASIGNABLES.includes(codigo) ? 'GASTOS'
+    : ROLES_TRAMITES.includes(codigo) ? 'TRAMITES'
+      : ROLES_GESTION_ACTIVOS.includes(codigo) ? 'GESTION_ACTIVOS'
+        : null
+
+const NOMBRE_APP: Record<ModuloRoles, string> = { GASTOS: 'Gastos', TRAMITES: 'Trámites', GESTION_ACTIVOS: 'Gestión de Activos' }
+const ADMIN_DE: Record<ModuloRoles, string> = { GASTOS: ROLES.ADMIN_GASTOS, TRAMITES: ROLES.ADMIN_TRAMITES, GESTION_ACTIVOS: ROLES.ADMIN_GESTION_ACTIVOS }
 
 const codigosDelUsuario = async (usuarioId: number) => {
   const usuario = await Usuarios.findByPk(usuarioId, {
@@ -61,9 +69,10 @@ const verificarPuedeEditar = async (req: Request, usuarioId: number) => {
     return modulo && !asignablesPor(req, modulo).includes(c)
   })
   if (ajeno) {
-    throw new ErrorGastos(moduloDe(ajeno) === 'GASTOS'
-      ? 'Este usuario tiene perfiles de Gastos: solo el Administrador de Trámites puede modificarlo'
-      : 'Solo el Administrador de Trámites puede modificar a este usuario', 403)
+    const moduloAjeno = moduloDe(ajeno)
+    throw new ErrorGastos(moduloAjeno === 'TRAMITES'
+      ? 'Solo el Administrador de Trámites puede modificar a este usuario'
+      : `Este usuario tiene perfiles de ${NOMBRE_APP[moduloAjeno]}: solo el Administrador de Trámites puede modificarlo`, 403)
   }
 }
 
@@ -234,7 +243,7 @@ export class RolesGastosController {
 
       const delModulo = rolesDelModulo(modulo)
       if (codigos.some(c => !delModulo.includes(c))) {
-        throw new ErrorGastos(modulo === 'GASTOS' ? 'Solo puede enviar perfiles de Gastos' : 'Solo puede enviar perfiles de Trámites')
+        throw new ErrorGastos(`Solo puede enviar perfiles de ${NOMBRE_APP[modulo]}`)
       }
 
       const antes = (await codigosDelUsuario(usuarioId)).filter(c => delModulo.includes(c))
@@ -245,7 +254,7 @@ export class RolesGastosController {
       }
 
       // Evita que un administrador se quite a sí mismo la administración de esa app por error
-      const suAdmin = modulo === 'GASTOS' ? ROLES.ADMIN_GASTOS : ROLES.ADMIN_TRAMITES
+      const suAdmin = ADMIN_DE[modulo]
       if (usuarioId === req.usuario.id && antes.includes(suAdmin) && !codigos.includes(suAdmin)) {
         throw new ErrorGastos('No puede quitarse su propio perfil de administrador')
       }

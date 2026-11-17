@@ -94,9 +94,12 @@ export const autenticacion = async (
     req.rolesAsignados = [...new Set(asignados.filter(rol => rol !== ROLES.ADMIN))]
 
     const roles = [...req.rolesAsignados]
-    // Cada app tiene su administrador: ADMIN (acceso total) vale solo en las rutas de su app
-    const rutaDeGastos = req.originalUrl.startsWith("/api/gastos")
-    if (roles.includes(rutaDeGastos ? ROLES.ADMIN_GASTOS : ROLES.ADMIN_TRAMITES)) roles.push(ROLES.ADMIN)
+    // Cada app tiene su administrador: ADMIN (acceso total) vale solo en las rutas de su app.
+    // Gestión de Activos (2026-11-16) tiene el suyo: el de Trámites no es administrador allí
+    const adminDeLaRuta = req.originalUrl.startsWith("/api/gastos") ? ROLES.ADMIN_GASTOS
+      : req.originalUrl.startsWith("/api/activos") ? ROLES.ADMIN_GESTION_ACTIVOS
+        : ROLES.ADMIN_TRAMITES
+    if (roles.includes(adminDeLaRuta)) roles.push(ROLES.ADMIN)
     // Analista, Administrador de Torre de control y Administrador de Trámites trabajan con los
     // permisos de Torre de control
     if (roles.some(rol => ROLES_CON_TORRE_CONTROL.includes(rol)) && !roles.includes(ROLES.TORRE_CONTROL)) {

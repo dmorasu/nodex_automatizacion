@@ -60,6 +60,11 @@ import { requiereRol } from "./middleware/gastos/requiereRol"
 import { activarHistorialTramites } from "./services/historialTramites"
 import { activarDependenciaEnvio, liberarDependientesCumplidos } from "./services/dependenciaEnvio"
 import { activarReglasLogistica } from "./services/reglasLogistica"
+// Gestión de Activos: solo se monta con MODULO_ACTIVOS=si (apagado en producción hasta el ensayo)
+import activosRouter from "./routes/activos"
+import { ajustarEsquemaNucleoActivos } from "./seeds/ajustesEsquemaActivos"
+import { moduloActivosEncendido } from "./services/activos/constantes"
+import { iniciarModuloActivos, requiereModuloListo } from "./services/activos/estadoModulo"
 
 
 // Bitácora de cambios de los trámites (hooks de los modelos): antes de atender peticiones
@@ -75,6 +80,8 @@ async function connectDB() {
         // Antes de sync(): ajusta columnas que los modelos ya esperan
         await ajustarEsquemaTramitadores()
         await ajustarEsquemaTramites()
+        // Columnas nuevas de Clientes y Municipios (sus modelos ya las declaran, aun con el módulo apagado)
+        await ajustarEsquemaNucleoActivos()
         await db.sync()
         // Región y ciudad de los tramitadores = las de su municipio de residencia
         const residencias = await sincronizarResidencias()
@@ -88,6 +95,8 @@ async function connectDB() {
         await ajustarEsquemaGastos()
         await seedGastos()
         console.log(colors.blue.bold('Conexion Exitosa'))
+        // No lanza: si su preparación falla, solo Gestión de Activos queda fuera (con el motivo en el log)
+        await iniciarModuloActivos()
     } catch (error) {
         console.log(colors.red.bold('Fallo la Conexion a la base de Datos'))
         console.error(error)
@@ -199,6 +208,11 @@ app.use('/api/gastos', gastosRouter)
 
 // 🔹 App Nodex Tramitadores: login propio; cada ruta valida la sesión del tramitador
 app.use('/api/app-tramitadores', appTramitadoresRouter)
+
+// 🔹 Nodex Gestión de Activos: con MODULO_ACTIVOS distinto de «si» no se monta (la ruta no existe)
+if (moduloActivosEncendido()) {
+  app.use('/api/activos', autenticacion, requiereModuloListo, activosRouter)
+}
 
 // 🔹 Pruebas de notificaciones automáticas: solo Admin
 app.use(

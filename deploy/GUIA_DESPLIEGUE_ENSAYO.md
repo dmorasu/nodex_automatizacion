@@ -282,6 +282,11 @@ Todo como `root` (`sudo -i`). La producción 4.5 no se toca.
 
 ### Variables por versión
 
+**Gestión de Activos, etapa 0 (2026-11-16, rama `activos/base`)** — cambia solo el backend. Mientras el módulo esté apagado, compilar y reiniciar `nodex-api`; **no** registrar `nodex-worker-activos` en PM2.
+- **Variables:** `MODULO_ACTIVOS` (`si` lo enciende; en producción **no definirla** o `no` hasta el ensayo del módulo). Solo con el módulo encendido: `ACTIVOS_ADMIN_CORREOS` (correos del primer Administrador Gestión Activos, separados por coma; no es `GASTOS_ADMIN_CORREOS`), `ACTIVOS_EMAIL_FROM` (remitente verificado en SendGrid, ej. `Finalizaciones Leasing Inmuebles <finalizacionesinmuebles@…>`; sin ella los correos quedan en `ERROR`), y opcionales `ACTIVOS_CORREOS_POR_SEGUNDO` (5) y `ACTIVOS_CRON_RECORDATORIOS` (`0 7 * * 1-5`, hora de Colombia). Si el worker del módulo comparte Redis con otro entorno, `REDIS_DB` distinto.
+- **Cambios de base (los hace el arranque, idempotentes):** **siempre**, antes de `sync()`: `Clientes.correo VARCHAR(255)`, `Clientes.tipoIdentificacion VARCHAR(10)`, `Municipios.codigoDane VARCHAR(5)`, `Municipios.abreviatura VARCHAR(10)` (nulas). **Solo con `MODULO_ACTIVOS=si`:** `sync()` crea `nucleo_notarias`, `nucleo_festivos` y las 17 tablas `activos_*`; se agregan los perfiles `ADMIN_GESTION_ACTIVOS` y `COORDINADOR_GESTION_ACTIVOS` en `gastos_roles` y las 8 líneas en `activos_lineas`. Si ese paso falla, el log dice «❌ Gestión de Activos · <paso>: …» y solo el módulo queda apagado.
+- **Después de encenderlo:** catálogos con `node dist/scripts/cargarCatalogosActivos.js "<ruta del Excel de tablas>"` (revisión) y luego con `--aplicar`; worker con PM2 `nodex-worker-activos` (`dist/workers/activosWorker.js`).
+
 **Gastos: perfil Torre de control - Gastos y tipos de cuenta de cobro (2026-11-13)** — cambian el backend y Nodex Gastos: compilar los dos y reiniciar `nodex-api` y `nodex-gastos`.
 - **Sin variables.** **Cambios de base (los hace el arranque, idempotentes):** `seedGastos` agrega el perfil `TORRE_CONTROL_GASTOS` en `gastos_roles`; `ajustarEsquemaGastos` agrega `gastos_cuentas_cobro.tipo VARCHAR(30) NOT NULL DEFAULT 'POR_PAGO'` (las cuentas que ya existen quedan "por pago"). Después, asignar el perfil a mano en Nodex Gastos → Usuarios.
 

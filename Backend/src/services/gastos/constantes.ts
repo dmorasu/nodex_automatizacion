@@ -31,7 +31,12 @@ export const ROLES = {
   AUXILIAR_TESORERIA_CAJA: 'AUXILIAR_TESORERIA_CAJA',
   // Torre de control en Nodex Gastos (2026-11-13): ve todos los gastos pero solo gestiona los que creó.
   // Distinto de TORRE_CONTROL, que es el perfil de Trámites
-  TORRE_CONTROL_GASTOS: 'TORRE_CONTROL_GASTOS'
+  TORRE_CONTROL_GASTOS: 'TORRE_CONTROL_GASTOS',
+  // Nodex Gestión de Activos (2026-11-16): perfiles separados de los de Trámites y Gastos.
+  // El Administrador además crea y desactiva líneas; el Coordinador maneja todo lo demás del módulo.
+  // Ninguno administra Trámites ni Gastos
+  ADMIN_GESTION_ACTIVOS: 'ADMIN_GESTION_ACTIVOS',
+  COORDINADOR_GESTION_ACTIVOS: 'COORDINADOR_GESTION_ACTIVOS'
 } as const
 
 // Perfiles de cada app: cada una asigna y quita solo los suyos (los de la otra no se tocan)
@@ -40,8 +45,16 @@ export const ROLES_GASTOS_ASIGNABLES: string[] = [
   ROLES.TESORERIA, ROLES.ANALISTA_TESORERIA, ROLES.TESORERIA_CERTIFICADOS, ROLES.AUXILIAR_TESORERIA_CAJA,
   ROLES.DIRECCION_NEGOCIO, ROLES.LEGALIZACION, ROLES.CONTABILIDAD, ROLES.TORRE_CONTROL_GASTOS, ROLES.ADMIN_GASTOS
 ]
-export type ModuloRoles = 'GASTOS' | 'TRAMITES'
-export const rolesDelModulo = (modulo: ModuloRoles) => (modulo === 'GASTOS' ? ROLES_GASTOS_ASIGNABLES : ROLES_TRAMITES)
+// Perfiles globales de Gestión de Activos (los de cada línea van en activos_perfiles_linea)
+export const ROLES_GESTION_ACTIVOS: string[] = [ROLES.ADMIN_GESTION_ACTIVOS, ROLES.COORDINADOR_GESTION_ACTIVOS]
+// Ojo: el módulo GESTION_ACTIVOS es la app Nodex Gestión de Activos; el perfil GESTION_ACTIVOS es de Trámites
+export type ModuloRoles = 'GASTOS' | 'TRAMITES' | 'GESTION_ACTIVOS'
+const ROLES_POR_MODULO: Record<ModuloRoles, string[]> = {
+  GASTOS: ROLES_GASTOS_ASIGNABLES,
+  TRAMITES: ROLES_TRAMITES,
+  GESTION_ACTIVOS: ROLES_GESTION_ACTIVOS
+}
+export const rolesDelModulo = (modulo: ModuloRoles) => ROLES_POR_MODULO[modulo] ?? []
 
 // Estos roles trabajan en Torre de control: tienen sus mismos permisos (se agregan en `autenticacion`)
 export const ROLES_CON_TORRE_CONTROL: string[] = [ROLES.ANALISTA_TRAMITES, ROLES.ADMIN_TORRE_CONTROL, ROLES.ADMIN_TRAMITES]

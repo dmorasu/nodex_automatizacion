@@ -30,6 +30,19 @@ class Clientes extends Model{
     })
     declare telefonoMovil:string
 
+    // Gestión de Activos (2026-11-16): el cliente es también el locatario o deudor de los casos.
+    // Las agrega ajustesEsquemaActivos antes de sync(), con el módulo encendido o apagado
+    @Column({
+        type:DataType.STRING(255)
+    })
+    declare correo:string | null
+
+    // CC, NIT, CE, PA…
+    @Column({
+        type:DataType.STRING(10)
+    })
+    declare tipoIdentificacion:string | null
+
 
     @HasMany(()=>SolicitudTramites,{
          onUpdate:'CASCADE',

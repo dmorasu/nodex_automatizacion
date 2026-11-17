@@ -57,7 +57,7 @@ Los `.env` y `node_modules` no están en git: hay que crearlos aquí.
    - `MODULO_ACTIVOS=si`.
    - Misma base de desarrollo (`nodex_do`). Los cambios del módulo solo agregan tablas y columnas.
 2. `cd Backend && npm ci`.
-3. Para la app nueva (etapa 1): `Frontend/activos/.env` con `API_URL=http://localhost:4100/api`, `URL_NODEX_TRAMITES=http://localhost:3000` y `URL_NODEX_GASTOS=http://localhost:3001`.
+3. Para la app nueva (etapa 1): `Frontend/gestionactivos/.env` con `API_URL=http://localhost:4100/api`, `URL_NODEX_TRAMITES=http://localhost:3000` y `URL_NODEX_GASTOS=http://localhost:3001`.
 4. Reglas de `CLAUDE.md` vigentes:
    - No arrancar el backend completo para probar: usar scripts aislados.
    - Nada de envíos reales.
@@ -68,7 +68,7 @@ Los `.env` y `node_modules` no están en git: hay que crearlos aquí.
 Están en la sección 1 del diseño. Las más importantes:
 
 - **Arquitectura:**
-  - Mismo backend de Nodex (módulo `activos`, tablas con prefijo `activos_`) y frontend propio `Frontend/activos`.
+  - Mismo backend de Nodex (módulo `activos`, tablas con prefijo `activos_`) y frontend propio `Frontend/gestionactivos`.
   - Login propio, con **accesos a Trámites y Gastos** en el menú.
   - **No hay portal:** la rama `portal` se borró el 2026-11-16. Si el resumen técnico menciona «pendiente de pasar a `portal`» o «Portal Nodex», eso ya no aplica: anotarlo así en el resumen.
 - **Perfiles:**
@@ -120,18 +120,18 @@ Lista de trabajo, en orden:
 - El ajuste de `Clientes` y `Municipios` corre **siempre** (sus modelos ya declaran las columnas); lo demás solo con `MODULO_ACTIVOS=si`.
 - Variables nuevas: `ACTIVOS_EMAIL_FROM`, `ACTIVOS_CORREOS_POR_SEGUNDO`, `ACTIVOS_CRON_RECORDATORIOS`.
 
-Luego viene la **etapa 1**: la app `Frontend/activos` con login, portada de líneas, accesos a Trámites y Gastos, y la administración de perfiles por línea.
+Luego viene la **etapa 1**: la app `Frontend/gestionactivos` con login, portada de líneas, accesos a Trámites y Gastos, y la administración de perfiles por línea.
 
 ## Etapa 1: entrada y permisos (hecha el 2026-11-16, sin commit)
 
-1. [x] App `Frontend/activos` (puerto 3004): login, portada de líneas, accesos a Trámites y Gastos.
+1. [x] App `Frontend/gestionactivos` (puerto 3004): login, portada de líneas, accesos a Trámites y Gastos.
 2. [x] Administración de líneas, perfiles por línea y perfiles generales.
 3. [x] API `/me`, `/mis-lineas`, `/lineas`, `/lineas/:id/perfiles`, `/usuarios`, `/catalogos` y `requierePerfilLinea`.
 4. [ ] Verla en el navegador (aspecto, celular, guardar desde los formularios).
 5. [x] Logo, ícono y favicon en turquesa a partir de los de Gastos (edificio en lugar de la billetera).
 6. [ ] Operación y banco de cada línea (los llena el Administrador en la app).
 
-Para probarla aquí: backend de esta carpeta en el 4100 con `MODULO_ACTIVOS=si` y `cd Frontend/activos && npm run dev`. `next dev` crea `AGENTS.md`: borrarlo.
+Para probarla aquí: backend de esta carpeta en el 4100 con `MODULO_ACTIVOS=si` y `cd Frontend/gestionactivos && npm run dev`. `next dev` crea `AGENTS.md`: borrarlo.
 
 Sigue la **etapa 2** (Inmuebles en el servidor).
 

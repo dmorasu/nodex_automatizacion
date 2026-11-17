@@ -7,7 +7,7 @@ _Aprobado para empezar · 2026-11-16_
 | Tema | Decisión | Fecha |
 |---|---|---|
 | Backend | El mismo de Nodex, organizado por módulos. Gestión de Activos es un módulo más (modelos, rutas y servicios propios; tablas con prefijo `activos_`) | 2026-10-27, confirmada 2026-11-16 |
-| Frontend | App propia **Nodex Gestión de Activos** (`Frontend/activos`), con su login (el mismo `POST /auth/login` de Nodex) y **accesos a Nodex Trámites y Nodex Gastos** en el menú. **Sin portal**: la rama `portal` se borró el 2026-11-16 | 2026-11-16 |
+| Frontend | App propia **Nodex Gestión de Activos** (`Frontend/gestionactivos`), con su login (el mismo `POST /auth/login` de Nodex) y **accesos a Nodex Trámites y Nodex Gastos** en el menú. **Sin portal**: la rama `portal` se borró el 2026-11-16 | 2026-11-16 |
 | Regla de frontera | El módulo no escribe en las tablas de Trámites ni de Gastos: usa sus servicios (`crearCargue`, `crearGastoEnTransaccion`, `crearAnticipo`) | 2026-10-27 |
 | Administración | Dos perfiles nuevos del módulo, **separados de los de Trámites y Gastos** (como `ADMIN_GASTOS` y `ADMIN_TRAMITES`): **Administrador Gestión Activos** (`ADMIN_GESTION_ACTIVOS`) y **Coordinador Gestión Activos** (`COORDINADOR_GESTION_ACTIVOS`). Ninguno da administración de Gastos ni de Trámites. El usuario tiene por aparte los tres administradores (`ADMIN_TRAMITES`, `ADMIN_GASTOS`, `ADMIN_GESTION_ACTIVOS`) | 2026-11-16 |
 | Color | **Turquesa** (cyan → teal; degradado `#5eead4 → #06b6d4 → #0e7490`), distinto de Trámites (sky), Gastos (emerald) y Tramitadores (indigo). Primero fue coral; el usuario lo cambió porque no le gustó el naranja | 2026-11-16 |
@@ -175,7 +175,7 @@ En la ficha del caso, la pestaña **«Trámites y gastos»** tiene tres botones.
 
 ### Etapa 1: entrada y permisos
 
-1. **App `Frontend/activos`:**
+1. **App `Frontend/gestionactivos`:**
    - Next 16, mismo stack que Gastos (copiar su estructura: `fetchApi`, zod, acciones `{ok, datos | errores}`, `src/auth/dal.ts`). Puerto 3004 en desarrollo y 9005 en el servidor. Color turquesa.
    - Login propio con `POST /auth/login` (como Gastos: `X-IP-Cliente`, cookie `TOKEN`, sesión de 7 días, política de contraseña).
    - Portada con el diseño de siempre de Nodex (saludo con degradado, tarjetas de colores; sin textos de ayuda): tarjetas de las líneas del usuario; las «Próximamente» se ven apagadas.

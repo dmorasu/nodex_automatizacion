@@ -8,6 +8,7 @@ import { prgActual } from '@/lib/inmuebles/dominio/motor';
 import { ordenGestion } from '@/lib/inmuebles/dominio/prioridad';
 import { nombreUsuario, useDatos } from '@/components/inmuebles/store';
 import { Boton, cx, DatoContacto, Icon, Selector, Vacio } from './ui';
+import { GestionRapida } from './ficha';
 
 /** Tipos de alerta que el usuario puede usar para filtrar su cola. */
 export const FILTROS_SENAL: { id: string; t: string; icono: string }[] = [
@@ -33,13 +34,14 @@ export const FILTROS_SENAL: { id: string; t: string; icono: string }[] = [
 
 
 /** Cola de trabajo priorizada: cada fila dice qué pasa, qué hacer y lleva directo al caso. */
-export function ColaTrabajo({ casos, max = 30, mostrarAnalista = false, distintivo, filtro: filtroExt, onFiltro, barra }: { casos: Caso[]; max?: number; mostrarAnalista?: boolean; distintivo?: string; /** Otros filtros de la pantalla, en la misma fila del filtro de alertas. */ barra?: React.ReactNode; /** Filtro controlado desde afuera (p. ej. las tarjetas «Qué te toca hoy»). */ filtro?: string; onFiltro?: (f: string) => void }) {
+export function ColaTrabajo({ casos, max = 30, mostrarAnalista = false, distintivo, filtro: filtroExt, onFiltro, barra, rapida = false }: { casos: Caso[]; max?: number; mostrarAnalista?: boolean; distintivo?: string; /** «Gestionar» abre el panel lateral en vez de la ficha (Mi día). */ rapida?: boolean; /** Otros filtros de la pantalla, en la misma fila del filtro de alertas. */ barra?: React.ReactNode; /** Filtro controlado desde afuera (p. ej. las tarjetas «Qué te toca hoy»). */ filtro?: string; onFiltro?: (f: string) => void }) {
   const { diag, cubiertosPor, usuario, esContingencia, modo, tieneCoordinacion } = useDatos();
   const supervision = tieneCoordinacion && modo === 'supervision'; // en supervisión no hay gestión masiva
   const [filtroInt, setFiltroInt] = useState('');
   const filtro = filtroExt ?? filtroInt;
   const setFiltro = onFiltro ?? setFiltroInt;
   const [todos, setTodos] = useState(false);
+  const [abierto, setAbierto] = useState<string | null>(null);
   const cubiertos = new Set(cubiertosPor(usuario?.id));
   const conteo = useMemo(() => {
     const m: Record<string, number> = {};
@@ -97,11 +99,18 @@ export function ColaTrabajo({ casos, max = 30, mostrarAnalista = false, distinti
                 </div>
               </div>
               {ESTADO[dg.nivel] && <span className={cx('hidden shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 sm:inline', ESTADO[dg.nivel])}>{dg.nivel === 'vencido' ? `Vencido · ${dg.diasAtraso} d` : 'Hoy'}</span>}
-              <Link href={`/inmuebles/caso?id=${c.codigo}&cola=1`} className="shrink-0"><Boton v={i === 0 ? 'primario' : 'secundario'} className="h-8 px-3 text-xs">Gestionar</Boton></Link>
+              {rapida && !supervision
+                ? <Boton v={i === 0 ? 'primario' : 'secundario'} className="h-8 shrink-0 px-3 text-xs" onClick={() => setAbierto(c.codigo)}>Gestionar</Boton>
+                : <Link href={`/inmuebles/caso?id=${c.codigo}&cola=1`} className="shrink-0"><Boton v={i === 0 ? 'primario' : 'secundario'} className="h-8 px-3 text-xs">Gestionar</Boton></Link>}
             </li>
           );
         })}
       </ol>
+      {rapida && (() => {
+        // El siguiente es el primer caso del contrato que sigue en el orden de la cola
+        const k = grupos.findIndex((g) => g.casos.some((x) => x.codigo === abierto));
+        return <GestionRapida codigo={abierto} siguiente={k >= 0 ? grupos[k + 1]?.casos[0]?.codigo ?? null : null} onCambiar={setAbierto} onCerrar={() => setAbierto(null)} />;
+      })()}
       {grupos.length > max && <button onClick={() => setTodos(!todos)} className="w-full border-t border-borde-suave py-2.5 text-xs font-medium text-primario hover:bg-fondo">{todos ? 'Ver menos' : `Ver los ${grupos.length} contratos`}</button>}
     </div>
   );

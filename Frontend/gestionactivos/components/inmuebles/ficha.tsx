@@ -240,7 +240,7 @@ type TonoReloj = keyof typeof TONO_RELOJ;
  * la próxima gestión (lo que controla la analista, resaltado), el ANS de 90 días de Bancolombia y el plazo de la
  * etapa según el Anexo Operativo. Los dos últimos van en blanco salvo que estén en riesgo o vencidos.
  */
-function Relojes({ caso, d, dg }: { caso: Caso; d: Derivados; dg?: Diagnostico }) {
+function Relojes({ caso, d, dg, compacto }: { caso: Caso; d: Derivados; dg?: Diagnostico; compacto?: boolean }) {
   const { hoy: hoyIso, normasEtapa } = useDatos();
   const ans = caso.estado === 'DESISTIDO' ? null : d.ans.diasCalendario;
   const cerradoAns = !!caso.hitos.solicitudMutacion;
@@ -260,7 +260,7 @@ function Relojes({ caso, d, dg }: { caso: Caso; d: Derivados; dg?: Diagnostico }
     </div>
   );
   return (
-    <div className={cx('grid gap-2.5', conGestion ? 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'md:grid-cols-2')}>
+    <div className={cx('grid gap-2.5', compacto ? '' : conGestion ? 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'md:grid-cols-2')}>
       {conGestion && reloj(tonoG, 'Próxima gestión', dg!.titular, pasoSiguiente(caso, dg!))}
       {ans != null && reloj(tonoAns, `ANS Bancolombia · ${META_CONTRACTUAL} días`, cerradoAns ? `Cerró en el día ${ans}` : `Día ${ans} de ${META_CONTRACTUAL}`,
         cerradoAns ? `Radicó la mutación el ${fmt(caso.hitos.solicitudMutacion)}` : ans > META_CONTRACTUAL ? `${ans - META_CONTRACTUAL} días por encima` : `Quedan ${META_CONTRACTUAL - ans} días calendario`, cerradoAns ? undefined : ans / META_CONTRACTUAL)}
@@ -617,6 +617,54 @@ function Historial({ caso, modo }: { caso: Caso; modo: Modo }) {
       </ol>
       {ocultas.size > 0 && <button type="button" onClick={() => setVerBase(true)} className="ml-11 rounded-lg border border-dashed border-slate-200 px-3 py-2 text-xs font-semibold text-cyan-700 hover:bg-cyan-50">Ver {ocultas.size} {ocultas.size === 1 ? 'registro anterior' : 'registros anteriores'} de la base</button>}
     </div>
+  );
+}
+
+/**
+ * Gestión rápida desde la cola de Mi día (decisión del usuario, 2026-11-17): el panel lateral trae lo esencial
+ * del caso (teléfonos, relojes y las últimas gestiones) y el mismo formulario de la ficha. Al guardar pasa al
+ * siguiente contrato de la cola; la ficha completa queda a un clic.
+ */
+export function GestionRapida({ codigo, siguiente, onCambiar, onCerrar }: { codigo: string | null; siguiente?: string | null; onCambiar: (codigo: string) => void; onCerrar: () => void }) {
+  const { porCodigo, derivados, diag } = useDatos();
+  const caso = codigo ? porCodigo.get(codigo) : undefined;
+  const [preset, setPreset] = useState<{ act: string; n: number }>({ act: '', n: 0 });
+  // Cada caso abre con la llamada marcada si es de contacto (como el botón principal de la ficha)
+  // El siguiente se fija al abrir el caso: al guardar, el caso puede salir de la cola y ya no tener «siguiente»
+  const sig = useRef(siguiente);
+  useEffect(() => {
+    sig.current = siguiente;
+    if (caso) setPreset({ act: ACT[caso.actividadId].grupo === 'CONTACTO' ? LLAMAR : '', n: 1 });
+  }, [codigo]);
+  const alGuardar = () => {
+    if (sig.current && sig.current !== codigo) { onCambiar(sig.current); return; }
+    onCerrar();
+    avisar('Terminaste los contratos de esta lista.', 'ok');
+  };
+  const ultimas = caso ? [...caso.gestiones].filter((g) => g.origen !== 'MIGRACION').sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3) : [];
+  return (
+    <PanelLateral abierto={!!caso} onCerrar={onCerrar} ancho="sm:max-w-[520px]"
+      titulo={caso ? <>Contrato {caso.contratos[0] ?? caso.codigo}</> : ''}
+      sub={caso ? <>{caso.locatario} · {prgActual(caso)} · {ACT[caso.actividadId].nombre}</> : undefined}>
+      {caso && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {caso.contactos.slice(0, 2).map((c, i) => <span key={i} className="flex items-center gap-2 text-xs"><b className="font-semibold text-slate-700">{c.nombre}</b><DatoContacto tipo="tel" valor={c.telefono} /></span>)}
+            <Link href={`/inmuebles/caso?id=${caso.codigo}&cola=1`} className="ml-auto text-xs font-semibold text-cyan-700 hover:underline">Abrir la ficha completa →</Link>
+          </div>
+          <Relojes caso={caso} d={derivados.get(caso.codigo)!} dg={diag.get(caso.codigo)} compacto />
+          {ultimas.length > 0 && (
+            <div>
+              <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">Últimas gestiones</div>
+              <ul className="space-y-1.5">{ultimas.map((g) => <li key={g.id} className="rounded-lg bg-slate-50 px-3 py-2 text-xs"><span className="text-[11px] text-slate-400">{fmtHora(g.fecha)} · {g.origen === 'SISTEMA' || g.usuarioId === 'sistema' ? 'Plataforma' : nombreUsuario(g.usuarioId)}</span><p className="mt-0.5 line-clamp-2 text-slate-700">{g.comentario}</p></li>)}</ul>
+            </div>
+          )}
+          <div className="border-t border-slate-100 pt-4">
+            <PanelGestion caso={caso} key={`${caso.codigo}|${caso.actividadId}|${caso.gestiones.filter((g) => !g.automatica).length}`} preset={preset} onGuardado={alGuardar} />
+          </div>
+        </div>
+      )}
+    </PanelLateral>
   );
 }
 

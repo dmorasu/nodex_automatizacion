@@ -215,8 +215,8 @@ export function MiDia() {
     <div id="cola" className="grid scroll-mt-20 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
       <Tarjeta cuerpo="p-0" className="min-w-0">
         <Pestanas className="px-3" items={pestanas} activa={vista} onCambio={setVista} />
-        {vista === 'nuevos' && <ColaTrabajo casos={nuevosAsignados} max={12} distintivo="Nuevo" barra={filtros} />}
-        {vista === 'cola' && <ColaTrabajo casos={separarNuevos ? porGestionar : cola} max={12} filtro={filtroCola} onFiltro={setFiltroCola} barra={filtros} />}
+        {vista === 'nuevos' && <ColaTrabajo casos={nuevosAsignados} max={12} distintivo="Nuevo" barra={filtros} rapida />}
+        {vista === 'cola' && <ColaTrabajo casos={separarNuevos ? porGestionar : cola} max={12} filtro={filtroCola} onFiltro={setFiltroCola} barra={filtros} rapida />}
         {vista === 'calendario' && <><div className="flex flex-wrap items-center gap-2 border-b border-borde-suave px-4 py-2.5">{filtros}</div><div className="p-4"><CalendarioGestiones casos={mios} /></div></>}
         {vista === 'llamadas' && <div>
           <div className="flex items-center justify-between gap-3 border-b border-borde-suave px-4 py-2.5 text-xs text-tinta-suave">

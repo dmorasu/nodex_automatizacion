@@ -11,7 +11,8 @@ import ActivosActividades from './actividades'
   indexes: [
     { fields: ['caso_id', 'created_at'] },
     { fields: ['usuario_id', 'created_at'] },
-    { fields: ['lote'] }
+    { fields: ['lote'] },
+    { unique: true, fields: ['caso_id', 'clave'] }
   ]
 })
 class ActivosGestiones extends Model {
@@ -67,6 +68,16 @@ class ActivosGestiones extends Model {
   // Gestión masiva: mismo lote para todas sus filas
   @Column({ type: DataType.STRING(40) })
   declare lote: string | null
+
+  // Id de la gestión en las reglas ('g-…'): con él se actualiza la misma fila (las reglas acumulan las
+  // cargas de documentos del día en una sola gestión)
+  @Column({ type: DataType.STRING(80) })
+  declare clave: string | null
+
+  // La gestión completa tal como la manejan las reglas (correo, tipificación, contacto…). Las columnas
+  // de arriba son una copia para buscar y reportar
+  @Column({ type: DataType.JSONB })
+  declare datos: Record<string, unknown> | null
 
   @BelongsTo(() => Usuarios, 'usuarioId')
   declare usuario: Usuarios

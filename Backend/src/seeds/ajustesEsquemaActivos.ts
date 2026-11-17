@@ -5,7 +5,7 @@ import UsuarioRoles from '../models/gastos/usuarioRoles'
 import Usuarios from '../models/usuarios'
 import { ROLES } from '../services/gastos/constantes'
 import { LINEAS_INICIALES } from '../services/activos/constantes'
-import type * as ActividadesInmuebles from '../services/activos/inmuebles/actividades'
+import type * as ConfiguracionInmuebles from '../services/activos/inmuebles/configuracion'
 
 // =====================================
 // AJUSTES DE ESQUEMA DE GESTIÓN DE ACTIVOS
@@ -50,6 +50,10 @@ const agregarColumnas = async (tabla: string, nuevas: [string, string][]) => {
 // aunque el módulo esté apagado (si no, toda consulta a esas tablas fallaría). Son nulas y nadie
 // las lee fuera del módulo
 export const ajustarEsquemaNucleoActivos = async () => {
+  // Tablas del módulo que ya existen: sus columnas nuevas van antes de sync(), porque sync() crea los
+  // índices de los modelos también en tablas existentes y fallaría si la columna aún no está.
+  // Con el módulo apagado no se cargan sus modelos y no se tocan
+  if (process.env.MODULO_ACTIVOS === 'si') await paso('columnas nuevas de las tablas del módulo', columnasNuevasActivos)
   await paso('columnas nuevas de Clientes', () => agregarColumnas('Clientes', [
     ['correo', 'VARCHAR(255)'],
     ['tipoIdentificacion', 'VARCHAR(10)']
@@ -111,6 +115,23 @@ const columnasNuevasActivos = async () => {
     ['cargo', 'VARCHAR(100)'],
     ['horario', 'JSONB']
   ])
+  // Etapa 2b: el caso, la gestión y el documento guardan el objeto de las reglas
+  await agregarColumnas('activos_casos', [
+    ['locatario', 'VARCHAR(255)'],
+    ['documento', 'VARCHAR(30)'],
+    ['version', 'INTEGER NOT NULL DEFAULT 0']
+  ])
+  await agregarColumnas('activos_gestiones', [['clave', 'VARCHAR(80)'], ['datos', 'JSONB']])
+  await agregarColumnas('activos_documentos', [['clave', 'VARCHAR(120)'], ['datos', 'JSONB']])
+  // Los índices únicos (caso_id, clave) los crea sync() desde los modelos, ya con las columnas
+  // El archivo en Azure llega en la etapa 3: mientras tanto el documento queda registrado sin archivo
+  const documentos = await columnasDe('activos_documentos')
+  for (const columna of ['ruta_directorio', 'nombre_azure']) {
+    if (documentos?.[columna] && !documentos[columna].allowNull) {
+      await db.query(`ALTER TABLE activos_documentos ALTER COLUMN ${columna} DROP NOT NULL`)
+    }
+  }
+  await db.query(`ALTER TABLE activos_casos ALTER COLUMN estado SET DEFAULT 'EN TRÁMITE'`)
   // El orden de las actividades admite decimales (las reglas ponen 21.5 entre la 21 y la 22). La tabla
   // es del módulo y aún no está en producción; ampliar de entero a decimal no pierde datos
   const actividades = await columnasDe('activos_actividades')
@@ -120,14 +141,14 @@ const columnasNuevasActivos = async () => {
 }
 
 export const prepararModuloActivos = async () => {
-  await paso('columnas nuevas de los perfiles por línea', columnasNuevasActivos)
   await paso('perfiles globales', sembrarPerfiles)
   await paso('líneas de negocio', sembrarLineas)
   await paso('ACTIVOS_ADMIN_CORREOS', asignarAdministradoresIniciales)
-  // Reflejo en activos_actividades de las actividades de Inmuebles definidas en sus reglas
-  await paso('actividades de Inmuebles', async () => {
+  // Reglas de Inmuebles: catálogos desde la base, cambios de configuración reaplicados y reflejo de
+  // sus actividades en activos_actividades
+  await paso('reglas de Inmuebles', async () => {
     // require (y no import arriba): las reglas solo se cargan con el módulo encendido
-    const { sincronizarActividadesInmuebles } = require('../services/activos/inmuebles/actividades') as typeof ActividadesInmuebles
-    await sincronizarActividadesInmuebles()
+    const { prepararInmuebles } = require('../services/activos/inmuebles/configuracion') as typeof ConfiguracionInmuebles
+    await prepararInmuebles()
   })
 }

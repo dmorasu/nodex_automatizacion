@@ -45,9 +45,9 @@ class ActivosCasos extends Model {
   @Column({ type: DataType.STRING(50) })
   declare matricula: string | null
 
-  // EN_TRAMITE | SUSPENDIDO | FINALIZADO | DESISTIDO
+  // Como en las reglas: 'EN TRÁMITE' | 'SUSPENDIDO' | 'FINALIZADO' | 'DESISTIDO'
   @AllowNull(false)
-  @Default('EN_TRAMITE')
+  @Default('EN TRÁMITE')
   @Column({ type: DataType.STRING(20) })
   declare estado: string
 
@@ -97,7 +97,21 @@ class ActivosCasos extends Model {
   @Column({ type: DataType.STRING(50) })
   declare numeroFactura: string | null
 
-  // Campos propios de la línea (tipo de contrato, opción de compra, adquiriente…)
+  // Copias para buscar y listar sin abrir `datos`
+  @Column({ type: DataType.STRING(255) })
+  declare locatario: string | null
+
+  @Column({ type: DataType.STRING(30) })
+  declare documento: string | null
+
+  // Sube en cada guardado (para detectar cambios entre la lectura y el guardado)
+  @AllowNull(false)
+  @Default(0)
+  @Column({ type: DataType.INTEGER })
+  declare version: number
+
+  // El caso completo como lo manejan las reglas, sin gestiones ni documentos (van en sus tablas).
+  // Inmuebles: tipos.ts Caso (contratos, PRG, contactos, recorrido, hitos, escritura, agenda…)
   @AllowNull(false)
   @Default({})
   @Column({ type: DataType.JSONB })

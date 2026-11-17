@@ -8,7 +8,8 @@ import ActivosCasos from './casos'
   underscored: true,
   indexes: [
     { fields: ['caso_id', 'tipo'] },
-    { fields: ['estado'] }
+    { fields: ['estado'] },
+    { unique: true, fields: ['caso_id', 'clave'] }
   ]
 })
 class ActivosDocumentos extends Model {
@@ -28,14 +29,12 @@ class ActivosDocumentos extends Model {
   @Column({ type: DataType.STRING(255) })
   declare nombreArchivo: string
 
-  @AllowNull(false)
+  // Archivo en Azure: llega en la etapa 3 (hasta entonces el documento queda registrado sin archivo)
   @Column({ type: DataType.STRING(500) })
-  declare rutaDirectorio: string
+  declare rutaDirectorio: string | null
 
-  // Nombre del archivo dentro de Azure
-  @AllowNull(false)
   @Column({ type: DataType.STRING(255) })
-  declare nombreAzure: string
+  declare nombreAzure: string | null
 
   @Column({ type: DataType.STRING(100) })
   declare tipoMime: string | null
@@ -75,6 +74,14 @@ class ActivosDocumentos extends Model {
 
   @Column({ type: DataType.DATE })
   declare fechaRevision: Date | null
+
+  // Id del documento en las reglas ('d-…', o 'd-…@COD7' en la copia de otro PRG del contrato)
+  @Column({ type: DataType.STRING(120) })
+  declare clave: string | null
+
+  // El documento completo como lo manejan las reglas (checklist, pre-revisión…)
+  @Column({ type: DataType.JSONB })
+  declare datos: Record<string, unknown> | null
 }
 
 export default ActivosDocumentos

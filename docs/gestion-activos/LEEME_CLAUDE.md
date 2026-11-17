@@ -147,7 +147,7 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
    - [x] Parte 3 (2026-11-17): Mis indicadores, Documentos por revisar, vista del banco (perfil Banco en `/inmuebles`). Pre-revisión simulada apagada en el servidor (`PRE_REVISION_ACTIVA`).
    - [ ] Revisar con el usuario textos y detalles de las partes 1 a 3 en el navegador.
    - [x] Mi día y Ficha más simples (2026-11-17, decisión del usuario: él decide qué se quita del prototipo).
-   - [x] Control general y Mis indicadores más simples (2026-11-17). **Falta verlos en el navegador** (la base no respondió: VPN).
+   - [x] Control general y Mis indicadores más simples (2026-11-17), vistos con datos sintéticos.
 6. [x] **Etapa 3** (2026-11-17): documentos en Azure (`inmuebles/archivos.ts`), correos reales por la cola (`inmuebles/envios.ts`), rebotes por webhook firmado (`services/activos/rebotes.ts`), recordatorios automáticos (`inmuebles/recordatorios.ts`) y configuración sincronizada entre procesos (`sincronizarInmuebles`). Detalle, lo probado y lo pendiente en el resumen, sección «etapa 3».
 
 ## Siguiente: etapa 4 (trámites, gastos y anticipos desde el caso, sección 6 del diseño)

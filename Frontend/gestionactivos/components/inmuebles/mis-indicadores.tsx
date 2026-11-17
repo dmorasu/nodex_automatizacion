@@ -90,6 +90,8 @@ function Meta({ u, p }: { u: Usuario; p: Periodo }) {
   const valMeta = meses.map(metaMes);
   const mesSel = p.mes ? `${p.anio}-${p.mes}` : hoy.slice(0, 7) <= `${p.anio}-12` ? hoy.slice(0, 7) : `${p.anio}-12`;
   const fijada = !!metaDe(metas, u.id, mesSel);
+  // Sin nada logrado en el año la gráfica solo mostraría la meta: el porcentaje ya está en las cifras de arriba
+  if (!logros.some(Boolean)) return null;
   return (
     <Tarjeta titulo={`${m.nombre} · tu meta`} sub={fijada || !p.mes ? undefined : "Meta sugerida"}>
               <Barras categorias={meses} etiquetasX={meses.map(etiquetaMes)} series={[{ id: 'l', nombre: contratosMes ? 'Logrado (por PRG)' : 'Logrado', color: SERIE[2] }, ...(contratosMes ? [{ id: 'c', nombre: 'Por contrato', color: SERIE[0] }] : []), { id: 'm', nombre: 'Meta', color: '#c9d3e0' }]} valores={{ l: logros, ...(contratosMes ? { c: contratosMes } : {}), m: valMeta }} alto={180} />
@@ -274,7 +276,7 @@ export function MisIndicadores({ u }: { u: Usuario }) {
         <Kpi etiqueta="Vencidos" valor={num(venc)} tono={venc ? 'rojo' : 'verde'} icono="alert" sub={activos.length ? `${pct(1 - venc / activos.length)} al día` : undefined} />
         <Kpi etiqueta="Gestiones en el periodo" valor={num(gPer)} tono="azul" icono="chart" />
       </div>
-      <ComoMeMiden u={u} />      <ComoMeMiden u={u} />
+      <ComoMeMiden u={u} />
       <PlazosEtapas casos={activos} qs="" />
       <Meta key={`m${p.anio}${p.mes}`} u={u} p={p} />
       {u.grupo === 'CONTACTO' && <Contacto u={u} p={p} />}

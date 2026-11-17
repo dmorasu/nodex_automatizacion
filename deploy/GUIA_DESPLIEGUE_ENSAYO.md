@@ -293,6 +293,7 @@ Todo como `root` (`sudo -i`). La producción 4.5 no se toca.
 - **Etapa 2b (solo con el módulo encendido, antes de `sync()`):** columnas nuevas en `activos_casos` (`locatario`, `documento`, `version`), `activos_gestiones` y `activos_documentos` (`clave`, `datos`; los campos del archivo en Azure pasan a aceptar vacío); `sync()` crea `activos_inm_contratos`, `activos_inm_prg`, `activos_inm_asignacion_contrato`, `activos_inm_asignacion_historial` y `activos_cambios_config`.
 - **Etapa 2c (solo con el módulo encendido):** `activos_casos.derivados` y `derivados_fecha` (antes de `sync()`). API nueva en `/api/activos/inmuebles`.
 - **Etapa 2d (solo con el módulo encendido):** `activos_casos.cargue_id INTEGER` (antes de `sync()`); `sync()` crea `activos_cargues`. El Excel del cargue inicial sube hasta 25 MB (igual que `client_max_body_size` de Nginx); 3.000 casos tardan ~15 s, dentro de `proxy_read_timeout 120s`.
+- **Etapa 2e (solo con el módulo encendido):** sin cambios de base. La app `Frontend/gestionactivos` tiene dependencias nuevas (`jszip`, `d3`): `npm ci` antes de `npm run build`.
 - **Después de encenderlo:** catálogos con `node dist/scripts/cargarCatalogosActivos.js "<ruta del Excel de tablas>"` (revisión) y luego con `--aplicar`; worker con PM2 `nodex-worker-activos` (`dist/workers/activosWorker.js`).
 
 **Gastos: perfil Torre de control - Gastos y tipos de cuenta de cobro (2026-11-13)** — cambian el backend y Nodex Gastos: compilar los dos y reiniciar `nodex-api` y `nodex-gastos`.

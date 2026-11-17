@@ -9,6 +9,8 @@ const router = Router()
 
 router.get('/sesion', C.sesion)
 router.get('/casos', C.casos)
+router.get('/casos/completos', C.completos)
+router.get('/referencias', C.referencias)
 router.post('/casos', C.crear)
 router.post('/casos/lote', C.crearVarios)
 router.get('/casos/:codigo', C.ficha)

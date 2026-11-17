@@ -1,0 +1,182 @@
+[
+ {
+  "id": 1,
+  "categoria": "Información General",
+  "pregunta": "¿Qué es una Finalización contrato Leasing ?",
+  "respuesta": "Es el proceso mediante el cual se formaliza la finalización del contrato de Leasing Inmuebles y se adelantan las gestiones necesarias para la transferencia o actualización correspondiente."
+ },
+ {
+  "id": 2,
+  "categoria": "Información General",
+  "pregunta": "¿Cómo consulto el estado de mi trámite?",
+  "respuesta": "Ingresa el número de contrato y el documento de identidad del locatario en el Portal para consultar el estado actualizado de tu trámite."
+ },
+ {
+  "id": 3,
+  "categoria": "Información General",
+  "pregunta": "¿Con qué frecuencia se actualiza la información?",
+  "respuesta": "La información del Portal se actualiza varias veces al día para reflejar el avance más reciente del trámite."
+ },
+ {
+  "id": 4,
+  "categoria": "Información General",
+  "pregunta": "¿Qué significa la línea de tiempo?",
+  "respuesta": "Muestra las principales etapas del trámite y permite identificar en cuál de ellas se encuentra actualmente el proceso."
+ },
+ {
+  "id": 5,
+  "categoria": "Contacto",
+  "pregunta": "¿Por qué Gómez Pineda se está comunicando conmigo?",
+  "respuesta": "Porque durante el proceso pueden requerirse validaciones, información adicional o coordinación de actividades relacionadas con el trámite."
+ },
+ {
+  "id": 6,
+  "categoria": "Contacto",
+  "pregunta": "¿Qué pasa si no respondo las llamadas o correos?",
+  "respuesta": "El trámite puede requerir información o acciones por parte del cliente, por lo que es importante mantener los canales de contacto actualizados y atender las comunicaciones."
+ },
+ {
+  "id": 7,
+  "categoria": "Documentación",
+  "pregunta": "¿Qué documentos pueden solicitarme?",
+  "respuesta": "Los documentos dependerán de la etapa del trámite y de los requisitos específicos del proceso."
+ },
+ {
+  "id": 8,
+  "categoria": "Documentación",
+  "pregunta": "¿Cómo envío los documentos solicitados?",
+  "respuesta": "Si la etapa del trámite lo requiere, el Portal habilitará la opción para adjuntar la documentación correspondiente."
+ },
+ {
+  "id": 9,
+  "categoria": "Documentación",
+  "pregunta": "¿Cómo sé que mis documentos fueron recibidos?",
+  "respuesta": "Después del envío, el Portal mostrará un mensaje confirmando la recepción de la documentación."
+ },
+ {
+  "id": 10,
+  "categoria": "Documentación",
+  "pregunta": "¿Qué sucede si envío un documento incompleto o incorrecto?",
+  "respuesta": "El equipo encargado revisará la documentación y, si es necesario, solicitará nuevamente la información requerida."
+ },
+ {
+  "id": 11,
+  "categoria": "Escrituración",
+  "pregunta": "¿Qué es la minuta?",
+  "respuesta": "Es el documento base utilizado para la elaboración de la escritura correspondiente al trámite."
+ },
+ {
+  "id": 12,
+  "categoria": "Escrituración",
+  "pregunta": "¿Debo revisar la minuta?",
+  "respuesta": "Si durante el proceso se requiere tu revisión o aprobación, el equipo encargado te lo informará oportunamente."
+ },
+ {
+  "id": 13,
+  "categoria": "Firmas",
+  "pregunta": "¿Quién debe firmar la escritura?",
+  "respuesta": "Las personas que correspondan según las condiciones del trámite y los requisitos legales aplicables."
+ },
+ {
+  "id": 14,
+  "categoria": "Firmas",
+  "pregunta": "¿Qué sucede si no puedo asistir a la firma?",
+  "respuesta": "Comunícate con el equipo encargado para recibir orientación sobre las alternativas disponibles."
+ },
+ {
+  "id": 15,
+  "categoria": "Notaría",
+  "pregunta": "¿Qué ocurre cuando el trámite está en Notaría?",
+  "respuesta": "La notaría adelanta las actuaciones que le corresponden dentro del proceso de escrituración."
+ },
+ {
+  "id": 16,
+  "categoria": "Notaría",
+  "pregunta": "¿Debo realizar alguna gestión directamente con la Notaría?",
+  "respuesta": "Solo cuando sea informado expresamente durante el desarrollo del trámite."
+ },
+ {
+  "id": 17,
+  "categoria": "Registro",
+  "pregunta": "¿Qué significa que mi trámite está en Registro?",
+  "respuesta": "La escritura se encuentra en trámite ante la Oficina de Registro de Instrumentos Públicos para las actuaciones correspondientes."
+ },
+ {
+  "id": 18,
+  "categoria": "Registro",
+  "pregunta": "¿Quién define los tiempos del Registro?",
+  "respuesta": "Los tiempos dependen de la Oficina de Registro de Instrumentos Públicos competente."
+ },
+ {
+  "id": 19,
+  "categoria": "Registro",
+  "pregunta": "¿Puedo hacer seguimiento directamente en la Oficina de Registro?",
+  "respuesta": "El seguimiento del trámite se reflejará en el Portal conforme se actualice la información disponible."
+ },
+ {
+  "id": 20,
+  "categoria": "Catastro",
+  "pregunta": "¿Qué es la Mutación Catastral?",
+  "respuesta": "Es el trámite mediante el cual la autoridad catastral actualiza la información correspondiente al inmueble."
+ },
+ {
+  "id": 21,
+  "categoria": "Catastro",
+  "pregunta": "¿Quién realiza la Mutación Catastral?",
+  "respuesta": "La autoridad catastral competente según la ubicación del inmueble."
+ },
+ {
+  "id": 22,
+  "categoria": "Catastro",
+  "pregunta": "¿Los tiempos de Catastro dependen de Gómez Pineda?",
+  "respuesta": "No. Los tiempos dependen de la autoridad catastral competente."
+ },
+ {
+  "id": 23,
+  "categoria": "Estado del trámite",
+  "pregunta": "¿Qué significa \"Pendiente del Cliente\"?",
+  "respuesta": "Indica que el trámite requiere una gestión o información por parte del cliente para poder continuar."
+ },
+ {
+  "id": 24,
+  "categoria": "Estado del trámite",
+  "pregunta": "¿Qué significa \"En Trámite\"?",
+  "respuesta": "Significa que el trámite se encuentra siendo atendido por el responsable correspondiente dentro del proceso."
+ },
+ {
+  "id": 25,
+  "categoria": "Estado del trámite",
+  "pregunta": "¿Qué significa \"Finalizado\"?",
+  "respuesta": "Significa que el trámite ha concluido de acuerdo con el proceso establecido."
+ },
+ {
+  "id": 26,
+  "categoria": "Estado del trámite",
+  "pregunta": "¿Qué significa \"Desistido\"?",
+  "respuesta": "Significa que el trámite fue registrado con estado Desistido. Si requieres mayor información, comunícate con tu asesor comercial de Bancolombia."
+ },
+ {
+  "id": 27,
+  "categoria": "Tiempos",
+  "pregunta": "¿Cuánto tarda un trámite?",
+  "respuesta": "El tiempo de atención depende de la etapa del proceso y de las entidades que intervienen en cada caso. El tiempo general es 90 días aproximadamente."
+ },
+ {
+  "id": 28,
+  "categoria": "Tiempos",
+  "pregunta": "¿Por qué algunos trámites tardan más que otros?",
+  "respuesta": "Cada trámite puede requerir diferentes validaciones y depender de entidades externas como notarías, oficinas de registro o autoridades catastrales."
+ },
+ {
+  "id": 29,
+  "categoria": "Atención",
+  "pregunta": "¿Cómo puedo comunicarme con Gómez Pineda?",
+  "respuesta": "Utiliza los canales de atención publicados en el Portal para recibir información sobre tu trámite."
+ },
+ {
+  "id": 30,
+  "categoria": "Atención",
+  "pregunta": "¿Qué debo tener a la mano cuando me comunique?",
+  "respuesta": "Ten disponible el número de contrato y el documento de identidad del locatario para facilitar la atención."
+ }
+]

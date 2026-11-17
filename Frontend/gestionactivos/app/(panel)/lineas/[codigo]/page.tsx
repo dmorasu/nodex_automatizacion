@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { ArrowLeft, Construction } from "lucide-react"
 import { requiereAcceso } from "@/src/auth/dal"
 import { aspectoDeLinea } from "@/components/ui/iconosLinea"
@@ -12,6 +12,8 @@ export default async function LineaPage({ params }: { params: Promise<{ codigo: 
   const sesion = await requiereAcceso()
   const linea = sesion.lineas.find(l => l.codigo.toLowerCase() === codigo.toLowerCase() && l.estado === "ACTIVA")
   if (!linea) notFound()
+  // Las líneas con su proceso ya construido tienen sus propias pantallas
+  if (linea.codigo === "FINALIZACIONES_LEASING_INMUEBLES") redirect("/inmuebles")
 
   const { fondo, sombra } = aspectoDeLinea(linea.orden)
 

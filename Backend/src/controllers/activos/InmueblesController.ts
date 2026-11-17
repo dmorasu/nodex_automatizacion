@@ -4,6 +4,7 @@ import { ErrorGastos } from '../../services/gastos/errores'
 import { contextoDe, type Contexto } from '../../services/activos/inmuebles/acceso'
 import * as S from '../../services/activos/inmuebles/servicio'
 import * as Cargue from '../../services/activos/inmuebles/cargue'
+import * as Completos from '../../services/activos/inmuebles/completos'
 
 // =====================================
 // API DE FINALIZACIONES LEASING INMUEBLES (/api/activos/inmuebles)
@@ -36,6 +37,9 @@ export const InmueblesController = {
   sesion: atender(ctx => S.sesionInmuebles(ctx)),
   casos: atender((ctx, req) => S.listarCasos(ctx, req.query as S.FiltrosCasos)),
   ficha: atender((ctx, req) => S.fichaCaso(ctx, codigo(req))),
+  // Pantallas (store por API): casos completos visibles (o unos códigos y sus hermanos) y referencias
+  completos: atender((ctx, req) => Completos.casosCompletos(ctx, typeof req.query.codigos === 'string' ? req.query.codigos.split(',') : undefined)),
+  referencias: atender(ctx => Completos.referencias(ctx)),
   crear: atender((ctx, req) => S.crearCaso(ctx, usuarioId(req), cuerpo(req)), 201),
   crearVarios: atender((ctx, req) => S.crearVarios(ctx, usuarioId(req), cuerpo(req).casos), 201),
   gestionar: atender((ctx, req) => S.gestionar(ctx, usuarioId(req), [codigo(req)], req.body), 201),

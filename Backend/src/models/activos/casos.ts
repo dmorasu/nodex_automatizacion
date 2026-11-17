@@ -104,6 +104,14 @@ class ActivosCasos extends Model {
   @Column({ type: DataType.STRING(30) })
   declare documento: string | null
 
+  // Indicadores del caso calculados con las reglas (alerta, próxima, días sin gestión, ANS…) y el día
+  // en que se calcularon (ver inmuebles/derivados.ts)
+  @Column({ type: DataType.JSONB })
+  declare derivados: Record<string, unknown> | null
+
+  @Column({ type: DataType.DATEONLY })
+  declare derivadosFecha: string | null
+
   // Sube en cada guardado (para detectar cambios entre la lectura y el guardado)
   @AllowNull(false)
   @Default(0)

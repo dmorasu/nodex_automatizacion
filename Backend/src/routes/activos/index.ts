@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { handleInputErrors } from '../../middleware/validation'
 import { estadoModuloActivos } from '../../services/activos/estadoModulo'
+import inmueblesRouter from './inmuebles'
 import { AdministracionActivosController as C } from '../../controllers/activos/AdministracionActivosController'
 import { requiereAccesoActivos, requiereAdministradorActivos, requiereCoordinadorGeneral } from '../../middleware/activos/permisos'
 import {
@@ -34,5 +35,8 @@ router.put('/lineas/:lineaId/perfiles', requiereCoordinadorGeneral, validarPerfi
 router.get('/usuarios', requiereCoordinadorGeneral, C.usuarios)
 // Perfiles generales (Administrador / Coordinador Gestión Activos): solo el Administrador
 router.put('/usuarios/:usuarioId/perfiles-generales', requiereAdministradorActivos, validarPerfilesGenerales, handleInputErrors, C.guardarPerfilesGenerales)
+
+// Finalizaciones Leasing Inmuebles (etapa 2c)
+router.use('/inmuebles', requiereAccesoActivos, inmueblesRouter)
 
 export default router

@@ -61,7 +61,7 @@ import { activarHistorialTramites } from "./services/historialTramites"
 import { activarDependenciaEnvio, liberarDependientesCumplidos } from "./services/dependenciaEnvio"
 import { activarReglasLogistica } from "./services/reglasLogistica"
 // Gestión de Activos: solo se monta con MODULO_ACTIVOS=si (apagado en producción hasta el ensayo)
-import activosRouter from "./routes/activos"
+import type ActivosRouter from "./routes/activos"
 import { ajustarEsquemaNucleoActivos } from "./seeds/ajustesEsquemaActivos"
 import { moduloActivosEncendido } from "./services/activos/constantes"
 import { iniciarModuloActivos, requiereModuloListo } from "./services/activos/estadoModulo"
@@ -210,7 +210,9 @@ app.use('/api/gastos', gastosRouter)
 app.use('/api/app-tramitadores', appTramitadoresRouter)
 
 // 🔹 Nodex Gestión de Activos: con MODULO_ACTIVOS distinto de «si» no se monta (la ruta no existe)
+// require dentro del if: con el módulo apagado ni siquiera se cargan sus rutas ni las reglas de Inmuebles
 if (moduloActivosEncendido()) {
+  const activosRouter = (require("./routes/activos") as { default: typeof ActivosRouter }).default
   app.use('/api/activos', autenticacion, requiereModuloListo, activosRouter)
 }
 

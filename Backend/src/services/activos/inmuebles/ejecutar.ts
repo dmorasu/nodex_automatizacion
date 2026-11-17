@@ -36,7 +36,11 @@ const codigosDe = (op: OpCaso): string[] => {
 
 export type Resultado = { codigos: string[], casos: Caso[] }
 
-export const ejecutar = async (entrada: OpEntrada, transaccion?: Transaction): Promise<Resultado> => {
+// Paso opcional dentro de la transacción, con el caso ya leído y antes de validar: la API lo usa para
+// revisar el permiso sobre ese caso y para armar en el servidor el correo de la gestión
+export type Antes = (op: OpCaso, casos: Caso[], mundo: Mundo) => void | Promise<void>
+
+export const ejecutar = async (entrada: OpEntrada, transaccion?: Transaction, antesDeAplicar?: Antes): Promise<Resultado> => {
   const correr = async (transaction: Transaction): Promise<Resultado> => {
     await db.query('SELECT pg_advisory_xact_lock(:llave)', { replacements: { llave: LLAVE_CANDADO }, transaction })
     const linea = await lineaInmuebles(transaction)
@@ -54,9 +58,6 @@ export const ejecutar = async (entrada: OpEntrada, transaccion?: Transaction): P
       throw new ErrorGastos(`Ya existe el caso ${op.codigo}`, 409)
     }
 
-    // Lo que la pantalla del prototipo valida antes de llamar al store, aquí lo valida el servidor
-    await validarOperacion(op, casos, transaction)
-
     const tabla = await cargarTabla(transaction)
     const mundo: Mundo = {
       casos,
@@ -64,6 +65,10 @@ export const ejecutar = async (entrada: OpEntrada, transaccion?: Transaction): P
       usuarios: await usuariosInmuebles(transaction),
       carga: await cargaPorAnalista(linea.id, transaction)
     }
+    if (antesDeAplicar) await antesDeAplicar(op, casos, mundo)
+
+    // Lo que la pantalla del prototipo valida antes de llamar al store, aquí lo valida el servidor
+    await validarOperacion(op, casos, transaction)
     // Copia de cómo estaba cada caso: guardar compara contra esto para escribir solo lo que cambió
     const antes = new Map(casos.map(c => [c.codigo, structuredClone(c)]))
 

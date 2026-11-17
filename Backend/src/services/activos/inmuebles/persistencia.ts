@@ -11,6 +11,8 @@ import ActivosInmAsignacionHistorial from '../../../models/activos/inmAsignacion
 import type { Caso, Documento, Gestion } from './lib/dominio/tipos'
 import type { RegistroAsignacion, TablaAsignaciones } from './lib/dominio/asignacion'
 import { proximaGestion } from './lib/dominio/indicadores'
+import { hoy } from './lib/dominio/calendario'
+import { calcularDerivados } from './derivados'
 import { idDeNodex } from './usuarios'
 
 // =====================================
@@ -146,6 +148,8 @@ const filaCaso = async (lineaId: number, c: Caso, actividades: Map<string, numbe
   numeroFactura: c.numeroFactura ?? null,
   locatario: c.locatario ?? null,
   documento: c.documento ?? null,
+  derivados: calcularDerivados(c),
+  derivadosFecha: hoy(),
   datos: sinPesados(c)
 })
 

@@ -119,7 +119,10 @@ const columnasNuevasActivos = async () => {
   await agregarColumnas('activos_casos', [
     ['locatario', 'VARCHAR(255)'],
     ['documento', 'VARCHAR(30)'],
-    ['version', 'INTEGER NOT NULL DEFAULT 0']
+    ['version', 'INTEGER NOT NULL DEFAULT 0'],
+    // Etapa 2c: indicadores precalculados para las listas
+    ['derivados', 'JSONB'],
+    ['derivados_fecha', 'DATE']
   ])
   await agregarColumnas('activos_gestiones', [['clave', 'VARCHAR(80)'], ['datos', 'JSONB']])
   await agregarColumnas('activos_documentos', [['clave', 'VARCHAR(120)'], ['datos', 'JSONB']])

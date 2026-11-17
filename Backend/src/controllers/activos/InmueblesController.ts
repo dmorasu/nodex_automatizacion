@@ -1,0 +1,54 @@
+import type { Request, Response } from 'express'
+import { responderError } from '../gastos/utilidades'
+import { ErrorGastos } from '../../services/gastos/errores'
+import { contextoDe, type Contexto } from '../../services/activos/inmuebles/acceso'
+import * as S from '../../services/activos/inmuebles/servicio'
+
+// =====================================
+// API DE FINALIZACIONES LEASING INMUEBLES (/api/activos/inmuebles)
+// Toda respuesta pasa por el contexto de la persona (perfil en la línea o perfil general). Quién,
+// cuándo y desde dónde los pone el servidor: nada de eso se toma de la petición.
+// =====================================
+
+type Accion = (ctx: Contexto, req: Request) => Promise<unknown> | unknown
+
+const atender = (accion: Accion, estado = 200) => async (req: Request, res: Response) => {
+  try {
+    const ctx = await contextoDe(req)
+    if (!ctx.general && !ctx.usuario) throw new ErrorGastos('No tiene perfil en Finalizaciones Leasing Inmuebles', 403)
+    res.status(estado).json(await accion(ctx, req))
+  } catch (error) {
+    responderError(res, error)
+  }
+}
+
+const usuarioId = (req: Request) => String(req.usuario.id)
+const codigo = (req: Request) => String(req.params.codigo).toUpperCase().slice(0, 30)
+const cuerpo = (req: Request) => (req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {})
+
+export const InmueblesController = {
+  sesion: atender(ctx => S.sesionInmuebles(ctx)),
+  casos: atender((ctx, req) => S.listarCasos(ctx, req.query as S.FiltrosCasos)),
+  ficha: atender((ctx, req) => S.fichaCaso(ctx, codigo(req))),
+  crear: atender((ctx, req) => S.crearCaso(ctx, usuarioId(req), cuerpo(req)), 201),
+  crearVarios: atender((ctx, req) => S.crearVarios(ctx, usuarioId(req), cuerpo(req).casos), 201),
+  gestionar: atender((ctx, req) => S.gestionar(ctx, usuarioId(req), [codigo(req)], req.body), 201),
+  gestionMasiva: atender((ctx, req) => {
+    const c = cuerpo(req)
+    const codigos = Array.isArray(c.codigos) ? (c.codigos as unknown[]).filter((x): x is string => typeof x === 'string').map(x => x.toUpperCase()) : []
+    return S.gestionar(ctx, usuarioId(req), codigos, c.gestion)
+  }, 201),
+  datos: atender((ctx, req) => S.actualizarDatos(ctx, usuarioId(req), codigo(req), req.body)),
+  mercurio: atender((ctx, req) => S.revisarMercurio(ctx, usuarioId(req), codigo(req), cuerpo(req))),
+  prg: atender((ctx, req) => S.agregarPrg(ctx, usuarioId(req), codigo(req), cuerpo(req).prg)),
+  reasignar: atender((ctx, req) => S.reasignar(ctx, usuarioId(req), codigo(req), cuerpo(req))),
+  documento: atender((ctx, req) => S.registrarDocumento(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
+  revisarDocumento: atender((ctx, req) => S.revisarDocumento(ctx, usuarioId(req), codigo(req), String(req.params.docId).slice(0, 120), cuerpo(req))),
+  ausencias: atender(ctx => S.listarAusencias(ctx)),
+  registrarAusencia: atender((ctx, req) => S.registrarAusencia(ctx, req.usuario.id, cuerpo(req)), 201),
+  terminarAusencia: atender((ctx, req) => S.terminarAusencia(ctx, Number(req.params.id))),
+  horario: atender((ctx, req) => S.fijarHorario(ctx, Number(req.params.usuarioId), req.body)),
+  configuracion: atender(ctx => S.listarConfiguracion(ctx)),
+  cambiarConfiguracion: atender((ctx, req) => S.guardarCambioConfig(ctx, req.usuario.id, cuerpo(req)), 201),
+  crearComercial: atender((ctx, req) => S.crearComercial(ctx, cuerpo(req)), 201)
+}

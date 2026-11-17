@@ -136,7 +136,7 @@ function General({ casos, modo, estado, alerta, onEstado, onAlerta }: { casos: C
         </Tarjeta>
       </div>
       <Tarjeta titulo="Casos activos" sub={modo === 'banco' ? 'Abre un caso para ver su detalle y trazabilidad.' : undefined} cuerpo="p-0">
-        <TablaCasos comentariosInternos={modo !== 'banco'} casos={activos} columnas={modo === 'banco' ? ['codigo', 'prg', 'asignacion', 'matricula', 'ciudad', 'regional', 'locatario', 'estado', 'etapa', 'actividad', 'responsable', 'dias'] : COLS_BANDEJA} hrefCaso={(c) => (modo === 'banco' ? `/banco?caso=${c.codigo}` : `/inmuebles/caso?id=${c.codigo}`)} ordenInicial="dias" />
+        <TablaCasos comentariosInternos={modo !== 'banco'} casos={activos} columnas={modo === 'banco' ? ['codigo', 'prg', 'asignacion', 'matricula', 'ciudad', 'regional', 'locatario', 'estado', 'etapa', 'actividad', 'responsable', 'dias'] : COLS_BANDEJA} hrefCaso={(c) => `/inmuebles/caso?id=${c.codigo}`} ordenInicial="dias" />
       </Tarjeta>
     </div>
   );
@@ -279,7 +279,7 @@ function Regional({ casos, modo }: { casos: Caso[]; modo: Modo }) {
       {ver && (
         <div id="lista-regional">
           <Tarjeta titulo={`${ver.titulo} · ${num(ver.lista.length)} casos`} acciones={<button onClick={() => setVer(null)} className="text-sm text-tinta-suave hover:text-tinta">Cerrar</button>} cuerpo="p-0">
-            <TablaCasos comentariosInternos={modo !== 'banco'} casos={ver.lista} columnas={['codigo', 'prg', 'matricula', 'locatario', 'ciudad', 'estado', 'actividad', 'responsable', ...(modo === 'gpa' ? ['analista' as const, 'alerta' as const] : []), 'dias']} hrefCaso={(c) => (modo === 'banco' ? `/banco?caso=${c.codigo}` : `/inmuebles/caso?id=${c.codigo}`)} ordenInicial="dias" />
+            <TablaCasos comentariosInternos={modo !== 'banco'} casos={ver.lista} columnas={['codigo', 'prg', 'matricula', 'locatario', 'ciudad', 'estado', 'actividad', 'responsable', ...(modo === 'gpa' ? ['analista' as const, 'alerta' as const] : []), 'dias']} hrefCaso={(c) => `/inmuebles/caso?id=${c.codigo}`} ordenInicial="dias" />
           </Tarjeta>
         </div>
       )}
@@ -464,7 +464,7 @@ function Informe({ casos, modo }: { casos: Caso[]; modo: Modo }) {
           <Boton icono="download" className="ml-auto" onClick={() => descargarXlsx(`informe_finalizaciones_inmuebles_${hoy.split('-').reverse().join('-')}.xlsx`, [{ nombre: 'Informe', filas: filasInforme(lista, derivados, modo === 'gpa', false, { hoy, normas: normasEtapa, corte: corte || null }) }, { nombre: 'Estacionados', filas: filasEstacionados(lista, hoy, normasEtapa) }, hojaGraficos(lista, hoy, normasEtapa)])}>Descargar Excel ({num(lista.length)})</Boton>
         </div>
       </Tarjeta>
-      <Tarjeta cuerpo="p-0"><TablaCasos comentariosInternos={modo !== 'banco'} casos={lista} columnas={['codigo', 'prg', 'asignacion', 'matricula', 'ciudad', 'regional', 'locatario', 'documento', 'estado', 'etapa', 'actividad', 'responsable']} hrefCaso={(c) => (modo === 'banco' ? `/banco?caso=${c.codigo}` : `/inmuebles/caso?id=${c.codigo}`)} ordenInicial="codigo" /></Tarjeta>
+      <Tarjeta cuerpo="p-0"><TablaCasos comentariosInternos={modo !== 'banco'} casos={lista} columnas={['codigo', 'prg', 'asignacion', 'matricula', 'ciudad', 'regional', 'locatario', 'documento', 'estado', 'etapa', 'actividad', 'responsable']} hrefCaso={(c) => `/inmuebles/caso?id=${c.codigo}`} ordenInicial="codigo" /></Tarjeta>
     </div>
   );
 }

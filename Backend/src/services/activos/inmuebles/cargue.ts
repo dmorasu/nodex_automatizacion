@@ -83,7 +83,9 @@ const leerHoja = async (datos: Buffer) => {
 const preparar = async (lineaId: number, datos: Buffer, archivo: string, flujoPedido: unknown, transaction?: Transaction): Promise<Preparado> => {
   const flujo = leerFlujo(flujoPedido)
   const hoja = await leerHoja(datos)
-  const usuarios = await usuariosInmuebles(transaction)
+  // Solo quienes trabajan casos: el perfil Banco es de consulta y nunca recibe casos (si alguien de
+  // la base solo tiene ese perfil, queda como persona sin perfil y bloquea el cargue)
+  const usuarios = (await usuariosInmuebles(transaction)).filter(u => u.rol !== 'BANCO')
   const r = migrarFilas(hoja, usuarios, hoy(), flujo)
 
   // Personas de la base que no son usuarios de la línea: el prototipo las crea; aquí bloquean

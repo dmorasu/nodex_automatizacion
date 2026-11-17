@@ -21,6 +21,9 @@ import { gestionesUnicas as gestionesUnicasIndicador } from './lib/dominio/indic
 import { diagnosticar, diagnosticoPara, enCola, normasPorActividad, ordenGestion, type Diagnostico, type NormaActividad } from './lib/dominio/prioridad';
 import { entrenarModelo, pronosticar, type ModeloTiempos, type Pronostico } from './lib/dominio/prediccion';
 import { aplicarPrerevision } from './lib/dominio/prerevision';
+
+// NODEX: diferencia con el prototipo. Se prende cuando llegue la lectura real de documentos (OCR)
+const PRE_REVISION_ACTIVA = false;
 import { TIPO_DOC, DOCS_DIFERIBLES } from './lib/dominio/documentos';
 import { armarCorreo, faltantesMercurio, PLANTILLA_AL_ENTRAR } from './lib/dominio/notificaciones';
 import { sumarHabiles } from './lib/dominio/calendario';
@@ -256,7 +259,9 @@ export const aplicar = (m: Mundo, op: Op): Mundo => {
       const tras = conCaso(m, op.codigo, (x) => {
         const c = structuredClone(x);
         // Pre-revisión automática al cargar (portal o GPA): la abogada solo ve las excepciones.
-        const doc = op.espejo ?? aplicarPrerevision(op.doc, c, undefined, 'SIMULADA', TIPO_DOC[op.doc.tipo]?.criterios ?? []);
+        // NODEX: apagada (PRE_REVISION_ACTIVA). La del prototipo es una lectura SIMULADA que aprobaría
+        // documentos sin que nadie los mire; el diseño deja el OCR para después y la abogada revisa todo.
+        const doc = op.espejo ?? (PRE_REVISION_ACTIVA ? aplicarPrerevision(op.doc, c, undefined, 'SIMULADA', TIPO_DOC[op.doc.tipo]?.criterios ?? []) : op.doc);
         c.documentos.push(doc);
         const p = doc.prerevision;
         const res = !p ? 'Queda por revisar.' : p.resultado === 'DEVUELTO' ? `Revisión automática: no cumple (${p.motivo}); se le pidió cargarlo de nuevo.` : p.resultado === 'EXCEPCION' ? `Revisión automática: pasa a la abogada (${p.motivo}).` : p.muestraControl ? 'Revisión automática: pre-aprobado; va a la abogada como muestra de control.' : 'Revisión automática: pre-aprobado.';

@@ -10,9 +10,10 @@ import { nombreUsuario, useDatos } from '@/components/inmuebles/store';
 function Ficha() {
   const sp = useSearchParams();
   const id = sp.get('id') ?? '';
-  const { porCodigo, puedeVer } = useDatos();
+  const { porCodigo, puedeVer, usuario } = useDatos();
+  const banco = usuario?.rol === 'BANCO';
   const caso = porCodigo.get(id);
-  const migas = [{ t: 'Casos', href: '/inmuebles/casos' }, { t: caso ? `Contrato ${caso.contratos[0] ?? '—'}` : id }];
+  const migas = [banco ? { t: 'Tablero', href: '/inmuebles' } : { t: 'Casos', href: '/inmuebles/casos' }, { t: caso ? `Contrato ${caso.contratos[0] ?? '—'}` : id }];
   if (caso && !puedeVer(caso)) {
     return (
       <>
@@ -29,7 +30,7 @@ function Ficha() {
   return (
     <>
       <Encabezado titulo="" migas={migas} />
-      <div className="-mt-4"><FichaCaso codigo={id} modoCola={sp.get('cola') === '1'} tabInicial={sp.get('tab')} /></div>
+      <div className="-mt-4"><FichaCaso codigo={id} modo={banco ? 'banco' : 'gpa'} modoCola={!banco && sp.get('cola') === '1'} tabInicial={sp.get('tab')} /></div>
     </>
   );
 }

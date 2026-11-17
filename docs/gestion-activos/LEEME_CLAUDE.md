@@ -144,7 +144,8 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
 5. [ ] **2e. Pantallas** en `Frontend/gestionactivos` (copia de las reglas en `lib/inmuebles`, verificada). Decidido: «store por API» (`components/inmuebles/store.tsx` con la forma de `useDatos()` del prototipo; acciones asíncronas que refrescan los casos tocados).
    - [x] Parte 1, operación diaria (2026-11-17): Mi día, Casos, Ficha, Nuevo caso, Gestión masiva.
    - [x] Parte 2, cargue y coordinación (2026-11-17): Control general (con tableros, evolución, facturación y fechas del cargue) y Configuración. Decidido: altas, perfiles y coordinación solo en Administración.
-   - [ ] Parte 3: mis indicadores, documentos por revisar, vista del banco; revisar con el usuario textos y detalles de las partes 1 y 2.
+   - [x] Parte 3 (2026-11-17): Mis indicadores, Documentos por revisar, vista del banco (perfil Banco en `/inmuebles`). Pre-revisión simulada apagada en el servidor (`PRE_REVISION_ACTIVA`).
+   - [ ] Revisar con el usuario textos y detalles de las partes 1 a 3 en el navegador.
 
 Reglas de trabajo de la etapa 2:
 - **El reductor del prototipo no valida** (lo hace la pantalla): toda acción pasa por `ejecutar()`, que valida con `inmuebles/validaciones.ts`. Nunca llamar `aplicar` directo desde la API.
@@ -154,6 +155,7 @@ Reglas de trabajo de la etapa 2:
 - **Copiar pantallas del prototipo:** a `components/inmuebles` (imports a `@/lib/inmuebles/…` y `./store`), rutas `/operacion/…` → `/inmuebles/…`, sin `toLocale*`, sin textos de ayuda, y toda acción con `await` (el resultado viene del servidor).
 - **Ver las pantallas sin el backend completo:** servidor aislado con solo `/api/activos` (autenticación real) en el 4100, `npm run dev` de la app y Chrome sin ventana por el protocolo de depuración con la cookie `TOKEN` (firmada con `generateJWT`); al terminar, deshacer el cargue de prueba y borrar perfiles temporales.
 - **`test:activos` depende de la fecha** (semilla del prototipo): el 2026-11-17 da 209/210 sin cambios en las reglas. Comparar siempre con el resultado del mismo día antes de culpar un cambio.
+- **Pre-revisión de documentos apagada** (`PRE_REVISION_ACTIVA = false` en `inmuebles/reductor.ts`): la del prototipo es simulada. Se prende solo cuando haya lectura real (OCR).
 - **El usuario ya tiene datos en `nodex_do`** (perfiles creados desde la app): las pruebas no reemplazan ni borran lo que no crearon.
 - Crear o cambiar archivos en `Backend/` reinicia el backend del usuario (nodemon); probar la preparación del módulo antes de dejar cambios que la toquen.
 

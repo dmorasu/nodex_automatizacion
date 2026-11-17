@@ -17,9 +17,14 @@ import { Avisos, Boton, cx, Icon } from "./ui"
 type Item = { href: string, t: string, icono: string, roles: Rol[], grupos?: Grupo[] }
 const NAV: Item[] = [
   { href: "/inmuebles", t: "Mi día", icono: "home", roles: ["COORDINADOR", "ANALISTA", "ABOGADO"] },
+  // El banco entra a su tablero de la operación (misma ruta que «Mi día», otra pantalla)
+  { href: "/inmuebles", t: "Tablero", icono: "chart", roles: ["BANCO"] },
   { href: "/inmuebles/casos", t: "Casos", icono: "search", roles: ["COORDINADOR", "ANALISTA", "ABOGADO", "BANCO"] },
+  // La bandeja general de documentos solo la usa quien revisa (jurídico); los demás los cargan en cada caso
+  { href: "/inmuebles/documentos", t: "Documentos por revisar", icono: "file", roles: ["COORDINADOR", "ANALISTA", "ABOGADO"], grupos: ["JURIDICO"] },
   { href: "/inmuebles/masiva", t: "Gestión masiva", icono: "users", roles: ["COORDINADOR", "ANALISTA", "ABOGADO"] },
-  { href: "/inmuebles/nuevo", t: "Nuevo caso", icono: "plus", roles: ["COORDINADOR", "ANALISTA"], grupos: ["CONTACTO"] }
+  { href: "/inmuebles/nuevo", t: "Nuevo caso", icono: "plus", roles: ["COORDINADOR", "ANALISTA"], grupos: ["CONTACTO"] },
+  { href: "/inmuebles/indicadores", t: "Mis indicadores", icono: "chart", roles: ["COORDINADOR", "ANALISTA", "ABOGADO"] }
 ]
 // Quien coordina tiene dos modos que no se mezclan (como el prototipo): su trabajo y la supervisión
 const NAV_SUPERVISION = [
@@ -28,8 +33,9 @@ const NAV_SUPERVISION = [
   { href: "/inmuebles/nuevo", t: "Nuevo caso", icono: "plus" },
   { href: "/inmuebles/configuracion", t: "Configuración", icono: "settings" }
 ]
-// En supervisión no hay «Mi día» ni gestión masiva: el inicio es el Control general
-const SOLO_PERSONAL = ["/inmuebles", "/inmuebles/masiva"]
+// En supervisión no hay «Mi día», gestión masiva, revisión de documentos ni indicadores personales:
+// el inicio es el Control general
+const SOLO_PERSONAL = ["/inmuebles", "/inmuebles/masiva", "/inmuebles/documentos", "/inmuebles/indicadores"]
 
 export const Cargando = () => (
   <div className="grid min-h-[40vh] place-items-center text-sm text-slate-400">
@@ -108,7 +114,9 @@ export function ShellInmuebles({ children }: { children: React.ReactNode }) {
     return <div className="rounded-xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">No tiene perfil en Finalizaciones Leasing Inmuebles</div>
   }
 
-  const items = supervision ? NAV_SUPERVISION : NAV.filter(n => n.roles.includes(usuario.rol) && (!n.grupos || usuario.rol === "COORDINADOR" || (!!usuario.grupo && n.grupos.includes(usuario.grupo))))
+  // Como en las reglas de documentos (grupoDe): la abogada es del equipo jurídico aunque no tenga equipo asignado
+  const grupo = usuario.rol === "ABOGADO" ? "JURIDICO" : usuario.grupo
+  const items = supervision ? NAV_SUPERVISION : NAV.filter(n => n.roles.includes(usuario.rol) && (!n.grupos || usuario.rol === "COORDINADOR" || (!!grupo && n.grupos.includes(grupo))))
   const activo = (h: string) => (h === "/inmuebles" ? ruta === h : ruta?.startsWith(h) || (h === "/inmuebles/casos" && ruta?.startsWith("/inmuebles/caso")))
   const cambiarModo = (m: "personal" | "supervision") => { setModo(m); router.push(m === "supervision" ? "/inmuebles/control" : "/inmuebles") }
 

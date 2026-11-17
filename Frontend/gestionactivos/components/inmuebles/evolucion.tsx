@@ -67,7 +67,7 @@ export function EvolucionCasos({ casos, modo, hasta }: { casos: Caso[]; modo: 'g
     return { eb, conteo: conteo(ids), acts: ids.map((id) => ({ id, conteo: conteo([id]), mov: movUlt.filter((m) => m.a === id).length })).filter((x) => x.conteo.some(Boolean)) };
   });
   const etiq = (i: number) => (escala === 'mes' ? fmt(deDia(aDia(cortes[i]) - 1)).slice(3) : fmt(cortes[i]).slice(0, 5));
-  const hrefCaso = (c: Caso) => (modo === 'banco' ? `/banco?caso=${c.codigo}` : `/inmuebles/caso?id=${c.codigo}`);
+  const hrefCaso = (c: Caso) => `/inmuebles/caso?id=${c.codigo}`;
   const listaZoom: { c: Caso; detalle: string }[] = !zoom ? [] : zoom.tipo === 'mov' ? movUlt.filter((m) => !zoom.clave || m.a === zoom.clave).map((m) => ({ c: m.caso, detalle: `${fmt(m.fecha)} · ${m.de ? ACT[m.de].nombre : 'Nuevo'} → ${ACT[m.a].nombre}` }))
     : zoom.tipo === 'est' ? estacionados.filter((e) => !zoom.clave || e.a === zoom.clave).sort((a, b) => b.dias - a.dias).map((e) => ({ c: e.c, detalle: `${e.dias} días en ${ACT[e.a].nombre} · ${RESPONSABLE_NOMBRE[ACT[e.a].responsable]}` }))
     : zoom.tipo === 'lista' ? (zoom.lista ?? []).map((c) => ({ c, detalle: `${ACT[c.actividadId].nombre} · ${RESPONSABLE_NOMBRE[ACT[c.actividadId].responsable]}` }))

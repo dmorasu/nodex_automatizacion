@@ -116,6 +116,7 @@ export const referencias = async (ctx: Contexto) => {
       motivo: a.motivo, creadaPor: a.creadaPor ? String(a.creadaPor) : '', terminadaEl: a.terminadaEl ?? undefined
     })),
     ...(aprendido as object),
-    ...coordinacion
+    // Metas por persona y movimientos de equipo son internos de GPA: el banco no los recibe
+    ...(esBanco(ctx) ? { ...coordinacion, metas: [], movimientosEquipo: [] } : coordinacion)
   }
 }

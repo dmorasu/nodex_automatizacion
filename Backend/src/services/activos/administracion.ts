@@ -11,7 +11,7 @@ import ActivosMovimientosEquipo from '../../models/activos/movimientosEquipo'
 import ActivosAuditoria from '../../models/activos/auditoria'
 import { ErrorGastos } from '../gastos/errores'
 import { ROLES, ROLES_GESTION_ACTIVOS, ROLES_TRAMITES } from '../gastos/constantes'
-import { ESTADOS_LINEA, LISTA_PERFILES_LINEA } from './constantes'
+import { EQUIPOS_POR_LINEA, ESTADOS_LINEA, LISTA_PERFILES_LINEA } from './constantes'
 import { hoyEnColombia } from './fechas'
 
 // =====================================
@@ -120,14 +120,15 @@ export const perfilesDeLinea = async (lineaId: number) => {
   if (!linea) throw new ErrorGastos('La línea no existe', 404)
   const perfiles = await ActivosPerfilesLinea.findAll({
     where: { lineaId, activo: true },
-    attributes: ['id', 'usuarioId', 'perfil', 'equipo', 'ordenReparto', 'updatedAt'],
+    attributes: ['id', 'usuarioId', 'perfil', 'equipo', 'cargo', 'ordenReparto', 'updatedAt'],
     include: [{ model: Usuarios, as: 'usuario', attributes: ['id', 'nombreUsuario', 'correoUsuario'] }],
     order: [['perfil', 'ASC'], [{ model: Usuarios, as: 'usuario' }, 'nombreUsuario', 'ASC']]
   })
-  return { linea, perfiles }
+  // Equipos fijos de la línea (null = texto libre)
+  return { linea, perfiles, equipos: EQUIPOS_POR_LINEA[linea.codigo] ?? null }
 }
 
-export type PerfilEnviado = { usuarioId: number, perfil: string, equipo?: string | null, ordenReparto?: number | null }
+export type PerfilEnviado = { usuarioId: number, perfil: string, equipo?: string | null, cargo?: string | null, ordenReparto?: number | null }
 
 // Reemplaza los perfiles de la línea: lo que no viene se desactiva (no se borra: queda quién y
 // cuándo). Cada cambio de equipo queda en activos_movimientos_equipo
@@ -139,9 +140,14 @@ export const guardarPerfilesDeLinea = async (lineaId: number, enviados: PerfilEn
     usuarioId: Number(p.usuarioId),
     perfil: String(p.perfil),
     equipo: p.equipo?.trim() || null,
+    cargo: p.cargo?.trim() || null,
     ordenReparto: p.ordenReparto === null || p.ordenReparto === undefined || String(p.ordenReparto) === '' ? null : Number(p.ordenReparto)
   }))
   if (limpios.some(p => !LISTA_PERFILES_LINEA.includes(p.perfil))) throw new ErrorGastos('Perfil no válido')
+  const equiposFijos = EQUIPOS_POR_LINEA[linea.codigo]
+  if (equiposFijos && limpios.some(p => p.equipo && !equiposFijos[p.equipo])) {
+    throw new ErrorGastos(`Equipo no válido. En esta línea: ${Object.values(equiposFijos).join(', ')}`)
+  }
   const claves = limpios.map(p => `${p.usuarioId}|${p.perfil}`)
   if (new Set(claves).size !== claves.length) throw new ErrorGastos('Un usuario aparece dos veces con el mismo perfil')
   const idsUsuarios = [...new Set(limpios.map(p => p.usuarioId))]
@@ -158,9 +164,9 @@ export const guardarPerfilesDeLinea = async (lineaId: number, enviados: PerfilEn
       if (!fila) {
         await ActivosPerfilesLinea.create({ lineaId, ...p, activo: true, asignadoPor: quien.usuarioId }, { transaction })
         agregados.push(`${p.usuarioId}:${p.perfil}`)
-      } else if (!fila.activo || fila.equipo !== p.equipo || fila.ordenReparto !== p.ordenReparto) {
+      } else if (!fila.activo || fila.equipo !== p.equipo || fila.cargo !== p.cargo || fila.ordenReparto !== p.ordenReparto) {
         ;(fila.activo ? cambiados : agregados).push(`${p.usuarioId}:${p.perfil}`)
-        await fila.update({ activo: true, equipo: p.equipo, ordenReparto: p.ordenReparto, asignadoPor: quien.usuarioId }, { transaction })
+        await fila.update({ activo: true, equipo: p.equipo, cargo: p.cargo, ordenReparto: p.ordenReparto, asignadoPor: quien.usuarioId }, { transaction })
       }
     }
     for (const fila of actuales.filter(a => a.activo && !claves.includes(`${a.usuarioId}|${a.perfil}`))) {

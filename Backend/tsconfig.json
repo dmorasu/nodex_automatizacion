@@ -13,6 +13,8 @@
         "experimentalDecorators": true,
         "emitDecoratorMetadata": true,
     },
-    "include": ["src/**/*.ts","src/**/*.d.ts"]
+    "include": ["src/**/*.ts","src/**/*.d.ts"],
+    // Pruebas de las reglas de Gestión de Activos: se corren con npm run test:activos (esbuild), no van a dist
+    "exclude": ["src/services/activos/inmuebles/pruebas"]
     
 }

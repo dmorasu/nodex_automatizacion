@@ -10,7 +10,7 @@ import { PERFILES_LINEA, type Linea, type PerfilLinea, type PerfilesLinea, type 
 import SelectBuscable from "@/components/ui/SelectBuscable"
 import { claseBotonPrimario, claseBotonSecundario, claseInput, claseLabel } from "@/components/ui/estilos"
 
-type Fila = { usuarioId: number, nombre: string, correo: string, perfil: PerfilLinea, equipo: string, ordenReparto: string }
+type Fila = { usuarioId: number, nombre: string, correo: string, perfil: PerfilLinea, equipo: string, cargo: string, ordenReparto: string }
 
 const filaDe = (p: PerfilesLinea["perfiles"][number]): Fila => ({
   usuarioId: p.usuarioId,
@@ -18,13 +18,14 @@ const filaDe = (p: PerfilesLinea["perfiles"][number]): Fila => ({
   correo: p.usuario.correoUsuario,
   perfil: p.perfil,
   equipo: p.equipo ?? "",
+  cargo: p.cargo ?? "",
   ordenReparto: p.ordenReparto === null ? "" : String(p.ordenReparto)
 })
 
 const clave = (f: Pick<Fila, "usuarioId" | "perfil">) => `${f.usuarioId}|${f.perfil}`
 const ordenar = (filas: Fila[]) => [...filas].sort((a, b) =>
   PERFILES_LINEA.indexOf(a.perfil) - PERFILES_LINEA.indexOf(b.perfil) || a.nombre.localeCompare(b.nombre, "es"))
-const huella = (filas: Fila[]) => JSON.stringify(ordenar(filas).map(f => [f.usuarioId, f.perfil, f.equipo.trim(), f.ordenReparto]))
+const huella = (filas: Fila[]) => JSON.stringify(ordenar(filas).map(f => [f.usuarioId, f.perfil, f.equipo.trim(), f.cargo.trim(), f.ordenReparto]))
 
 type Props = { lineas: Linea[], datos: PerfilesLinea, usuarios: Usuario[] }
 
@@ -50,11 +51,11 @@ export default function EditorPerfilesLinea({ lineas, datos, usuarios }: Props) 
     if (filas.some(f => clave(f) === clave({ usuarioId: usuario.id, perfil: nuevoPerfil }))) {
       return toast.error(`${usuario.nombreUsuario} ya tiene ese perfil en la línea`)
     }
-    setFilas(ordenar([...filas, { usuarioId: usuario.id, nombre: usuario.nombreUsuario, correo: usuario.correoUsuario, perfil: nuevoPerfil, equipo: "", ordenReparto: "" }]))
+    setFilas(ordenar([...filas, { usuarioId: usuario.id, nombre: usuario.nombreUsuario, correo: usuario.correoUsuario, perfil: nuevoPerfil, equipo: "", cargo: "", ordenReparto: "" }]))
     setNuevoUsuario("")
   }
 
-  const cambiar = (fila: Fila, campo: "equipo" | "ordenReparto", valor: string) =>
+  const cambiar = (fila: Fila, campo: "equipo" | "cargo" | "ordenReparto", valor: string) =>
     setFilas(filas.map(f => (clave(f) === clave(fila) ? { ...f, [campo]: valor } : f)))
 
   const guardar = () => iniciar(async () => {
@@ -62,6 +63,7 @@ export default function EditorPerfilesLinea({ lineas, datos, usuarios }: Props) 
       usuarioId: f.usuarioId,
       perfil: f.perfil,
       equipo: f.equipo.trim() || null,
+      cargo: f.cargo.trim() || null,
       ordenReparto: f.ordenReparto ? Number(f.ordenReparto) : null
     })))
     if (!resultado.ok) return resultado.errores.forEach(e => toast.error(e))
@@ -129,13 +131,14 @@ export default function EditorPerfilesLinea({ lineas, datos, usuarios }: Props) 
               <th className="px-4 py-3">Usuario</th>
               <th className="px-4 py-3">Perfil</th>
               <th className="px-4 py-3">Equipo</th>
+              <th className="px-4 py-3">Cargo</th>
               <th className="px-4 py-3 w-36">Orden en el reparto</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {filas.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-slate-400">Sin perfiles en esta línea</td></tr>
+              <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-400">Sin perfiles en esta línea</td></tr>
             )}
             {filas.map(fila => (
               <tr key={clave(fila)} className="hover:bg-slate-50/60">
@@ -149,12 +152,34 @@ export default function EditorPerfilesLinea({ lineas, datos, usuarios }: Props) 
                   </span>
                 </td>
                 <td className="px-4 py-2.5">
+                  {/* Inmuebles tiene equipos fijos (las reglas dependen de ellos); otras líneas, texto libre */}
+                  {datos.equipos ? (
+                    <select
+                      value={fila.equipo}
+                      onChange={e => cambiar(fila, "equipo", e.target.value)}
+                      aria-label={`Equipo de ${fila.nombre}`}
+                      className={`${claseInput} h-9`}
+                    >
+                      <option value="">Sin equipo</option>
+                      {Object.entries(datos.equipos).map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre}</option>)}
+                    </select>
+                  ) : (
+                    <input
+                      value={fila.equipo}
+                      onChange={e => cambiar(fila, "equipo", e.target.value)}
+                      list="equipos-linea"
+                      maxLength={50}
+                      aria-label={`Equipo de ${fila.nombre}`}
+                      className={`${claseInput} h-9`}
+                    />
+                  )}
+                </td>
+                <td className="px-4 py-2.5">
                   <input
-                    value={fila.equipo}
-                    onChange={e => cambiar(fila, "equipo", e.target.value)}
-                    list="equipos-linea"
-                    maxLength={50}
-                    aria-label={`Equipo de ${fila.nombre}`}
+                    value={fila.cargo}
+                    onChange={e => cambiar(fila, "cargo", e.target.value)}
+                    maxLength={100}
+                    aria-label={`Cargo de ${fila.nombre}`}
                     className={`${claseInput} h-9`}
                   />
                 </td>

@@ -35,6 +35,7 @@ export const validarPerfilesLinea = [
   body('perfiles.*.usuarioId').isInt({ min: 1 }).withMessage('Usuario no válido').toInt(),
   body('perfiles.*.perfil').isIn(LISTA_PERFILES_LINEA).withMessage('Perfil no válido'),
   body('perfiles.*.equipo').optional({ values: 'null' }).isString().trim().isLength({ max: 50 }).withMessage('El equipo no puede superar 50 caracteres'),
+  body('perfiles.*.cargo').optional({ values: 'null' }).isString().trim().isLength({ max: 100 }).withMessage('El cargo no puede superar 100 caracteres'),
   body('perfiles.*.ordenReparto').optional({ values: 'falsy' }).isInt({ min: 1, max: 999 }).withMessage('El orden en el reparto debe ser un número entre 1 y 999').toInt()
 ]
 

@@ -37,7 +37,7 @@ export async function guardarLinea(lineaId: number | null, _anterior: Resultado 
   return enviar("/activos/lineas", "POST", { ...datosLinea(formData), codigo: texto(formData, "codigo") })
 }
 
-export type PerfilParaGuardar = { usuarioId: number, perfil: string, equipo: string | null, ordenReparto: number | null }
+export type PerfilParaGuardar = { usuarioId: number, perfil: string, equipo: string | null, cargo: string | null, ordenReparto: number | null }
 
 export async function guardarPerfilesLinea(lineaId: number, perfiles: PerfilParaGuardar[]): Promise<Resultado> {
   return enviar(`/activos/lineas/${lineaId}/perfiles`, "PUT", { perfiles })

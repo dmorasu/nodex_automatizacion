@@ -32,6 +32,15 @@ class ActivosPerfilesLinea extends Model {
   @Column({ type: DataType.STRING(50) })
   declare equipo: string | null
 
+  // Cargo con el que firma los correos del caso (ej: Analista de contacto)
+  @Column({ type: DataType.STRING(100) })
+  declare cargo: string | null
+
+  // Jornada { fraccion, dias, entrada, salida, nota }: ajusta la capacidad en el pronóstico de apoyo.
+  // Sin dato = tiempo completo
+  @Column({ type: DataType.JSONB })
+  declare horario: Record<string, unknown> | null
+
   // Posición en el reparto equitativo del equipo de contacto
   @Column({ type: DataType.INTEGER })
   declare ordenReparto: number | null

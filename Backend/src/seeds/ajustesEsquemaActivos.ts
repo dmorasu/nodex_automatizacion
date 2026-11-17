@@ -5,6 +5,7 @@ import UsuarioRoles from '../models/gastos/usuarioRoles'
 import Usuarios from '../models/usuarios'
 import { ROLES } from '../services/gastos/constantes'
 import { LINEAS_INICIALES } from '../services/activos/constantes'
+import type * as ActividadesInmuebles from '../services/activos/inmuebles/actividades'
 
 // =====================================
 // AJUSTES DE ESQUEMA DE GESTIÓN DE ACTIVOS
@@ -103,8 +104,30 @@ const asignarAdministradoresIniciales = async () => {
 }
 
 // Si algo falla lanza ErrorEsquemaActivos: quien llama apaga el módulo y lo dice en el log
+// 2026-11-16 · Etapa 2: cargo y horario de cada perfil (las reglas de Inmuebles los usan). La tabla
+// la creó sync() en la etapa 0, por eso se agregan aquí
+const columnasNuevasActivos = async () => {
+  await agregarColumnas('activos_perfiles_linea', [
+    ['cargo', 'VARCHAR(100)'],
+    ['horario', 'JSONB']
+  ])
+  // El orden de las actividades admite decimales (las reglas ponen 21.5 entre la 21 y la 22). La tabla
+  // es del módulo y aún no está en producción; ampliar de entero a decimal no pierde datos
+  const actividades = await columnasDe('activos_actividades')
+  if (actividades?.orden && actividades.orden.type === 'INTEGER') {
+    await db.query('ALTER TABLE activos_actividades ALTER COLUMN orden TYPE DOUBLE PRECISION')
+  }
+}
+
 export const prepararModuloActivos = async () => {
+  await paso('columnas nuevas de los perfiles por línea', columnasNuevasActivos)
   await paso('perfiles globales', sembrarPerfiles)
   await paso('líneas de negocio', sembrarLineas)
   await paso('ACTIVOS_ADMIN_CORREOS', asignarAdministradoresIniciales)
+  // Reflejo en activos_actividades de las actividades de Inmuebles definidas en sus reglas
+  await paso('actividades de Inmuebles', async () => {
+    // require (y no import arriba): las reglas solo se cargan con el módulo encendido
+    const { sincronizarActividadesInmuebles } = require('../services/activos/inmuebles/actividades') as typeof ActividadesInmuebles
+    await sincronizarActividadesInmuebles()
+  })
 }

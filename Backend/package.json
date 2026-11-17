@@ -7,7 +7,9 @@
     "dev": "nodemon src/index.ts",
     "dev:api": "nodemon src/index.ts --api",
     "build": "tsc",
-    "start": "node ./dist/index.js"
+    "start": "node ./dist/index.js",
+    "test:activos": "node src/services/activos/inmuebles/pruebas/correr.mjs",
+    "verificar:activos": "node src/services/activos/inmuebles/pruebas/verificar-copias.mjs"
   },
   "repository": {
     "type": "git",
@@ -55,6 +57,7 @@
     "@types/multer": "^2.2.0",
     "@types/node-cron": "^3.0.11",
     "@types/web-push": "^3.6.4",
+    "esbuild": "0.24.2",
     "nodemon": "^3.1.10",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.2"

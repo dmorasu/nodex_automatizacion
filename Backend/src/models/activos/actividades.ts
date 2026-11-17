@@ -20,9 +20,10 @@ class ActivosActividades extends Model {
   @Column({ type: DataType.STRING(80) })
   declare codigo: string
 
+  // Decimal: las actividades que se agregan entre dos existentes toman un orden intermedio (21.5)
   @AllowNull(false)
   @Default(0)
-  @Column({ type: DataType.INTEGER })
+  @Column({ type: DataType.DOUBLE })
   declare orden: number
 
   @AllowNull(false)

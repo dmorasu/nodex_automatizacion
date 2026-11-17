@@ -77,9 +77,12 @@ export const PerfilesLineaSchema = z.object({
     usuarioId: z.number(),
     perfil: z.enum(PERFILES_LINEA),
     equipo: z.string().nullable(),
+    cargo: z.string().nullable(),
     ordenReparto: z.number().nullable(),
     usuario: z.object({ id: z.number(), nombreUsuario: z.string(), correoUsuario: z.string() })
-  }))
+  })),
+  // Equipos fijos de la línea (código → nombre); null = el equipo se escribe libre
+  equipos: z.record(z.string(), z.string()).nullable()
 })
 
 export type Sesion = z.infer<typeof SesionSchema>

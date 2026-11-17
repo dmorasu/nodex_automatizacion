@@ -27,6 +27,18 @@ export const PERFILES_LINEA = {
 export type PerfilLinea = typeof PERFILES_LINEA[keyof typeof PERFILES_LINEA]
 export const LISTA_PERFILES_LINEA: string[] = Object.values(PERFILES_LINEA)
 
+// Equipos fijos por línea (código → nombre). En Inmuebles el código es el `grupo` de sus reglas
+// (lib/datos/catalogos.ts EQUIPO_NOMBRE; sincronizarActividadesInmuebles revisa que coincidan).
+// Las líneas sin lista aceptan el equipo como texto libre
+export const EQUIPOS_POR_LINEA: Record<string, Record<string, string>> = {
+  FINALIZACIONES_LEASING_INMUEBLES: {
+    CONTACTO: 'Contacto con el locatario',
+    ESCRITURACION: 'Escrituración y registro',
+    JURIDICO: 'Jurídico',
+    CATASTRO: 'Mutación catastral'
+  }
+}
+
 // Las 8 líneas del catálogo (decisión del usuario, 2026-11-16). Daciones y Daciones en Pago son
 // una sola por ahora. Solo se insertan si no existen: nombre, estado y orden se cambian en la app
 export const LINEAS_INICIALES = [

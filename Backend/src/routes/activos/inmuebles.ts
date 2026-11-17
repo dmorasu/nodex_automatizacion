@@ -29,6 +29,8 @@ const subirDocumento = (req: Request, res: Response, next: NextFunction) => docu
 router.post('/casos/:codigo/documentos', subirDocumento, C.documento)
 router.get('/casos/:codigo/documentos/:docId/archivo', C.archivoDocumento)
 router.get('/casos/:codigo/notificaciones', C.notificaciones)
+router.get('/novedades', C.novedades)
+router.post('/novedades/vistas', C.marcarNovedadesVistas)
 router.post('/casos/:codigo/documentos/:docId/revision', C.revisarDocumento)
 router.post('/gestiones', C.gestionMasiva)
 router.get('/ausencias', C.ausencias)

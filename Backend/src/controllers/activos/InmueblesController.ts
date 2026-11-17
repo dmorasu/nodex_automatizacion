@@ -8,6 +8,7 @@ import * as Completos from '../../services/activos/inmuebles/completos'
 import * as Coordinacion from '../../services/activos/inmuebles/coordinacion'
 import * as Archivos from '../../services/activos/inmuebles/archivos'
 import * as Notificaciones from '../../services/activos/inmuebles/envios'
+import * as Novedades from '../../services/activos/inmuebles/novedades'
 
 // =====================================
 // API DE FINALIZACIONES LEASING INMUEBLES (/api/activos/inmuebles)
@@ -73,6 +74,9 @@ export const InmueblesController = {
     }
   },
   notificaciones: atender((ctx, req) => Notificaciones.estadoCorreosCaso(ctx, codigo(req))),
+  // Campana: correos con problema y hasta cuándo vio la persona las novedades
+  novedades: atender((ctx, req) => Novedades.novedades(ctx, req.usuario.id)),
+  marcarNovedadesVistas: atender((ctx, req) => Novedades.marcarVistas(ctx, req.usuario.id)),
   revisarDocumento: atender((ctx, req) => S.revisarDocumento(ctx, usuarioId(req), codigo(req), String(req.params.docId).slice(0, 120), cuerpo(req))),
   ausencias: atender(ctx => S.listarAusencias(ctx)),
   registrarAusencia: atender((ctx, req) => S.registrarAusencia(ctx, req.usuario.id, cuerpo(req)), 201),

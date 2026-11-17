@@ -12,6 +12,7 @@ import { hoy } from './lib/dominio/calendario'
 import type { Caso } from './lib/dominio/tipos'
 import { leerCasosPorId } from './persistencia'
 import { acceso, coordina, esBanco, paraQuienPide, type Contexto } from './acceso'
+import { datosCoordinacion } from './coordinacion'
 
 // =====================================
 // DATOS PARA LAS PANTALLAS (etapa 2e, decisión del usuario: «store por API»)
@@ -96,12 +97,13 @@ const aprendizaje = async (lineaId: number) => {
 
 // Todo lo que necesitan las reglas del navegador además de los casos
 export const referencias = async (ctx: Contexto) => {
-  const [cambios, actual, historial, ausencias, aprendido] = await Promise.all([
-    ActivosCambiosConfig.findAll({ where: { lineaId: ctx.lineaId }, attributes: ['tipo', 'cambio', 'area', 'resumen', 'porId', 'createdAt'], order: [['id', 'ASC']] }),
+  const [cambios, actual, historial, ausencias, aprendido, coordinacion] = await Promise.all([
+    ActivosCambiosConfig.findAll({ where: { lineaId: ctx.lineaId, tipo: ['config', 'actividad-config'] }, attributes: ['tipo', 'cambio', 'area', 'resumen', 'porId', 'createdAt'], order: [['id', 'ASC']] }),
     ActivosInmAsignacionContrato.findAll({ attributes: ['contrato', 'analistaId', 'origen', 'regla', 'posicion', 'fecha', 'usuarioId', 'motivo'] }),
     coordina(ctx) ? ActivosInmAsignacionHistorial.findAll({ attributes: ['contrato', 'analistaId', 'origen', 'regla', 'posicion', 'fecha', 'usuarioId', 'motivo'], order: [['id', 'ASC']] }) : [],
     ActivosAusencias.findAll({ where: { lineaId: ctx.lineaId }, order: [['desde', 'DESC']], limit: 500 }),
-    aprendizaje(ctx.lineaId)
+    aprendizaje(ctx.lineaId),
+    datosCoordinacion(ctx.lineaId)
   ])
   return {
     hoy: hoy(),
@@ -113,6 +115,7 @@ export const referencias = async (ctx: Contexto) => {
       id: String(a.id), usuarioId: String(a.usuarioId), reemplazoId: String(a.reemplazoId), desde: a.desde, hasta: a.hasta,
       motivo: a.motivo, creadaPor: a.creadaPor ? String(a.creadaPor) : '', terminadaEl: a.terminadaEl ?? undefined
     })),
-    ...(aprendido as object)
+    ...(aprendido as object),
+    ...coordinacion
   }
 }

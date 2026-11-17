@@ -5,6 +5,7 @@ import { contextoDe, type Contexto } from '../../services/activos/inmuebles/acce
 import * as S from '../../services/activos/inmuebles/servicio'
 import * as Cargue from '../../services/activos/inmuebles/cargue'
 import * as Completos from '../../services/activos/inmuebles/completos'
+import * as Coordinacion from '../../services/activos/inmuebles/coordinacion'
 
 // =====================================
 // API DE FINALIZACIONES LEASING INMUEBLES (/api/activos/inmuebles)
@@ -68,5 +69,9 @@ export const InmueblesController = {
   cargue: atender((ctx, req) => Cargue.resumenCargue(ctx, Number(req.params.id) || 0)),
   deshacerCargue: atender((ctx, req) => Cargue.deshacerCargue(ctx, req.usuario.id, Number(req.params.id) || 0)),
   dudasFechas: atender((ctx, req) => Cargue.listarDudasFechas(ctx, req.query as { pendientes?: string })),
-  decidirFechas: atender((ctx, req) => Cargue.decidirFechas(ctx, usuarioId(req), cuerpo(req)))
+  decidirFechas: atender((ctx, req) => Cargue.decidirFechas(ctx, usuarioId(req), cuerpo(req))),
+  // Coordinación: metas del mes, corte de facturas y equipos
+  meta: atender((ctx, req) => Coordinacion.fijarMeta(ctx, req.usuario.id, cuerpo(req)), 201),
+  corteFactura: atender((ctx, req) => Coordinacion.fijarCorteFactura(ctx, req.usuario.id, cuerpo(req)), 201),
+  equipo: atender((ctx, req) => Coordinacion.moverEquipo(ctx, req.usuario.id, cuerpo(req)), 201)
 }

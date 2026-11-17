@@ -12,9 +12,10 @@ import { diagnosticar, diagnosticoPara, enCola, normasPorActividad, ordenGestion
 import { entrenarModelo, pronosticar, type ModeloTiempos, type Pronostico } from "@/lib/inmuebles/dominio/prediccion"
 import { esJuridico, type DatosNuevoCaso, type EntradaGestion } from "@/lib/inmuebles/dominio/motor"
 import { armarCorreo, type IdPlantilla } from "@/lib/inmuebles/dominio/notificaciones"
-import type { AlertaActualizacion, Ausencia, Caso, Comercial, Documento, Etapa, MetaMensual, Usuario } from "@/lib/inmuebles/dominio/tipos"
+import type { AlertaActualizacion, Ausencia, Caso, Comercial, Documento, Etapa, Grupo, Horario, MetaMensual, MovimientoEquipo, Usuario } from "@/lib/inmuebles/dominio/tipos"
 import { COM, COMERCIALES, NOTARIAS, type Notaria } from "@/lib/inmuebles/datos/catalogos"
-import { aplicarCambio, type CambioConfig } from "@/lib/inmuebles/datos/configuracion"
+import { aplicarCambio, type AreaConfig, type CambioConfig } from "@/lib/inmuebles/datos/configuracion"
+import type { DecisionFecha } from "@/lib/inmuebles/datos/coherencia-fechas"
 import { avisar } from "./ui"
 
 // =====================================
@@ -69,9 +70,24 @@ export interface Ctx {
   acceso: (c: Caso) => Nivel | null
   esContingencia: (c: Caso) => boolean
   asignaciones: TablaAsignaciones
-  // Metas mensuales que fija la coordinación: llegan con las pantallas de coordinación; mientras
-  // tanto cada persona ve la meta sugerida por las reglas
+  // ── Coordinación (parte 2). Las acciones muestran ellas mismas el error y devuelven si salió bien ──
   metas: MetaMensual[]
+  fijarMeta: (usuarioId: string, mes: string, valor: number, sugerida: number) => Promise<boolean>
+  movimientosEquipo: MovimientoEquipo[]
+  // Solo personas que ya tienen perfil en la línea: las altas se hacen en Administración (decisión del usuario)
+  agregarAEquipo: (grupo: Grupo, u: { id?: string }, motivo?: string) => Promise<boolean>
+  retirarDeEquipo: (usuarioId: string, motivo?: string) => Promise<boolean>
+  fijarHorario: (usuarioId: string, h: Horario | null) => Promise<boolean>
+  registrarAusencia: (a: Omit<Ausencia, "id" | "creadaPor">) => Promise<boolean>
+  terminarAusencia: (id: string) => Promise<boolean>
+  cambiosConfig: { area: AreaConfig, resumen: string, porId: string, fecha: string }[]
+  guardarConfig: (cambio: CambioConfig, area: AreaConfig, resumen: string) => Promise<boolean>
+  metasFactura: Record<string, { meta?: number, facturado?: number }>
+  cortesFactura: Record<string, string>
+  fijarCorteFactura: (mes: string, fecha: string) => Promise<boolean>
+  resolverFechas: (lotes: { codigo: string, decisiones: DecisionFecha[] }[]) => Promise<boolean>
+  // Consultas del portal del locatario: llegan con el portal (etapa 5)
+  consultas: { fecha: string, contrato: string, documento: string, estado: string, exito: boolean }[]
   listo: boolean
   error: string | null
   ocupado: boolean
@@ -98,12 +114,15 @@ type Referencias = {
   hoy: string
   notarias: Notaria[]
   comerciales: Comercial[]
-  cambiosConfig: { tipo: string, cambio: unknown }[]
+  cambiosConfig: { tipo: string, cambio: unknown, area: string | null, resumen: string | null, porId: number | null, createdAt: string }[]
   asignaciones: { actual: RegistroAsignacion[], historial: RegistroAsignacion[] }
   ausencias: Ausencia[]
   normas: Record<string, NormaActividad>
   normasEtapa: Record<Etapa, NormaEtapa>
   modelo: ModeloTiempos
+  metas: MetaMensual[]
+  cortesFactura: Record<string, string>
+  movimientosEquipo: MovimientoEquipo[]
 }
 
 // ── Llamadas a la API ──
@@ -179,7 +198,7 @@ export const rolDe = (id?: string | null) => { const u = REGISTRO_USUARIOS.find(
 export const enGestionDe = (id?: string | null) => { const r = rolDe(id); return r ? `${nombreUsuario(id)} (${r})` : nombreUsuario(id) }
 
 const CLAVE_MODO = "nodex-activos-inmuebles-modo"
-const SIN_METAS: MetaMensual[] = []
+const SIN_CONSULTAS: Ctx["consultas"] = []
 
 export function ProveedorDatos({ yo, children }: { yo: Yo, children: React.ReactNode }) {
   const HOY = useMemo(() => hoyFn(), [])
@@ -206,6 +225,14 @@ export function ProveedorDatos({ yo, children }: { yo: Yo, children: React.React
     }
   }, [])
   useEffect(() => { void recargar() }, [recargar])
+
+  // Después de una acción de coordinación: equipos, ausencias, metas… cambian sesión y referencias
+  const recargarReferencias = useCallback(async () => {
+    const [s, r] = await Promise.all([api<Sesion>("/sesion"), api<Referencias>("/referencias")])
+    prepararReglas(r)
+    setSesion(s)
+    setRefs(r)
+  }, [])
 
   // Después de una acción: los casos tocados y sus hermanos de contrato, como los ve ahora el servidor
   const refrescar = useCallback(async (codigos: string[]) => {
@@ -388,10 +415,58 @@ export function ProveedorDatos({ yo, children }: { yo: Yo, children: React.React
     return r
   }), [conEspera, refrescar])
 
+  // ── Coordinación ──
+  const conReferencias = useCallback((f: () => Promise<unknown>) => avisando(async () => { await f(); await recargarReferencias() }), [avisando, recargarReferencias])
+  const fijarMeta = useCallback((usuarioId: string, mes: string, valor: number, sugerida: number) =>
+    conReferencias(() => api("/metas", { method: "POST", json: { usuarioId, mes, valor, sugerida } })), [conReferencias])
+  const agregarAEquipo = useCallback((grupo: Grupo, u: { id?: string }, motivo?: string) => {
+    if (!u.id) { avisar("Las personas nuevas se agregan en Administración", "error"); return Promise.resolve(false) }
+    return conReferencias(() => api("/equipos", { method: "POST", json: { usuarioId: u.id, grupo, accion: "AGREGAR", motivo } }))
+  }, [conReferencias])
+  const retirarDeEquipo = useCallback((usuarioId: string, motivo?: string) =>
+    conReferencias(() => api("/equipos", { method: "POST", json: { usuarioId, accion: "RETIRAR", motivo } })), [conReferencias])
+  const fijarHorario = useCallback((usuarioId: string, h: Horario | null) =>
+    conReferencias(() => api(`/usuarios/${encodeURIComponent(usuarioId)}/horario`, { method: "PUT", json: h ?? {} })), [conReferencias])
+  const registrarAusencia = useCallback((a: Omit<Ausencia, "id" | "creadaPor">) =>
+    conReferencias(() => api("/ausencias", { method: "POST", json: a })), [conReferencias])
+  const terminarAusencia = useCallback((id: string) =>
+    conReferencias(() => api(`/ausencias/${encodeURIComponent(id)}/terminar`, { method: "POST" })), [conReferencias])
+  // El servidor aplica el cambio en sus reglas y lo guarda; aquí se aplica igual en la copia del navegador
+  const guardarConfig = useCallback((cambio: CambioConfig, area: AreaConfig, resumen: string) => avisando(async () => {
+    await api("/configuracion", { method: "POST", json: { cambio, area, resumen } })
+    aplicarCambio(cambio)
+    await recargarReferencias()
+    // Plazos, ANS o tarifa pueden haber cambiado: se recalculan los indicadores
+    setCasos(prev => [...prev])
+  }), [avisando, recargarReferencias])
+  const fijarCorteFactura = useCallback((mes: string, fecha: string) =>
+    conReferencias(() => api("/cortes-factura", { method: "POST", json: { mes, fecha } })), [conReferencias])
+  const resolverFechas = useCallback((lotes: { codigo: string, decisiones: DecisionFecha[] }[]) => avisando(async () => {
+    // El servidor acepta hasta 500 casos por llamada
+    for (let i = 0; i < lotes.length; i += 500) await api("/fechas", { method: "POST", json: { lotes: lotes.slice(i, i + 500) } })
+    await refrescar(lotes.map(l => l.codigo))
+  }), [avisando, refrescar])
+
+  const cambiosConfig = useMemo(() => (refs?.cambiosConfig ?? []).filter(c => c.resumen).map(c => ({
+    area: (c.area ?? "asignaciones") as AreaConfig, resumen: c.resumen ?? "", porId: c.porId ? String(c.porId) : "", fecha: c.createdAt
+  })), [refs])
+  // Meta del mes y facturado real (cambios 'factura-mes'), como el prototipo
+  const metasFactura = useMemo(() => (refs?.cambiosConfig ?? []).reduce<Ctx["metasFactura"]>((r, o) => {
+    const c = o.cambio as { c?: string, mes?: string, meta?: number | null, facturado?: number | null }
+    if (o.tipo !== "config" || c.c !== "factura-mes" || !c.mes) return r
+    const a = { ...r[c.mes] }
+    if (c.meta !== undefined) { if (c.meta === null) delete a.meta; else a.meta = c.meta }
+    if (c.facturado !== undefined) { if (c.facturado === null) delete a.facturado; else a.facturado = c.facturado }
+    return { ...r, [c.mes]: a }
+  }, {}), [refs])
+
   const ctx: Ctx = {
     casos, porCodigo, derivados, modelo, usuarios, usuario, modo, setModo, tieneCoordinacion, hoy: HOY,
     diag, normas, normasEtapa, cola, gestionesHoy, ausencias, ausenciasVigentes, cubiertosPor, puedeVer, acceso, esContingencia,
-    asignaciones, metas: SIN_METAS, listo: !!sesion && !!refs, error, ocupado, recargar,
+    asignaciones, listo: !!sesion && !!refs,
+    metas: refs?.metas ?? [], fijarMeta, movimientosEquipo: refs?.movimientosEquipo ?? [], agregarAEquipo, retirarDeEquipo, fijarHorario,
+    registrarAusencia, terminarAusencia, cambiosConfig, guardarConfig, metasFactura, cortesFactura: refs?.cortesFactura ?? {}, fijarCorteFactura,
+    resolverFechas, consultas: SIN_CONSULTAS, error, ocupado, recargar,
     crearComercial, crear, crearVarios, gestionar, actualizarDatos, reasignar, subirDocumento, revisarDocumento
   }
   return <C.Provider value={ctx}>{children}</C.Provider>

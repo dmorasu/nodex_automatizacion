@@ -29,6 +29,9 @@ router.put('/usuarios/:usuarioId/horario', C.horario)
 router.get('/configuracion', C.configuracion)
 router.post('/configuracion', C.cambiarConfiguracion)
 router.post('/comerciales', C.crearComercial)
+router.post('/metas', C.meta)
+router.post('/cortes-factura', C.corteFactura)
+router.post('/equipos', C.equipo)
 
 // Cargue inicial desde la base Excel: primero la revisión (no escribe nada) y luego la carga del
 // mismo archivo. El límite es el de Nginx (client_max_body_size 25m)

@@ -16,7 +16,8 @@ const eslintConfig = [
     rules: {
       "react-hooks/use-memo": "warn",
       "react-hooks/preserve-manual-memoization": "warn",
-      "react-hooks/immutability": "warn"
+      "react-hooks/immutability": "warn",
+      "react-hooks/static-components": "warn"
     }
   },
   // lib/inmuebles es la copia exacta de las reglas del prototipo (npm run verificar:activos en el

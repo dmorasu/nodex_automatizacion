@@ -1,7 +1,7 @@
 "use client"
 import React from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import type { Grupo, Rol } from "@/lib/inmuebles/dominio/tipos"
 import { prgActual } from "@/lib/inmuebles/dominio/motor"
 import { useDatos } from "./store"
@@ -21,6 +21,15 @@ const NAV: Item[] = [
   { href: "/inmuebles/masiva", t: "Gestión masiva", icono: "users", roles: ["COORDINADOR", "ANALISTA", "ABOGADO"] },
   { href: "/inmuebles/nuevo", t: "Nuevo caso", icono: "plus", roles: ["COORDINADOR", "ANALISTA"], grupos: ["CONTACTO"] }
 ]
+// Quien coordina tiene dos modos que no se mezclan (como el prototipo): su trabajo y la supervisión
+const NAV_SUPERVISION = [
+  { href: "/inmuebles/control", t: "Control general", icono: "shield" },
+  { href: "/inmuebles/casos", t: "Casos del equipo", icono: "layers" },
+  { href: "/inmuebles/nuevo", t: "Nuevo caso", icono: "plus" },
+  { href: "/inmuebles/configuracion", t: "Configuración", icono: "settings" }
+]
+// En supervisión no hay «Mi día» ni gestión masiva: el inicio es el Control general
+const SOLO_PERSONAL = ["/inmuebles", "/inmuebles/masiva"]
 
 export const Cargando = () => (
   <div className="grid min-h-[40vh] place-items-center text-sm text-slate-400">
@@ -76,8 +85,14 @@ const Pendientes = () => {
 }
 
 export function ShellInmuebles({ children }: { children: React.ReactNode }) {
-  const { usuario, listo, error, recargar, ocupado } = useDatos()
+  const { usuario, listo, error, recargar, ocupado, tieneCoordinacion, modo, setModo } = useDatos()
   const ruta = usePathname()
+  const router = useRouter()
+  // Sin equipo propio (ej: solo perfil general) no hay trabajo personal: siempre supervisión
+  const supervision = tieneCoordinacion && (modo === "supervision" || !usuario?.grupo)
+  React.useEffect(() => {
+    if (listo && supervision && SOLO_PERSONAL.includes(ruta ?? "")) router.replace("/inmuebles/control")
+  }, [listo, supervision, ruta, router])
 
   if (error) {
     return (
@@ -93,8 +108,9 @@ export function ShellInmuebles({ children }: { children: React.ReactNode }) {
     return <div className="rounded-xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">No tiene perfil en Finalizaciones Leasing Inmuebles</div>
   }
 
-  const items = NAV.filter(n => n.roles.includes(usuario.rol) && (!n.grupos || usuario.rol === "COORDINADOR" || (!!usuario.grupo && n.grupos.includes(usuario.grupo))))
+  const items = supervision ? NAV_SUPERVISION : NAV.filter(n => n.roles.includes(usuario.rol) && (!n.grupos || usuario.rol === "COORDINADOR" || (!!usuario.grupo && n.grupos.includes(usuario.grupo))))
   const activo = (h: string) => (h === "/inmuebles" ? ruta === h : ruta?.startsWith(h) || (h === "/inmuebles/casos" && ruta?.startsWith("/inmuebles/caso")))
+  const cambiarModo = (m: "personal" | "supervision") => { setModo(m); router.push(m === "supervision" ? "/inmuebles/control" : "/inmuebles") }
 
   return (
     <div className="inmuebles">
@@ -107,8 +123,15 @@ export function ShellInmuebles({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        {tieneCoordinacion && !!usuario.grupo && (
+          <div className="flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-medium">
+            {([["personal", "Mi trabajo"], ["supervision", "Supervisión"]] as const).map(([m, t]) => (
+              <button key={m} type="button" onClick={() => cambiarModo(m)} className={cx("rounded-md px-2.5 py-1", (m === "supervision") === supervision ? "bg-cyan-600 text-white" : "text-slate-500 hover:text-slate-700")}>{t}</button>
+            ))}
+          </div>
+        )}
         {ocupado && <span className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-600 border-t-transparent" aria-label="Guardando" />}
-        {usuario.rol !== "BANCO" && <Pendientes />}
+        {usuario.rol !== "BANCO" && !supervision && <Pendientes />}
       </div>
       {children}
       <Avisos />

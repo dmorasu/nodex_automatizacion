@@ -143,8 +143,8 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
 4. [x] **2d. Cargue inicial** desde el Excel de la base, por lotes, con revisión de fechas (2026-11-17; API `/cargue/revision`, `/cargue`, `/cargues`, `/fechas`). Decidido: persona sin perfil bloquea, código existente se omite, un cargue se deshace si no tiene trabajo hecho.
 5. [ ] **2e. Pantallas** en `Frontend/gestionactivos` (copia de las reglas en `lib/inmuebles`, verificada). Decidido: «store por API» (`components/inmuebles/store.tsx` con la forma de `useDatos()` del prototipo; acciones asíncronas que refrescan los casos tocados).
    - [x] Parte 1, operación diaria (2026-11-17): Mi día, Casos, Ficha, Nuevo caso, Gestión masiva.
-   - [ ] Parte 2, cargue y coordinación: cargue inicial y revisión de fechas, configuración, control general, equipos, ausencias, metas.
-   - [ ] Parte 3: tableros, mis indicadores, evolución, documentos por revisar, vista del banco.
+   - [x] Parte 2, cargue y coordinación (2026-11-17): Control general (con tableros, evolución, facturación y fechas del cargue) y Configuración. Decidido: altas, perfiles y coordinación solo en Administración.
+   - [ ] Parte 3: mis indicadores, documentos por revisar, vista del banco; revisar con el usuario textos y detalles de las partes 1 y 2.
 
 Reglas de trabajo de la etapa 2:
 - **El reductor del prototipo no valida** (lo hace la pantalla): toda acción pasa por `ejecutar()`, que valida con `inmuebles/validaciones.ts`. Nunca llamar `aplicar` directo desde la API.

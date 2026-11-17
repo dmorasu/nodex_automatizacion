@@ -289,7 +289,7 @@ export function TablaCasos({ casos, columnas, seleccion, onSeleccion, porPagina 
         </table>
       </div>
       <div className="flex items-center justify-between px-3 py-2.5 text-xs text-tinta-suave">
-        <span>{miles(p * porPagina + 1)}–{miles(Math.min(ordenados.length, (p + 1) * porPagina))} de {ordenados.length.toLocaleString('es-CO')} casos</span>
+        <span>{miles(p * porPagina + 1)}–{miles(Math.min(ordenados.length, (p + 1) * porPagina))} de {miles(ordenados.length)} casos</span>
         <div className="flex items-center gap-1">
           <button disabled={p === 0} onClick={() => setPag(p - 1)} className="rounded-md border border-borde bg-white px-2 py-1 disabled:opacity-40" aria-label="Anterior"><Icon n="left" className="h-3.5 w-3.5" /></button>
           <span className="px-2">Página {p + 1} de {paginas}</span>

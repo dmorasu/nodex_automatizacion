@@ -2,11 +2,10 @@
 import { diasMutacion, textoPlazoMutacion, TIEMPOS } from '@/lib/inmuebles/dominio/parametros';
 import { flujoDe } from '@/lib/inmuebles/dominio/actividades';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ACT, ACTIVIDADES, actividadesPermitidas, esEscalado, ETAPAS, ETAPA_CORTA, etapaBizagi, GUIA, RESPONSABLE_NOMBRE, SIGUIENTES } from '@/lib/inmuebles/dominio/actividades';
 import { analistaDeContrato, esElegible, historialContrato, contratoClave } from '@/lib/inmuebles/dominio/asignacion';
-import { aDia, deDia, diasCalendario, diasHabiles, fmt, fmtCorto, fmtHora, sumarHabiles } from '@/lib/inmuebles/dominio/calendario';
+import { aDia, deDia, diasCalendario, diasHabiles, fmt, fmtHora, sumarHabiles } from '@/lib/inmuebles/dominio/calendario';
 import { ETAPA_CONTACTO, estadoEtapa, NIVEL_ETAPA, planEtapa } from '@/lib/inmuebles/dominio/plazos';
 import { fechaUltimaGestion, META_CONTRACTUAL, META_GPA, periodosSuspension, proximaGestion, relacionados, requiereSeguimiento } from '@/lib/inmuebles/dominio/indicadores';
 import { analistaPara, cargaPorUsuario, MAX_DIAS_AGENDA, prgActual, ultimaFechaBizagi, ultimaFechaCaso } from '@/lib/inmuebles/dominio/motor';
@@ -70,7 +69,6 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
         </div>
       )}
       <Cabecera caso={caso} d={d} modo={modo} />
-      <Etapas caso={caso} />
       <div className={cx('grid gap-4', conPanel && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
         <div className="min-w-0 space-y-4">
           {editable && guardado && !modoCola && sigCola && (
@@ -119,8 +117,7 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
 }
 
 function Cabecera({ caso, d, modo }: { caso: Caso; d: Derivados; modo: Modo }) {
-  const { usuario, reasignar, actualizarDatos, usuarios, asignaciones, casos } = useDatos();
-  const router = useRouter();
+  const { usuario, reasignar, actualizarDatos, usuarios, asignaciones, casos, diag } = useDatos();
   const [reas, setReas] = useState(false);
   // «Eliminar caso» (quien lo creó) del prototipo: pendiente en el servidor, por ahora no se ofrece
   const [prg, setPrg] = useState<string | null>(null);
@@ -137,54 +134,40 @@ function Cabecera({ caso, d, modo }: { caso: Caso; d: Derivados; modo: Modo }) {
   const candidatos = usuarios.filter((u) => u.activo && u.grupo && u.id !== caso.analistaId && (usuario?.rol === 'COORDINADOR' || u.grupo === a.grupo));
   const ORIGEN: Record<string, string> = { HISTORICO: 'Distribución anterior', AUTOMATICA: 'Automática', MANUAL: 'Manual' };
   const prgsContrato = casos.filter((c) => c.contratos[0] && c.contratos[0] === caso.contratos[0] && requiereSeguimiento(c)).length;
-  const dato = (t: string, v: React.ReactNode, extra?: React.ReactNode) => (
-    <div className="min-w-0"><div className="text-[11px] font-medium uppercase tracking-wide text-tinta-tenue">{t}</div><div className="mt-0.5 flex items-center gap-1.5 truncate text-sm font-medium text-tinta">{v}{extra}</div></div>
-  );
+  const dg = diag.get(caso.codigo);
+  const ans = caso.estado === 'DESISTIDO' ? null : d.ans.diasCalendario;
+  const tonoAns = ans == null ? '' : ans > META_CONTRACTUAL ? 'bg-red-50 text-red-700 ring-red-200' : ans >= TIEMPOS.riesgoAns ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200';
+  // Cabecera compacta (rediseño 2026-11-17): quién, en qué va y qué tan urgente. El resto de datos está en «Resumen».
   return (
     <Tarjeta cuerpo="p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">Contrato {caso.contratos.join(' · ') || '—'}</h1>
-            <Pildora className="bg-primario-suave text-primario">{prgActual(caso)}</Pildora>
-            {prgsContrato > 1 && <Pildora className="bg-fondo text-tinta-suave" titulo="PRG activos del mismo contrato (se pueden gestionar juntos)">{prgsContrato} PRG en el contrato</Pildora>}
-            <EtiquetaEstado e={caso.estado} />
-            {d.alerta !== 'Sin alerta' && <EtiquetaAlerta a={d.alerta} />}
-            <EtiquetaResponsable r={a.responsable} />
+            {modo === 'gpa' && dg?.nivel === 'vencido' && <Pildora className="bg-red-50 text-red-700 ring-1 ring-red-200">Vencido · {dg.diasAtraso} d</Pildora>}
+            {modo === 'gpa' && dg?.nivel === 'hoy' && <Pildora className="bg-amber-50 text-amber-800 ring-1 ring-amber-200">Para hoy</Pildora>}
+            {caso.estado !== 'EN TRÁMITE' && <EtiquetaEstado e={caso.estado} />}
+            {ans != null && <Pildora className={cx('ring-1', tonoAns)} titulo={`ANS contractual: ${ans} de ${META_CONTRACTUAL} días calendario`}>ANS {ans}/{META_CONTRACTUAL} d</Pildora>}
             {caso.validacionDatosContacto === 'SIN_VALIDACION_DATOS_CONTACTO' && <Pildora className="bg-amber-50 text-amber-900">Sin validación de datos de contacto</Pildora>}
             {caso.transferenciaTercero && <Pildora className="bg-violet-50 text-violet-800">Transferencia a tercero</Pildora>}
           </div>
-          <p className="mt-1 text-sm text-tinta-suave">{caso.locatario} · {caso.tipoDocumento} {caso.documento}{modo === 'gpa' && <span className="ml-2 text-[11px] text-tinta-tenue">· Código interno {caso.codigo}</span>}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-tinta-suave">
+            <span className="font-medium text-tinta">{caso.locatario}</span><span>· {caso.tipoDocumento} {caso.documento}</span>
+            <span>· {prgActual(caso)}{prgsContrato > 1 && ` (${prgsContrato} PRG en el contrato)`}</span>
+            {modo === 'gpa' && caso.prgs.length < 5 && <button onClick={() => setPrg('')} className="text-primario" title="Agregar PRG nuevo"><Icon n="plus" className="h-3.5 w-3.5" /></button>}
+          </p>
           {caso.motivoEstado && (caso.estado === 'SUSPENDIDO' || caso.estado === 'DESISTIDO') && <p className="mt-1 text-xs text-ambar">Motivo: {caso.motivoEstado}</p>}
         </div>
-        <div className="text-right">
-          <div className="text-xs text-tinta-tenue">Etapa</div>
-          <div className="text-sm font-semibold">{a.etapa}</div>
-          <div className="mt-1 text-xs text-tinta-tenue">Actividad actual</div>
-          <div className="text-sm font-medium">{a.nombre}</div>
-          <div className="mt-1 text-xs text-tinta-suave"><span className="text-tinta-tenue">Tiempo en esta actividad:</span> {d.estacionado} días hábiles</div>
-          <div className="mt-0.5 text-[11px] text-tinta-tenue">Etapa Bizagi: {etapaBizagi(caso.actividadId)}</div>
+        <div className="text-left sm:text-right">
+          <div className="text-xs text-tinta-tenue">Actividad actual · {d.estacionado} {d.estacionado === 1 ? 'día hábil' : 'días hábiles'}</div>
+          <div className="text-base font-semibold text-tinta">{a.nombre}</div>
+          <div className="mt-0.5 text-xs text-tinta-suave">
+            {modo === 'gpa' ? <>A cargo de <b className="font-medium text-tinta">{nombreUsuario(caso.analistaId)}</b></> : <>En manos de <b className="font-medium text-tinta">{RESPONSABLE_NOMBRE[a.responsable]}</b></>}
+            {esCoord && <button onClick={() => { setNuevoAn(''); setMotivo(''); setReas(true); }} className="ml-1.5 font-medium text-primario hover:underline">Reasignar</button>}
+          </div>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-borde-suave pt-4 md:grid-cols-3 xl:grid-cols-4">
-        {dato('PRG actual', prgActual(caso), modo === 'gpa' && caso.prgs.length < 5 && <button onClick={() => setPrg('')} className="text-primario" title="Agregar PRG nuevo"><Icon n="plus" className="h-3.5 w-3.5" /></button>)}
-        {dato('Matrícula', caso.matricula)}
-        {dato('Inmueble', caso.tipoInmueble)}
-        {dato('Descripción del inmueble', caso.descripcionInmueble)}
-        {dato('Opción de compra', pesos(caso.opcionCompra))}
-        {dato('Flujo de asignación', flujoDe(caso))}
-        {dato('Tipo de contrato', caso.tipoContrato)}
-        {dato('Ciudad', caso.municipio.split(',')[0])}
-        {dato('Regional', caso.regional)}
-        {dato('Asignación Bizagi', fmt(caso.fechaAsignacion))}
-        {dato(modo === 'gpa' ? 'Caso en gestión de' : 'Gestión', modo === 'gpa' ? <>{nombreUsuario(caso.analistaId)} <span className="text-[11px] font-normal text-tinta-tenue">({rolDe(caso.analistaId)})</span></> : RESPONSABLE_NOMBRE[a.responsable], esCoord && <button onClick={() => { setNuevoAn(''); setMotivo(''); setReas(true); }} className="rounded px-1 text-xs font-medium text-primario hover:bg-primario-suave" title="Reasignar">Reasignar</button>)}
-        {dato('Próxima gestión', fmt(d.proxima))}
-      </div>
-      <div className="mt-4 grid gap-3 border-t border-borde-suave pt-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0"><div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-tinta-tenue">Contactos</div><TarjetaContactos caso={caso} compacta /></div>
-        <AnsCaso caso={caso} d={d} />
-      </div>
-      {caso.prgs.length > 1 && <p className="mt-2 text-xs text-tinta-tenue">PRG anteriores: {caso.prgs.slice(0, -1).map((p) => `${p.prg} (${fmt(p.fecha)})`).join(' · ')}</p>}
+      <Etapas caso={caso} />
       <Modal abierto={reas} onCerrar={() => setReas(false)} titulo={`Reasignar contrato ${caso.contratos[0] ?? caso.codigo}`} pie={<><Boton v="secundario" onClick={() => setReas(false)}>Cancelar</Boton><Boton disabled={!nuevoAn || !motivo.trim()} onClick={async () => { if (!(await reasignar(caso.codigo, nuevoAn, motivo.trim()))) return; setReas(false); avisar(porContrato && delContrato.length > 1 ? `Contrato ${clave} reasignado a ${nombreUsuario(nuevoAn)} (${delContrato.length} casos).` : `${caso.codigo} reasignado a ${nombreUsuario(nuevoAn)}.`); }}>Reasignar</Boton></>}>
         <div className="space-y-3">
           {porContrato ? (
@@ -216,20 +199,18 @@ function Etapas({ caso }: { caso: Caso }) {
   const fin = caso.actividadId === 'mutacion-finalizada';
   const entrada = (e: string) => caso.historial.find((t) => ACT[t.actividadId].etapa === e)?.entrada;
   return (
-    <div className="grid grid-cols-5 gap-1.5">
+    <ol className="mt-5 grid grid-cols-5 gap-2">
       {ETAPAS.map((e, i) => {
         const hecho = i < iActual || fin, actual = i === iActual && !fin;
+        const desde = entrada(e);
         return (
-          <div key={e} className={cx('rounded-lg border px-3 py-2', actual ? 'border-primario bg-primario-suave' : hecho ? 'border-green-200 bg-green-50' : 'border-borde bg-white')}>
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide">
-              <span className={cx('grid h-4 w-4 place-items-center rounded-full text-[10px] text-white', actual ? 'bg-primario' : hecho ? 'bg-green-600' : 'bg-slate-300')}>{hecho ? '✓' : i + 1}</span>
-              <span className={cx('truncate', actual ? 'text-primario' : hecho ? 'text-green-800' : 'text-tinta-tenue')}>{ETAPA_CORTA[e]}</span>
-            </div>
-            <div className="mt-0.5 truncate text-[11px] text-tinta-tenue">{entrada(e) ? `desde ${fmtCorto(entrada(e))}` : 'pendiente'}</div>
-          </div>
+          <li key={e} className="min-w-0" title={desde ? `Desde el ${fmt(desde)}` : 'Pendiente'}>
+            <div className={cx('h-1.5 rounded-full', hecho ? 'bg-emerald-500' : actual ? 'bg-primario' : 'bg-slate-200')} />
+            <div className={cx('mt-1.5 truncate text-[11px] font-medium', actual ? 'text-primario' : hecho ? 'text-tinta-suave' : 'text-tinta-tenue')}>{ETAPA_CORTA[e]}</div>
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }
 
@@ -328,7 +309,7 @@ function Recorrido({ caso, d }: { caso: Caso; d: Derivados }) {
   const sig = (SIGUIENTES[caso.actividadId] ?? []).map((id) => ACT[id].nombre);
   return (
     <div>
-      <h4 className="mb-3 text-sm font-semibold">Recorrido del caso <span className="font-normal text-tinta-tenue">· etapas recorridas y siguiente paso (el detalle de cada gestión está en Trazabilidad)</span></h4>
+      <h4 className="mb-3 text-sm font-semibold">Recorrido del caso</h4>
       <ol className="relative ml-2 border-l-2 border-borde">
         {etapas.map((e, i) => {
           const actual = i === etapas.length - 1 && !fin;
@@ -374,9 +355,36 @@ function Resumen({ caso, d }: { caso: Caso; d: Derivados }) {
       </div>
     );
   };
+  const dato = (t: string, v: React.ReactNode) => (
+    <div className="min-w-0"><dt className="text-xs text-tinta-tenue">{t}</dt><dd className="mt-0.5 truncate text-sm font-medium text-tinta">{v || '—'}</dd></div>
+  );
   return (
     <div className="space-y-6">
-      <Recorrido caso={caso} d={d} />
+      <section>
+        <h4 className="mb-2 text-sm font-semibold">Contactos</h4>
+        <TarjetaContactos caso={caso} compacta />
+      </section>
+      <section>
+        <h4 className="mb-2 text-sm font-semibold">Datos del caso</h4>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-3">
+          {dato('Matrícula', caso.matricula)}
+          {dato('Inmueble', caso.tipoInmueble)}
+          {dato('Ciudad', caso.municipio.split(',')[0])}
+          {dato('Regional', caso.regional)}
+          {dato('Opción de compra', pesos(caso.opcionCompra))}
+          {dato('Tipo de contrato', caso.tipoContrato)}
+          {dato('Flujo de asignación', flujoDe(caso))}
+          {dato('Asignación Bizagi', fmt(caso.fechaAsignacion))}
+          {dato('Próxima gestión', fmt(d.proxima))}
+          {dato('Etapa Bizagi', etapaBizagi(caso.actividadId))}
+          {caso.descripcionInmueble && dato('Descripción del inmueble', caso.descripcionInmueble)}
+          {caso.prgs.length > 1 && dato('PRG anteriores', caso.prgs.slice(0, -1).map((p) => `${p.prg} (${fmt(p.fecha)})`).join(' · '))}
+        </dl>
+      </section>
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_280px]">
+        <Recorrido caso={caso} d={d} />
+        <AnsCaso caso={caso} d={d} />
+      </div>
       {caso.estado !== 'DESISTIDO' && usuario?.rol === 'COORDINADOR' && (
         <div className="grid gap-3 md:grid-cols-2">
           {barra(t.GPA, META_GPA, 'días hábiles', 'Desempeño operativo GPA', 'Solo el tiempo atribuible a GPA (excluye cliente, banco, notaría y registro). Visible para coordinación.')}
@@ -726,7 +734,7 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
   const formulario = (
     <Tarjeta titulo={guiada ? 'Otra gestión' : 'Registrar gestión'}>
       <div className="space-y-3">
-        {caso.revisionFechas?.some((d) => !d.resolucion) && <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Este caso tiene <b>{caso.revisionFechas.filter((d) => !d.resolucion).length} fecha(s) del cargue por aprobar en coordinación</b>: {caso.revisionFechas.filter((d) => !d.resolucion).map((d) => d.etiqueta.replace(/ \(columna.*$/, '')).join(', ')}.</div>}
+        {caso.revisionFechas?.some((d) => !d.resolucion) && <p className="flex items-center gap-1.5 text-xs text-amber-800" title={caso.revisionFechas.filter((d) => !d.resolucion).map((d) => d.etiqueta.replace(/ \(columna.*$/, '')).join(', ')}><Icon n="clock" className="h-3.5 w-3.5" />{caso.revisionFechas.filter((d) => !d.resolucion).length} fecha(s) del cargue por aprobar en coordinación</p>}
         {caso.notificarBancoPendiente && (
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
             <b>{MOTIVOS_ESCALADO.find((m) => m.id === caso.notificarBancoPendiente)?.etiqueta}</b>
@@ -746,10 +754,7 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
           </div>
         )}
         {!cerrado && !manual && !actSel && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-fondo px-3 py-2">
-            <p className="min-w-0 flex-1 text-xs text-tinta-suave"><b className="text-tinta">La plataforma mueve la actividad</b> según lo que registres.{manuales.sugeridas[0] && <> Lo que suele seguir: {ACT[manuales.sugeridas[0]].nombre}.</>}</p>
-            <Boton v="secundario" className="h-8 px-3 text-xs" onClick={() => setManual(true)}>Marcación manual</Boton>
-          </div>
+          <button type="button" onClick={() => setManual(true)} className="inline-flex items-center gap-1.5 text-xs font-medium text-primario hover:underline"><Icon n="edit" className="h-3.5 w-3.5" />Cambiar la actividad a mano</button>
         )}
         {(cerrado || manual || !!actSel) && <Campo etiqueta="Marcación manual de la actividad">
           <Selector value={actSel} onChange={(e) => setAct(e.target.value)} disabled={cerrado}>

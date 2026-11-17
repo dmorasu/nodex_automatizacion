@@ -11,10 +11,11 @@ import { descargarXlsx } from '@/lib/inmuebles/datos/excel';
 import { ACT, ACTIVIDADES, ETAPA_CORTA, ETAPAS } from '@/lib/inmuebles/dominio/actividades';
 import { aDia, deDia, diasHabiles, esHabil, fmt, fmtCorto } from '@/lib/inmuebles/dominio/calendario';
 import { cortesSemanales } from '@/lib/inmuebles/dominio/evolucion';
-import { gestionesUnicas, numContratos, requiereSeguimiento, META_CONTRACTUAL } from '@/lib/inmuebles/dominio/indicadores';
+import { gestionesUnicas, numContratos, requiereSeguimiento } from '@/lib/inmuebles/dominio/indicadores';
 import type { Caso } from '@/lib/inmuebles/dominio/tipos';
 import { useDatos } from '@/components/inmuebles/store';
 import { colaboradores, pasaFiltro, type Filtro } from './filtro-supervision';
+import { EquidadContacto, MapaCalorEquipo } from './supervision';
 
 /** Cumplimiento del ANS interno de cada actividad (tramos cerrados dentro de sus días hábiles). */
 export function ANSActividad({ personas, casos: casosIn }: { personas?: Set<string>; casos?: Caso[] }) {
@@ -26,34 +27,35 @@ export function ANSActividad({ personas, casos: casosIn }: { personas?: Set<stri
     const dias = t.map((h) => diasHabiles(h.entrada, h.salida!)).sort((x, y) => x - y);
     const ok = dias.filter((d) => d <= a.ansDias!).length;
     return { a, n: t.length, ok, p: t.length ? ok / t.length : null, med: dias.length ? dias[Math.floor(dias.length / 2)] : null };
-  }).filter((x) => !personas || x.n > 0), [casos, personas]);
+  }).filter((x) => x.n > 0), [casos, personas]);
+  if (!filas.length) return <p className="text-sm text-tinta-suave">Aún no hay actividades cerradas para medir.</p>;
   return (
-    <Tarjeta titulo="ANS por actividad" sub={personas ? 'Veces que resolvió cada actividad dentro de su plazo (días hábiles).' : 'Porcentaje de veces que cada actividad se resolvió dentro de su plazo (días hábiles).'} cuerpo="p-0">
-      <div className="border-b border-borde-suave bg-primario-suave/40 px-4 py-2.5 text-xs text-tinta-suave">
-        <b className="text-tinta">Cómo se lee:</b> cada vez que un caso pasa por una actividad queda un «tramo» (entró y salió).
-        <b className="text-tinta"> Plazo</b> = ANS del Anexo Operativo en días hábiles. <b className="text-tinta">Veces</b> = tramos ya cerrados.
-        <b className="text-tinta"> Mediana real</b> = días hábiles que tardó el caso típico (la mitad tardó menos, la mitad más).
-        <b className="text-tinta"> Cumplimiento</b> = % de tramos que salieron dentro del plazo (verde ≥ 80 %, ámbar 60–79 %, rojo &lt; 60 %). Ej.: «Segundo contacto · plazo 5 d · mediana 4 d · 67 %» = de cada 3 veces, 2 salieron a tiempo.
-      </div>
+    <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <thead className="bg-fondo text-xs text-tinta-suave"><tr>{['Etapa', 'Actividad', 'Plazo', 'Veces', 'Mediana real', 'Cumplimiento'].map((h, i) => <th key={h} className={cx('px-4 py-2 font-medium', i > 1 ? 'text-right' : 'text-left')}>{h}</th>)}</tr></thead>
+        <thead className="text-xs text-tinta-suave"><tr>{['Actividad', 'Plazo', 'Veces', 'Mediana', 'A tiempo'].map((h, i) => <th key={h} className={cx('pb-2 pr-3 font-medium', i ? 'text-right' : 'text-left')}>{h}</th>)}</tr></thead>
         <tbody>
           {filas.map(({ a, n, p, med }) => (
             <tr key={a.id} className="border-t border-borde-suave">
-              <td className="px-4 py-2 text-xs text-tinta-suave">{ETAPA_CORTA[a.etapa]}</td><td className="px-4 py-2">{a.nombre}</td>
-              <td className="px-4 py-2 text-right tabular-nums">{a.ansDias} d</td><td className="px-4 py-2 text-right tabular-nums">{num(n)}</td><td className="px-4 py-2 text-right tabular-nums">{med ?? '—'} d</td>
-              <td className="px-4 py-2 text-right"><span className={cx('rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums', p == null ? 'text-tinta-tenue' : p >= 0.8 ? 'bg-green-50 text-green-700' : p >= 0.6 ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-700')}>{p == null ? '—' : pct(p)}</span></td>
+              <td className="py-2 pr-3">{a.nombre}<div className="text-[11px] text-tinta-tenue">{ETAPA_CORTA[a.etapa]}</div></td>
+              <td className="py-2 pr-3 text-right tabular-nums">{a.ansDias} d</td><td className="py-2 pr-3 text-right tabular-nums">{num(n)}</td><td className="py-2 pr-3 text-right tabular-nums">{med ?? '—'} d</td>
+              <td className="py-2 pr-3 text-right"><span className={cx('rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums', p == null ? 'text-tinta-tenue' : p >= 0.8 ? 'bg-green-50 text-green-700' : p >= 0.6 ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-700')}>{p == null ? '—' : pct(p)}</span></td>
             </tr>
           ))}
         </tbody>
       </table>
-    </Tarjeta>
+    </div>
   );
 }
 
-/** Colaboradores: productividad por semana y ANS por actividad, de todo el equipo o de quien se filtre. */
+type VistaEquipo = 'semanas' | 'calor' | 'reparto' | 'ans';
+
+/**
+ * Colaboradores: quién bajó su ritmo y un análisis a la vez (gestiones por semana, mapa de calor, reparto de
+ * contacto, ANS por actividad), de todo el equipo o de quien se filtre. Los casos urgentes están en Resumen de hoy.
+ */
 export function Equipo({ f, setF }: { f: Filtro; setF: (f: Filtro) => void }) {
   const { casos: todos, usuarios, hoy, diag } = useDatos();
+  const [vista, setVista] = useState<VistaEquipo>('semanas');
   // Estado y alerta del filtro aplican a los casos que se miden aquí.
   const casos = useMemo(() => (f.estado || f.alerta ? todos.filter(pasaFiltro({ ...f, colab: '', equipo: '' }, usuarios, diag)) : todos), [todos, f, usuarios, diag]);
   const cortes = cortesSemanales(8, hoy);
@@ -70,91 +72,62 @@ export function Equipo({ f, setF }: { f: Filtro; setF: (f: Filtro) => void }) {
     }
     return v;
   }, [casos, cortes.join(), equipo.map((u) => u.id).join()]);
-  const total = (id: string) => (datos[id] ?? []).reduce((a, b) => a + b, 0);
+  // El reparto solo aplica al equipo de contacto y a todo el equipo.
+  const verReparto = !f.colab && (!f.equipo || f.equipo === 'CONTACTO');
+  const VISTAS: { id: VistaEquipo; t: string }[] = [
+    { id: 'semanas', t: 'Gestiones por semana' },
+    { id: 'calor', t: 'Mapa de calor' },
+    ...(verReparto ? [{ id: 'reparto' as const, t: 'Reparto de contacto' }] : []),
+    { id: 'ans', t: 'ANS por actividad' },
+  ];
+  const actual = VISTAS.some((v) => v.id === vista) ? vista : 'semanas';
   return (
     <div className="space-y-5">
-      <AlertasEquipo f={f} setF={setF} casos={casos} />
-      {!f.colab && (
-        <div className="flex flex-wrap gap-2">
-          {equipo.map((u) => <button key={u.id} onClick={() => setF({ ...f, colab: u.id })} className="rounded-full bg-white px-3 py-1.5 text-xs font-medium text-tinta-suave ring-1 ring-borde hover:text-primario hover:ring-primario">{u.nombre.split(' ').slice(0, 2).join(' ')} <span className="tabular-nums text-tinta-tenue">· {total(u.id)}</span></button>)}
+      <BajaGestion f={f} setF={setF} casos={casos} />
+      <Tarjeta titulo={VISTAS.find((v) => v.id === actual)!.t} acciones={
+        <div className="flex flex-wrap rounded-lg border border-borde bg-white p-0.5 text-xs">
+          {VISTAS.map((v) => <button key={v.id} onClick={() => setVista(v.id)} className={cx('rounded-md px-2.5 py-1 font-medium', actual === v.id ? 'bg-primario text-white' : 'text-tinta-suave hover:text-tinta')}>{v.t}</button>)}
         </div>
-      )}
-      <Tarjeta titulo="Gestiones registradas por semana" sub={f.colab ? 'Últimas 8 semanas.' : 'Últimas 8 semanas, por persona. Clic en un nombre de arriba para verlo solo.'}>
-        <Barras categorias={cortes} etiquetasX={cortes.map((c) => fmtCorto(c).replace(/ \d{4}$/, ''))} series={equipo.map((u, i) => ({ id: u.id, nombre: u.nombre.split(' ').slice(0, 2).join(' '), color: SERIE[i % SERIE.length] }))} valores={datos} apilado mostrarTotales alto={240} />
+      }>
+        {actual === 'semanas' && <Barras categorias={cortes} etiquetasX={cortes.map((c) => fmtCorto(c).replace(/ \d{4}$/, ''))} series={equipo.map((u, i) => ({ id: u.id, nombre: u.nombre.split(' ').slice(0, 2).join(' '), color: SERIE[i % SERIE.length] }))} valores={datos} apilado mostrarTotales alto={240} />}
+        {actual === 'calor' && <MapaCalorEquipo f={f} setF={setF} />}
+        {actual === 'reparto' && <EquidadContacto />}
+        {actual === 'ans' && <ANSActividad personas={ids} casos={casos} />}
       </Tarjeta>
-      <ANSActividad personas={ids} casos={casos} />
     </div>
   );
 }
 
 /**
- * Alertas para la coordinación sobre el equipo:
- *  1) quién tiene baja gestión (gestiones de los últimos 5 días hábiles frente a su propio promedio y al del equipo),
- *  2) casos que requieren atención urgente, del más antiguo al más nuevo,
- *  3) casos que ya debían escalarse al banco (y desde cuándo),
- *  4) casos que al ritmo actual pasarían los 90 días (pronóstico).
+ * Quién bajó su ritmo: gestiones de los últimos 5 días hábiles frente a su propio promedio y al del equipo. Solo
+ * aparece si hay alguien; cada línea abre el análisis de esa persona.
  */
-function AlertasEquipo({ f, setF, casos }: { f: Filtro; setF: (f: Filtro) => void; casos: Caso[] }) {
-  const { usuarios, diag, derivados, hoy } = useDatos();
-  const [ver, setVer] = useState<'urgentes' | 'escalar' | 'pronostico'>('urgentes');
+function BajaGestion({ f, setF, casos }: { f: Filtro; setF: (f: Filtro) => void; casos: Caso[] }) {
+  const { usuarios, diag, hoy } = useDatos();
   const equipo = colaboradores(usuarios, f).filter((u) => u.activo);
   const dias = useMemo(() => { const out: string[] = []; for (let d = aDia(hoy); out.length < 25; d--) { const iso = deDia(d); if (esHabil(iso)) out.push(iso); } return out; }, [hoy]);
   const ult5 = new Set(dias.slice(0, 5)), prev20 = new Set(dias.slice(5));
+  const unicas = useMemo(() => gestionesUnicas(casos), [casos]);
   const prod = equipo.map((u) => {
     let a = 0, b = 0;
-    for (const g of gestionesUnicas(casos)) { if (g.usuarioId !== u.id || g.origen === 'MIGRACION' || g.origen === 'SISTEMA') continue; const d = g.fechaReal ?? g.fecha.slice(0, 10); if (ult5.has(d)) a++; else if (prev20.has(d)) b++; }
+    for (const g of unicas) { if (g.usuarioId !== u.id || g.origen === 'MIGRACION' || g.origen === 'SISTEMA') continue; const d = g.fechaReal ?? g.fecha.slice(0, 10); if (ult5.has(d)) a++; else if (prev20.has(d)) b++; }
     const activos = casos.filter((c) => c.analistaId === u.id && requiereSeguimiento(c));
     return { u, ult: a, prom: b / 4, activos: numContratos(activos), venc: numContratos(activos.filter((c) => diag.get(c.codigo)?.nivel === 'vencido')) };
   });
   const promEquipo = prod.reduce((s, x) => s + x.ult, 0) / Math.max(1, prod.length);
   const baja = prod.filter((x) => x.activos > 0 && (x.ult < x.prom * 0.6 || x.ult < promEquipo * 0.5)).sort((a, b) => a.ult / Math.max(1, a.prom) - b.ult / Math.max(1, b.prom));
-  const propios = casos.filter((c) => requiereSeguimiento(c) && (!f.colab || c.analistaId === f.colab) && (!f.equipo || usuarios.find((u) => u.id === c.analistaId)?.grupo === f.equipo));
-  const edad = (c: Caso) => derivados.get(c.codigo)?.ans.diasCalendario ?? 0;
-  const urgentes = propios.filter((c) => diag.get(c.codigo)?.senales.some((s) => s.gravedad === 'critica')).sort((a, b) => edad(b) - edad(a));
-  const escalar = propios.filter((c) => diag.get(c.codigo)?.senales.some((s) => s.id === 'escalar')).sort((a, b) => edad(b) - edad(a));
-  const pron = propios.filter((c) => derivados.get(c.codigo)?.pronostico?.riesgo === 'alto' && edad(c) <= META_CONTRACTUAL).sort((a, b) => (derivados.get(b.codigo)!.pronostico!.ansProbable) - (derivados.get(a.codigo)!.pronostico!.ansProbable));
-  const lista = ver === 'urgentes' ? urgentes : ver === 'escalar' ? escalar : pron;
-  const motivo = (c: Caso) => ver === 'pronostico' ? `Radicaría hacia el ${fmt(derivados.get(c.codigo)!.pronostico!.radicacionProbable)} (día ${derivados.get(c.codigo)!.pronostico!.ansProbable} del ANS)` : (diag.get(c.codigo)!.senales.find((s) => (ver === 'escalar' ? s.id === 'escalar' : s.gravedad === 'critica'))?.texto ?? '');
+  if (!baja.length) return null;
   return (
-    <Tarjeta titulo="Alertas del equipo para la coordinación">
-      <div className="space-y-4">
-        <div>
-          <div className="mb-1.5 text-xs font-semibold text-tinta-suave">Baja gestión (últimos 5 días hábiles)</div>
-          {baja.length ? (
-            <ul className="space-y-1.5">{baja.map((x) => (
-              <li key={x.u.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-sm">
-                <span className="text-lg" aria-hidden>⚠️</span>
-                <button onClick={() => setF({ ...f, colab: x.u.id })} className="font-medium text-primario hover:underline">{x.u.nombre}</button>
-                <span className="text-tinta-suave">registró <b className="text-tinta">{x.ult}</b> gestiones en 5 días; su promedio era {num(x.prom, 1)} por semana (equipo: {num(promEquipo, 1)}). Tiene {x.activos} contratos activos y <b className="text-rojo">{x.venc} vencidos</b>.</span>
-              </li>
-            ))}</ul>
-          ) : <p className="text-sm text-green-700">✅ Nadie del equipo bajó su ritmo de gestión esta semana.</p>}
-        </div>
-        <div>
-          <div className="mb-1.5 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-tinta-suave">Casos que requieren atención</span>
-            {([['urgentes', `Urgentes (${urgentes.length})`], ['escalar', `Debían escalarse al banco (${escalar.length})`], ['pronostico', `Pasarían los ${META_CONTRACTUAL} días (${pron.length})`]] as const).map(([k, t]) => <button key={k} onClick={() => setVer(k)} className={cx('rounded-full px-3 py-1 text-xs font-medium', ver === k ? 'bg-tinta text-white' : 'bg-fondo text-tinta-suave hover:text-tinta')}>{t}</button>)}
-            <span className="ml-auto text-[11px] text-tinta-tenue">Del más antiguo al más nuevo</span>
-          </div>
-          {lista.length ? (
-            <div className="max-h-[320px] overflow-auto rounded-lg border border-borde-suave">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-fondo text-left text-xs text-tinta-suave"><tr>{['Contrato', 'Gestiona', 'Actividad', 'Días ANS', 'Por qué', 'Último comentario'].map((h) => <th key={h} className="px-3 py-1.5 font-medium">{h}</th>)}</tr></thead>
-                <tbody>{lista.slice(0, 60).map((c) => (
-                  <tr key={c.codigo} className="border-t border-borde-suave">
-                    <td className="px-3 py-1.5"><Link href={`/inmuebles/caso?id=${c.codigo}`} className="font-semibold text-primario hover:underline">{c.contratos[0] ?? c.codigo}</Link><div className="text-[10px] text-tinta-tenue">{prgActual(c)}</div></td>
-                    <td className="px-3 py-1.5 text-xs">{usuarios.find((u) => u.id === c.analistaId)?.nombre ?? '—'}</td>
-                    <td className="px-3 py-1.5 text-xs">{ACTIVIDADES.find((a) => a.id === c.actividadId)?.nombre}</td>
-                    <td className={cx('px-3 py-1.5 tabular-nums', edad(c) > META_CONTRACTUAL && 'font-semibold text-rojo')}>{edad(c)}</td>
-                    <td className="px-3 py-1.5 text-xs text-tinta-suave">{motivo(c)}</td><td className="px-3 py-1.5"><CeldaComentario c={c} /></td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          ) : <p className="text-sm text-tinta-suave">Sin casos en esta categoría.</p>}
-          {ver === 'escalar' && escalar.length > 0 && <p className="mt-1.5 text-xs text-tinta-suave">Regla (Anexo Operativo): si después de una semana del correo inicial no hay contacto efectivo, se escala a finainmu@bancolombia.com.co pidiendo datos actualizados. La analista lo marca en la gestión con «Escalé al banco».</p>}
-        </div>
-      </div>
+    <Tarjeta titulo="Bajaron su ritmo esta semana" cuerpo="p-2">
+      <ul>{baja.map((x) => (
+        <li key={x.u.id}>
+          <button onClick={() => setF({ ...f, colab: x.u.id })} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-2 py-2 text-left text-sm hover:bg-fondo">
+            <span className="min-w-[180px] flex-1 font-medium text-primario">{x.u.nombre}</span>
+            <span className="tabular-nums text-tinta-suave"><b className="text-tinta">{x.ult}</b> gestiones en 5 días · antes {num(x.prom, 1)}</span>
+            <span className={cx('tabular-nums', x.venc ? 'font-semibold text-rojo' : 'text-tinta-suave')}>{x.venc} vencidos</span>
+          </button>
+        </li>
+      ))}</ul>
     </Tarjeta>
   );
 }
@@ -225,8 +198,11 @@ export function Portal() {
  * Facturación (permiso de coordinación): los casos se facturan cuando llegan a «Seguimiento registro EP».
  * Tarifa día a día por caso antes de IVA (2026: $1.261.200; cambia cada año con el IPC).
  */
+type VistaFactura = 'pendientes' | 'facturados' | 'meta' | 'proyeccion';
+
 export function Facturacion() {
-  const { casos, actualizarDatos, hoy } = useDatos();
+  const { casos, derivados, metasFactura, actualizarDatos, hoy } = useDatos();
+  const [vista, setVista] = useState<VistaFactura>('pendientes');
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [fecha, setFecha] = useState(hoy);
   const [factura, setFactura] = useState('');
@@ -236,7 +212,9 @@ export function Facturacion() {
   const valor = (c: (typeof casos)[number]) => c.honorarios ?? tarifaPara(c.hitos.ingresoRegistro!);
   const suma = (l: typeof casos) => l.reduce((s, c) => s + valor(c), 0);
   const elegidos = pendientes.filter((c) => sel.has(c.codigo));
-  const facturadosMes = causados.filter((c) => c.facturado && c.fechaFacturacion?.startsWith(hoy.slice(0, 7)));
+  const todosPendientes = causados.filter((c) => !c.facturado);
+  const mesHoy = hoy.slice(0, 7);
+  const actual = useMemo(() => cifrasMes(casos, derivados, metasFactura, mesHoy, mesHoy), [casos, derivados, metasFactura, mesHoy]);
   const meses = [...new Set(causados.filter((c) => !c.facturado).map((c) => c.hitos.ingresoRegistro!.slice(0, 7)))].sort().reverse();
   const marcar = async () => {
     if (!elegidos.length) return avisar('Selecciona los casos a facturar.', 'error');
@@ -248,14 +226,19 @@ export function Facturacion() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi etiqueta="Por facturar" valor={num(pendientes.length)} icono="flag" tono="ambar" />
-        <Kpi etiqueta="Valor sin IVA" valor={pesos(suma(pendientes))} icono="chart" />
-        <Kpi etiqueta="Valor con IVA (19 %)" valor={pesos(Math.round(suma(pendientes) * (1 + IVA)))} icono="chart" tono="azul" />
-        <Kpi etiqueta="Facturados este mes" valor={num(facturadosMes.length)} tono="verde" icono="check" sub={pesos(suma(facturadosMes))} />
+        <Kpi etiqueta="Por facturar" valor={num(todosPendientes.length)} icono="flag" tono="ambar" sub={`${pesos(suma(todosPendientes))} sin IVA`} />
+        <Kpi etiqueta={`Facturado en ${NOMBRE_MES[Number(mesHoy.slice(5)) - 1].toLowerCase()}`} valor={pesos(actual.facturado)} tono="verde" icono="check" sub={actual.cumple != null ? `${pct(actual.cumple)} de la meta` : undefined} />
+        <Kpi etiqueta="Meta del mes" valor={actual.meta != null ? pesos(actual.meta) : 'Sin fijar'} icono="layers" />
+        <Kpi etiqueta={actual.falta == null ? 'Esperado al cierre' : actual.falta > 0 ? 'Faltaría para la meta' : 'Se alcanza la meta'} valor={pesos(actual.falta == null ? actual.esperado : Math.abs(actual.falta))} tono={actual.falta != null && actual.falta > 0 ? 'rojo' : 'azul'} icono="chart" />
       </div>
-      <MetaFacturacion />
-      <ProyeccionFacturacion />
-      <Tarjeta titulo="Casos por facturar" sub={`Tarifa por caso antes de IVA: ${pesos(tarifaPara(hoy))} (${hoy.slice(0, 4)}; se ajusta cada año con el IPC en Parámetros). Se factura al llegar a «Seguimiento registro EP».`} acciones={<div className="flex items-center gap-2"><Selector value={mes} onChange={(e) => setMes(e.target.value)} className="w-44"><option value="">Todos los meses</option>{meses.map((m) => <option key={m} value={m}>{m}</option>)}</Selector><QuitarFiltros activo={!!mes} onClick={() => setMes('')} /><Boton v="secundario" icono="download" onClick={prefactura}>Prefactura Excel</Boton></div>} cuerpo="p-0">
+      <div className="flex flex-wrap rounded-lg border border-borde bg-white p-0.5 text-sm sm:inline-flex">
+        {([['pendientes', `Por facturar (${todosPendientes.length})`], ['facturados', 'Facturados'], ['meta', 'Meta por mes'], ['proyeccion', 'Proyección']] as const).map(([k, t]) => <button key={k} onClick={() => setVista(k)} className={cx('rounded-md px-3 py-1.5 font-medium', vista === k ? 'bg-primario text-white' : 'text-tinta-suave hover:text-tinta')}>{t}</button>)}
+      </div>
+      {vista === 'meta' && <MetaFacturacion />}
+      {vista === 'proyeccion' && <ProyeccionFacturacion />}
+      {vista === 'facturados' && <CasosFacturados />}
+      {vista === 'pendientes' && (
+      <Tarjeta titulo="Casos por facturar" sub={`Tarifa ${hoy.slice(0, 4)}: ${pesos(tarifaPara(hoy))} sin IVA`} acciones={<div className="flex items-center gap-2"><Selector value={mes} onChange={(e) => setMes(e.target.value)} className="w-44"><option value="">Todos los meses</option>{meses.map((m) => <option key={m} value={m}>{m}</option>)}</Selector><QuitarFiltros activo={!!mes} onClick={() => setMes('')} /><Boton v="secundario" icono="download" onClick={prefactura}>Prefactura Excel</Boton></div>} cuerpo="p-0">
         {pendientes.length ? (
           <div className="max-h-[440px] overflow-auto">
             <table className="w-full text-sm">
@@ -271,7 +254,7 @@ export function Facturacion() {
           <Boton icono="check" disabled={!elegidos.length} onClick={marcar}>Marcar como facturados</Boton>
         </div>
       </Tarjeta>
-      <CasosFacturados />
+      )}
     </div>
   );
 }
@@ -279,6 +262,31 @@ export function Facturacion() {
 const NOMBRE_MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const soloDigitos = (s: string) => s.replace(/\D/g, '');
 const conMiles = (s: string) => (s ? miles(Number(s)) : '');
+
+/**
+ * Cifras de facturación de un mes: lo facturado (de los casos marcados, o digitado a mano cuando se factura por fuera),
+ * lo causado sin facturar (en el mes actual cuenta todo lo pendiente, porque se puede facturar ya) y lo proyectado
+ * por la maduración de los casos, frente a la meta.
+ */
+function cifrasMes(casos: Caso[], derivados: ReturnType<typeof useDatos>['derivados'], metasFactura: ReturnType<typeof useDatos>['metasFactura'], mes: string, mesHoy: string) {
+  let plataforma = 0, causado = 0, proyectado = 0;
+  for (const c of casos) {
+    if (c.estado === 'DESISTIDO') continue;
+    if (c.facturado && c.fechaFacturacion) { if (c.fechaFacturacion.startsWith(mes)) plataforma += c.honorarios ?? tarifaPara(c.fechaFacturacion); }
+    else if (c.hitos.ingresoRegistro) {
+      const m = c.hitos.ingresoRegistro.slice(0, 7);
+      if (mes === mesHoy ? m <= mesHoy : mes > mesHoy && m === mes) causado += c.honorarios ?? tarifaPara(c.hitos.ingresoRegistro);
+    } else {
+      const f = derivados.get(c.codigo)?.pronostico?.facturacionProbable;
+      if (f?.startsWith(mes)) proyectado += tarifaPara(f);
+    }
+  }
+  const guardado = metasFactura[mes] ?? {};
+  const facturado = guardado.facturado ?? plataforma;
+  const meta = guardado.meta ?? null;
+  const esperado = facturado + causado + proyectado;
+  return { mes, plataforma, manual: guardado.facturado, facturado, causado, proyectado, meta, esperado, cumple: meta ? facturado / meta : null, falta: meta != null ? meta - esperado : null };
+}
 
 /**
  * Meta de facturación que fija la dirección, mes a mes: frente a lo facturado (de los casos marcados o digitado a mano
@@ -290,27 +298,7 @@ function MetaFacturacion() {
   const [anio, setAnio] = useState(hoy.slice(0, 4));
   const [borrador, setBorrador] = useState<Record<string, { meta?: string; facturado?: string }>>({});
   const anios = [...new Set([String(Number(hoy.slice(0, 4)) - 1), hoy.slice(0, 4), String(Number(hoy.slice(0, 4)) + 1), ...Object.keys(metasFactura).map((m) => m.slice(0, 4)), ...casos.flatMap((c) => (c.fechaFacturacion ? [c.fechaFacturacion.slice(0, 4)] : []))])].sort();
-  const filas = useMemo(() => NOMBRE_MES.map((nombre, i) => {
-    const mes = `${anio}-${String(i + 1).padStart(2, '0')}`;
-    let plataforma = 0, causado = 0, proyectado = 0;
-    for (const c of casos) {
-      if (c.estado === 'DESISTIDO') continue;
-      if (c.facturado && c.fechaFacturacion) { if (c.fechaFacturacion.startsWith(mes)) plataforma += c.honorarios ?? tarifaPara(c.fechaFacturacion); }
-      else if (c.hitos.ingresoRegistro) {
-        // Lo causado sin facturar se puede facturar ya: cuenta en el mes actual aunque haya llegado antes.
-        const m = c.hitos.ingresoRegistro.slice(0, 7);
-        if (mes === mesHoy ? m <= mesHoy : mes > mesHoy && m === mes) causado += c.honorarios ?? tarifaPara(c.hitos.ingresoRegistro);
-      } else {
-        const f = derivados.get(c.codigo)?.pronostico?.facturacionProbable;
-        if (f?.startsWith(mes)) proyectado += tarifaPara(f);
-      }
-    }
-    const guardado = metasFactura[mes] ?? {};
-    const facturado = guardado.facturado ?? plataforma;
-    const meta = guardado.meta ?? null;
-    const esperado = facturado + causado + proyectado;
-    return { mes, nombre, plataforma, manual: guardado.facturado, facturado, causado, proyectado, meta, esperado, cumple: meta ? facturado / meta : null, falta: meta != null ? meta - esperado : null };
-  }), [casos, derivados, anio, metasFactura, mesHoy]);
+  const filas = useMemo(() => NOMBRE_MES.map((nombre, i) => ({ nombre, ...cifrasMes(casos, derivados, metasFactura, `${anio}-${String(i + 1).padStart(2, '0')}`, mesHoy) })), [casos, derivados, anio, metasFactura, mesHoy]);
   const valorDe = (mes: string, k: 'meta' | 'facturado', guardado?: number | null) => borrador[mes]?.[k] ?? (guardado == null ? '' : String(guardado));
   const cambiar = (mes: string, k: 'meta' | 'facturado', v: string) => setBorrador((b) => ({ ...b, [mes]: { ...b[mes], [k]: soloDigitos(v) } }));
   const cambios = filas.filter((f) => (borrador[f.mes]?.meta !== undefined && borrador[f.mes].meta !== (f.meta == null ? '' : String(f.meta))) || (borrador[f.mes]?.facturado !== undefined && borrador[f.mes].facturado !== (f.manual == null ? '' : String(f.manual))));
@@ -325,7 +313,6 @@ function MetaFacturacion() {
     avisar(`${cambios.length === 1 ? 'Mes guardado' : `${cambios.length} meses guardados`}.`);
     setBorrador({});
   };
-  const actual = filas.find((f) => f.mes === mesHoy);
   const total = (k: 'facturado' | 'causado' | 'proyectado' | 'esperado') => filas.reduce((s, f) => s + f[k], 0);
   const metaAnio = filas.reduce((s, f) => s + (f.meta ?? 0), 0);
   return (
@@ -334,14 +321,6 @@ function MetaFacturacion() {
         <Selector aria-label="Año" value={anio} onChange={(e) => setAnio(e.target.value)} className="w-28">{anios.map((a) => <option key={a}>{a}</option>)}</Selector>
         <Boton icono="check" disabled={!cambios.length} onClick={guardar}>Guardar{cambios.length ? ` (${cambios.length})` : ''}</Boton>
       </div>} cuerpo="p-0">
-      {actual && (
-        <div className="grid grid-cols-2 gap-3 border-b border-borde-suave p-4 md:grid-cols-4">
-          <Kpi etiqueta={`Meta de ${actual.nombre}`} valor={actual.meta != null ? pesos(actual.meta) : 'Sin fijar'} icono="flag" />
-          <Kpi etiqueta="Facturado del mes" valor={pesos(actual.facturado)} tono="verde" icono="check" sub={actual.cumple != null ? `${pct(actual.cumple)} de cumplimiento` : undefined} />
-          <Kpi etiqueta="Por facturar y proyectado" valor={pesos(actual.causado + actual.proyectado)} tono="azul" icono="chart" />
-          <Kpi etiqueta={actual.falta == null ? 'Esperado al cierre' : actual.falta > 0 ? 'Faltaría para la meta' : 'Se alcanza la meta'} valor={actual.falta == null ? pesos(actual.esperado) : pesos(Math.abs(actual.falta))} tono={actual.falta != null && actual.falta > 0 ? 'ambar' : 'verde'} icono="layers" sub={actual.falta != null && actual.falta <= 0 ? 'de más, según lo esperado' : undefined} />
-        </div>
-      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-fondo text-left text-xs text-tinta-suave"><tr>{['Mes', 'Meta del mes', 'Facturado', 'Cumplimiento', 'Causado por facturar', 'Proyectado (maduración)', 'Esperado', 'Frente a la meta'].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}</tr></thead>
@@ -362,7 +341,6 @@ function MetaFacturacion() {
           </tbody>
         </table>
       </div>
-      <div className="flex justify-end border-t border-borde-suave px-4 py-3"><Boton icono="check" disabled={!cambios.length} onClick={guardar}>Guardar{cambios.length ? ` (${cambios.length})` : ''}</Boton></div>
       <HistorialConfig area="facturacion" />
     </Tarjeta>
   );
@@ -457,8 +435,6 @@ function ProyeccionFacturacion() {
   const medida = (xs: typeof datos) => (verValor ? xs.reduce((s, x) => s + x.valor, 0) : xs.length);
   const valores = Object.fromEntries(series.map((s) => [s.id, categorias.map((k) => medida(datos.filter((x) => x.tipo === s.id && enCat(x, k) && (!s.id.startsWith('proy:') || pasaFiltro(x)))))]));
   const detalle = mesSel ? datos.filter((x) => x.clave === mesSel && (!x.tipo.startsWith('proy:') || pasaFiltro(x))) : [];
-  const totalAnio = (tipo: (t: string) => boolean) => medida(datos.filter((x) => x.clave.startsWith(anio) && tipo(x.tipo) && (!x.tipo.startsWith('proy:') || pasaFiltro(x))));
-  const fmtV = (n: number) => (verValor ? pesos(n) : num(n));
   return (
     <Tarjeta titulo="Proyección de facturación" acciones={
       <div className="flex flex-wrap items-center gap-2">
@@ -475,20 +451,11 @@ function ProyeccionFacturacion() {
           <div className="font-semibold">Contrarreloj de {NOMBRE_MES[Number(mesHoy.slice(5)) - 1]}</div>
           <label className="flex items-center gap-2 text-xs text-tinta-suave">Fecha máxima para radicar facturas<Entrada type="date" value={corte} min={hoy} onChange={(e) => fijarCorteFactura(mesHoy, e.target.value)} className="w-40" /></label>
           {faltanDias != null && <span className={cx('rounded-md px-2 py-0.5 text-xs font-semibold', faltanDias <= 3 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800')}>Quedan {faltanDias} días hábiles</span>}
-          <span className="ml-auto text-sm">{corte ? <>Llegarían a tiempo <b>{llegan.length}</b> de <b>{proyMes.length}</b> proyectados · <b>{pesos(llegan.reduce((s, x) => s + x.valor, 0))}</b></> : <>Proyectados este mes: <b>{proyMes.length}</b> · <b>{pesos(proyMes.reduce((s, x) => s + x.valor, 0))}</b>. Escribe la fecha máxima para ver si se alcanza.</>}</span>
+          <span className="ml-auto text-sm">{corte ? <>Llegarían a tiempo <b>{llegan.length}</b> de <b>{proyMes.length}</b> proyectados · <b>{pesos(llegan.reduce((s, x) => s + x.valor, 0))}</b></> : <>Proyectados este mes: <b>{proyMes.length}</b> · <b>{pesos(proyMes.reduce((s, x) => s + x.valor, 0))}</b></>}</span>
         </div>
         {proyMes.length > 0 && <div className="mt-3 max-h-56 overflow-auto rounded-lg border border-borde bg-white"><table className="w-full text-xs"><thead className="sticky top-0 bg-fondo text-left text-tinta-suave"><tr>{['Contrato', 'PRG', 'PRG del contrato', 'Locatario', 'Actividad', 'Llegaría el', '', 'Último comentario'].map((h) => <th key={h} className="px-3 py-1.5 font-medium">{h}</th>)}</tr></thead><tbody>{proyMes.map((x) => <tr key={x.caso.codigo} className="border-t border-borde-suave"><td className="px-3 py-1.5"><Link href={`/inmuebles/caso?id=${x.caso.codigo}`} className="font-semibold text-primario hover:underline">{x.caso.contratos[0] ?? x.caso.codigo}</Link></td><td className="whitespace-nowrap px-3 py-1.5">{prgActual(x.caso)}</td><td className={cx('px-3 py-1.5 tabular-nums', x.prg > 1 && 'font-semibold text-primario')}>{x.prg}</td><td className="max-w-[220px] truncate px-3 py-1.5">{x.caso.locatario}</td><td className="px-3 py-1.5">{ACT[x.caso.actividadId].nombre}</td><td className="px-3 py-1.5 tabular-nums">{fmt(x.fecha)}</td><td className="px-3 py-1.5">{corte && x.fecha > corte ? <span className="font-medium text-rojo">No alcanza</span> : ''}</td><td className="px-3 py-1.5"><CeldaComentario c={x.caso} /></td></tr>)}</tbody></table></div>}
       </div>
-      {escala === 'mes' && (
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Kpi etiqueta={`Facturado ${anio}`} valor={fmtV(totalAnio((t) => t === 'facturado'))} tono="verde" icono="check" />
-          <Kpi etiqueta="Causado por facturar" valor={fmtV(totalAnio((t) => t === 'causado'))} tono="ambar" icono="flag" />
-          <Kpi etiqueta={`Proyectado ${anio}`} valor={fmtV(totalAnio((t) => t.startsWith('proy:')))} tono="azul" icono="chart" />
-          <Kpi etiqueta={`Total esperado ${anio}`} valor={fmtV(totalAnio(() => true))} icono="layers" />
-        </div>
-      )}
       <Barras categorias={categorias} etiquetasX={escala === 'mes' ? NOMBRE_MES : undefined} series={series} valores={valores} apilado mostrarTotales alto={260} formato={(n) => (verValor ? `$${Math.round(n / 1e6)} M` : num(n))} />
-      {escala === 'mes' && <p className="mt-2 text-[11px] text-tinta-tenue">Elige un mes en el filtro para ver qué contratos lo componen.</p>}
       {mesSel && (
         <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-borde-suave">
           <table className="w-full text-xs">

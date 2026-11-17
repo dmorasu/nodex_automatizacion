@@ -1,7 +1,5 @@
 'use client';
 import { diasMutacion, TIEMPOS } from '@/lib/inmuebles/dominio/parametros';
-import { RefCaso } from './casos';
-import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ACT, ACTIVIDADES, ETAPA_CORTA } from '@/lib/inmuebles/dominio/actividades';
 import { aDia, deDia, diasCalendario, diasHabiles, esHabil, fmt, fmtLargo, MES_CORTO, NOMBRE_MES } from '@/lib/inmuebles/dominio/calendario';
@@ -12,6 +10,7 @@ import { EQUIPO_NOMBRE } from '@/lib/inmuebles/datos/catalogos';
 import { descargarXlsx } from '@/lib/inmuebles/datos/excel';
 import { actividadNombre, useDatos } from '@/components/inmuebles/store';
 import { Barras, Lineas, SERIE } from './graficos';
+import { PlazosEtapas } from './operacion';
 import { Boton, cx, Kpi, num, pct, Selector, Tarjeta, QuitarFiltros } from './ui';
 
 /**
@@ -31,41 +30,13 @@ const enPeriodo = (iso: string | undefined | null, p: Periodo) => !!iso && iso.s
 type GestionCaso = Gestion & { caso: Caso };
 const tipoGestion = (g: Gestion) => (g.actividadNueva ? 'Cambio de actividad' : g.estadoNuevo ? 'Cambio de estado' : g.comentario.startsWith('Datos actualizados') ? 'Datos del caso' : g.comentario.startsWith('Reasignación') ? 'Reasignación' : 'Seguimiento');
 
-/** Mapa de calor del año: cada cuadro es un día; más oscuro = más gestiones registradas. */
-function MapaCalorAnio({ anio, porDia, sel, onSel, hoy }: { anio: string; porDia: Map<string, number>; sel: string | null; onSel: (d: string) => void; hoy: string }) {
-  const ini = aDia(lunesDe(`${anio}-01-01`)), fin = aDia(`${anio}-12-31`);
-  const semanas: string[][] = [];
-  for (let d = ini; d <= fin; d += 7) semanas.push(Array.from({ length: 7 }, (_, k) => deDia(d + k)));
-  const max = Math.max(1, ...porDia.values());
-  const color = (n: number) => (!n ? '#eef1f5' : n / max > 0.66 ? '#7d6645' : n / max > 0.33 ? '#6d9be0' : n / max > 0.1 ? '#b9cff1' : '#dde7f7');
-  return (
-    <div className="overflow-x-auto">
-      <div className="inline-flex gap-[3px]">
-        <div className="mr-1 flex flex-col gap-[3px] pt-4 text-[9px] text-tinta-tenue">{['L', '', 'M', '', 'V', '', 'D'].map((t, i) => <div key={i} className="h-[11px] leading-[11px]">{t}</div>)}</div>
-        {semanas.map((s, i) => (
-          <div key={i} className="flex flex-col gap-[3px]">
-            <div className="h-3 text-[9px] text-tinta-tenue">{s.find((d) => d.slice(8) === '01' && d.startsWith(anio)) ? MES_CORTO[Number(s.find((d) => d.slice(8) === '01')!.slice(5, 7)) - 1] : ''}</div>
-            {s.map((d) => {
-              const fuera = !d.startsWith(anio) || d > hoy;
-              const n = porDia.get(d) ?? 0;
-              return <button key={d} disabled={fuera} onClick={() => onSel(d)} title={`${fmt(d)}: ${n} ${n === 1 ? 'gestión' : 'gestiones'}`} className={cx('h-[11px] w-[11px] rounded-[2px]', sel === d && 'ring-2 ring-tinta ring-offset-1', fuera && 'opacity-20')} style={{ background: fuera ? '#f3f4f6' : color(n) }} />;
-            })}
-          </div>
-        ))}
-      </div>
-      <div className="mt-2 flex items-center gap-1 text-[10px] text-tinta-tenue">Menos {['#eef1f5', '#dde7f7', '#b9cff1', '#6d9be0', '#7d6645'].map((c) => <span key={c} className="h-[11px] w-[11px] rounded-[2px]" style={{ background: c }} />)} Más</div>
-    </div>
-  );
-}
-
 /** Lo que hizo la persona: mapa de calor, gráfica por día/semana/mes y el detalle de cada gestión guardada. */
 function LoQueHice({ u, p }: { u: Usuario; p: Periodo }) {
-  const { casos, hoy, usuarios } = useDatos();
+  const { casos, hoy } = useDatos();
   const [escala, setEscala] = useState<'dia' | 'semana' | 'mes'>(p.mes ? 'dia' : 'mes');
-  const [sel, setSel] = useState<{ tipo: 'dia' | 'semana' | 'mes'; v: string } | null>(null);
+  const [sel] = useState<{ tipo: 'dia' | 'semana' | 'mes'; v: string } | null>(null);
   const todas: GestionCaso[] = useMemo(() => casos.flatMap((c) => c.gestiones.filter((g) => g.usuarioId === u.id && g.origen !== 'PORTAL' && g.origen !== 'SISTEMA').map((g) => ({ ...g, caso: c }))), [casos, u.id]);
   const delAnio = todas.filter((g) => dia(g).startsWith(p.anio));
-  const porDiaAnio = useMemo(() => { const m = new Map<string, number>(); for (const g of delAnio) m.set(dia(g), (m.get(dia(g)) ?? 0) + 1); return m; }, [delAnio]);
   const delPeriodo = delAnio.filter((g) => enPeriodo(dia(g), p));
   const esc = p.mes ? escala : escala === 'dia' ? 'semana' : escala;
   const cats = useMemo(() => {
@@ -87,36 +58,10 @@ function LoQueHice({ u, p }: { u: Usuario; p: Periodo }) {
   const etq = (c: string) => (esc === 'mes' ? etiquetaMes(c) : esc === 'semana' ? `sem ${fmt(c).slice(0, 5)}` : fmt(c).slice(0, 5));
   const lista = (sel ? delAnio.filter((g) => (sel.tipo === 'dia' ? dia(g) === sel.v : sel.tipo === 'semana' ? lunesDe(dia(g)) === sel.v : dia(g).startsWith(sel.v))) : delPeriodo).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const tituloLista = sel ? (sel.tipo === 'dia' ? fmtLargo(sel.v) : sel.tipo === 'semana' ? `Semana del ${fmt(sel.v)}` : `${NOMBRE_MES[Number(sel.v.slice(5, 7)) - 1]} ${sel.v.slice(0, 4)}`) : p.mes ? `${NOMBRE_MES[Number(p.mes) - 1]} ${p.anio}` : `Año ${p.anio}`;
-  const resumenTipos = Object.entries(lista.reduce<Record<string, number>>((m, g) => { const t = tipoGestion(g); m[t] = (m[t] ?? 0) + 1; return m; }, {}));
-  const casosDistintos = new Set(lista.map((g) => g.caso.codigo)).size;
   const descargar = () => descargarXlsx(`mis_gestiones_${tituloLista.replace(/\W+/g, '_')}.xlsx`, [{ nombre: 'Gestiones', filas: [['Fecha', 'Hora', 'Caso', 'Locatario', 'Tipo', 'Actividad anterior', 'Actividad nueva', 'Estado nuevo', 'Comentario'], ...lista.map((g) => [dia(g), g.fecha.slice(11, 16), g.caso.codigo, g.caso.locatario, tipoGestion(g), g.actividadAnterior ? actividadNombre(g.actividadAnterior) : '', g.actividadNueva ? actividadNombre(g.actividadNueva) : '', g.estadoNuevo ?? '', g.comentario])], anchos: [12, 8, 10, 34, 18, 30, 30, 14, 80] }]);
-  // Tus récords: mejor día, mejor mes y racha de días hábiles seguidos con gestión.
-  const porDiaTodo = new Map<string, number>(); for (const g of todas) porDiaTodo.set(dia(g), (porDiaTodo.get(dia(g)) ?? 0) + 1);
-  const porMesTodo = new Map<string, number>(); for (const g of todas) porMesTodo.set(dia(g).slice(0, 7), (porMesTodo.get(dia(g).slice(0, 7)) ?? 0) + 1);
-  const mejorDia = [...porDiaTodo.entries()].sort((a, b) => b[1] - a[1])[0];
-  const mejorMes = [...porMesTodo.entries()].sort((a, b) => b[1] - a[1])[0];
-  const racha = (() => { let n = 0, d = aDia(hoy); if (!porDiaTodo.has(hoy)) d--; for (let k = 0; k < 400; k++, d--) { const iso = deDia(d); if (!esHabil(iso)) continue; if (porDiaTodo.has(iso)) n++; else break; } return n; })();
-  const mesActual = porMesTodo.get(hoy.slice(0, 7)) ?? 0;
-  // Mensaje del día: la persona sabe que la productividad se monitorea.
-  const hoyN = todas.filter((g) => dia(g) === hoy).length;
-  const promDia = (() => { const ds = new Map<string, number>(); for (const g of todas) { const d = dia(g); if (aDia(d) > aDia(hoy) - 30 && d < hoy) ds.set(d, (ds.get(d) ?? 0) + 1); } return ds.size ? [...ds.values()].reduce((a, b) => a + b, 0) / ds.size : 0; })();
-  const animo = hoyN === 0 ? { e: '😟', t: 'Hoy no se evidencian gestiones registradas.', c: 'border-red-200 bg-red-50 text-red-900' }
-    : hoyN < promDia * 0.6 ? { e: '😐', t: `Hoy llevas ${hoyN} ${hoyN === 1 ? 'gestión' : 'gestiones'}; tu promedio diario es ${promDia.toFixed(1)}.`, c: 'border-amber-200 bg-amber-50 text-amber-900' }
-    : hoyN >= promDia * 1.2 ? { e: '🚀', t: `¡Gran día! Llevas ${hoyN} gestiones (tu promedio es ${promDia.toFixed(1)}).`, c: 'border-green-200 bg-green-50 text-green-900' }
-    : { e: '🙂', t: `Vas bien: ${hoyN} gestiones hoy (tu promedio es ${promDia.toFixed(1)}).`, c: 'border-green-200 bg-green-50 text-green-900' };
   return (
     <Tarjeta titulo="Lo que hiciste">
-      <div className="space-y-5">
-        <div className={cx('flex items-center gap-3 rounded-xl border px-4 py-3 text-sm', animo.c)}>
-          <span className="text-3xl" aria-hidden>{animo.e}</span>
-          <div><b>{animo.t}</b><div className="text-xs opacity-80">La coordinación monitorea la productividad diaria: registra cada llamada, correo o avance en la plataforma (y cópialo en Bizagi).</div></div>
-        </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Kpi etiqueta="🏆 Tu mejor día" valor={mejorDia ? num(mejorDia[1]) : '—'} icono="star" sub={mejorDia ? `gestiones el ${fmtLargo(mejorDia[0])}` : 'aún sin gestiones'} />
-          <Kpi etiqueta="📅 Tu mejor mes" valor={mejorMes ? num(mejorMes[1]) : '—'} icono="calendar" sub={mejorMes ? `${NOMBRE_MES[Number(mejorMes[0].slice(5)) - 1]} ${mejorMes[0].slice(0, 4)}` : ''} />
-          <Kpi etiqueta="🔥 Racha" valor={`${racha} ${racha === 1 ? 'día' : 'días'}`} icono="bolt" sub="días hábiles seguidos con gestión" />
-          <Kpi etiqueta="Este mes" valor={num(mesActual)} icono="chart" sub={mejorMes && mesActual >= mejorMes[1] ? '¡Vas en tu mejor mes!' : mejorMes ? `te faltan ${mejorMes[1] - mesActual} para igualar tu mejor mes` : ''} />
-        </div>
+      <div className="space-y-4">
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="text-sm"><b className="tabular-nums">{num(delPeriodo.length)}</b> gestiones en {p.mes ? `${NOMBRE_MES[Number(p.mes) - 1]} ${p.anio}` : p.anio} · promedio <b className="tabular-nums">{(delPeriodo.length / Math.max(1, valores.seg.filter((_, i) => valores.seg[i] + valores.mov[i] > 0).length || 1)).toFixed(1)}</b> por {esc === 'dia' ? 'día con gestión' : esc === 'semana' ? 'semana' : 'mes'}</div>
@@ -124,10 +69,9 @@ function LoQueHice({ u, p }: { u: Usuario; p: Periodo }) {
               {([['dia', 'Por día'], ['semana', 'Por semana'], ['mes', 'Por mes']] as const).filter(([id]) => p.mes || id !== 'dia').map(([id, t]) => <button key={id} onClick={() => setEscala(id)} className={cx('rounded-md px-2.5 py-1 font-medium', esc === id ? 'bg-primario text-white' : 'text-tinta-suave')}>{t}</button>)}
             </div>
           </div>
-          <Lineas categorias={cats} etiquetasX={cats.map(etq)} series={[{ id: 'yo', nombre: 'Tus gestiones', color: '#7d6645', valores: cats.map((_, i) => valores.seg[i] + valores.mov[i]) }]} alto={220} />
-          <p className="mt-1 text-[11px] text-tinta-tenue">Gestiones que registraste en la plataforma. De tus {num(delPeriodo.length)} gestiones del periodo, {num(valores.mov.reduce((a, b) => a + b, 0))} movieron el caso de actividad o estado.</p>
+          {delPeriodo.length > 0 && <Lineas categorias={cats} etiquetasX={cats.map(etq)} series={[{ id: 'yo', nombre: 'Tus gestiones', color: '#0891b2', valores: cats.map((_, i) => valores.seg[i] + valores.mov[i]) }]} alto={220} />}
         </div>
-        <div className="flex justify-end"><Boton v="secundario" icono="download" onClick={descargar}>Descargar mis gestiones del periodo (Excel)</Boton></div>
+        {lista.length > 0 && <div className="flex justify-end"><Boton v="secundario" icono="download" onClick={descargar}>Descargar mis gestiones (Excel)</Boton></div>}
       </div>
     </Tarjeta>
   );
@@ -145,21 +89,10 @@ function Meta({ u, p }: { u: Usuario; p: Periodo }) {
   const metaMes = (mes: string) => metaDe(metas, u.id, mes)?.valor ?? sugerirMeta(casos, u, usuarios, mes).sugerida;
   const valMeta = meses.map(metaMes);
   const mesSel = p.mes ? `${p.anio}-${p.mes}` : hoy.slice(0, 7) <= `${p.anio}-12` ? hoy.slice(0, 7) : `${p.anio}-12`;
-  const i = meses.indexOf(mesSel);
-  const logrado = p.mes ? logros[i] ?? 0 : logros.reduce((a, b) => a + b, 0);
-  const meta = p.mes ? valMeta[i] ?? metaMes(mesSel) : valMeta.reduce((a, b) => a + b, 0);
   const fijada = !!metaDe(metas, u.id, mesSel);
   return (
     <Tarjeta titulo={`${m.nombre} · tu meta`} sub={fijada || !p.mes ? undefined : "Meta sugerida"}>
-      <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <div>
-          <div className="text-xs text-tinta-suave">{p.mes ? `${NOMBRE_MES[Number(p.mes) - 1]} ${p.anio}` : `Año ${p.anio} (acumulado)`}</div>
-          <div className="mt-1 text-4xl font-semibold tabular-nums">{logrado}<span className="ml-1 text-base font-normal text-tinta-tenue">/ {meta}</span></div>
-          <div className="mt-2 h-2 rounded-full bg-fondo"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (logrado / Math.max(1, meta)) * 100)}%`, background: logrado >= meta ? '#0ca30c' : '#7d6645' }} /></div>
-          <div className="mt-1.5 text-xs text-tinta-suave">{logrado >= meta ? '¡Meta cumplida!' : `Faltan ${meta - logrado} ${m.unidad}.`}</div>
-        </div>
-        <Barras categorias={meses} etiquetasX={meses.map(etiquetaMes)} series={[{ id: 'l', nombre: contratosMes ? 'Logrado (por PRG)' : 'Logrado', color: SERIE[2] }, ...(contratosMes ? [{ id: 'c', nombre: 'Por contrato', color: SERIE[0] }] : []), { id: 'm', nombre: 'Meta', color: '#c9d3e0' }]} valores={{ l: logros, ...(contratosMes ? { c: contratosMes } : {}), m: valMeta }} alto={180} />
-      </div>
+              <Barras categorias={meses} etiquetasX={meses.map(etiquetaMes)} series={[{ id: 'l', nombre: contratosMes ? 'Logrado (por PRG)' : 'Logrado', color: SERIE[2] }, ...(contratosMes ? [{ id: 'c', nombre: 'Por contrato', color: SERIE[0] }] : []), { id: 'm', nombre: 'Meta', color: '#c9d3e0' }]} valores={{ l: logros, ...(contratosMes ? { c: contratosMes } : {}), m: valMeta }} alto={180} />
     </Tarjeta>
   );
 }
@@ -184,12 +117,13 @@ function Contacto({ u, p }: { u: Usuario; p: Periodo }) {
   });
   const gestionesPorCaso = mios.map((c) => c.gestiones.filter((g) => g.usuarioId === u.id && g.origen !== 'PORTAL' && dia(g) <= (c.hitos.finEntregaDocs ?? hoy)).length);
   const max = pasos[0].n || 1;
+  if (!mios.length) return null;
   return (
     <Tarjeta titulo="Embudo de contacto">
       <div className="space-y-2.5">
         {pasos.map((x, i) => (
           <div key={x.t} className="grid items-center gap-3 sm:grid-cols-[180px_minmax(0,1fr)_170px]">
-            <div><div className="text-sm font-medium">{x.t}</div><div className="text-[11px] text-tinta-tenue">{x.desc}</div></div>
+            <div className="text-sm font-medium">{x.t}</div>
             <div className="h-7 rounded-md bg-fondo"><div className="flex h-full items-center rounded-md px-2 text-xs font-semibold text-white" style={{ width: `${Math.max(6, (x.n / max) * 100)}%`, background: SERIE[i === 3 ? 2 : 0], opacity: 1 - i * 0.1 }}>{num(x.n)}</div></div>
             <div className="text-xs text-tinta-suave">{i === 0 ? '100 %' : `${pct(x.n / max)} del total`}{x.med != null && <div className={cx(i === 3 && 'font-semibold text-tinta')}>{i === 3 ? 'El cliente tarda ' : ''}{x.med} d háb. desde el paso anterior</div>}</div>
           </div>
@@ -205,7 +139,7 @@ function Contacto({ u, p }: { u: Usuario; p: Periodo }) {
 
 /** Catastro: radicaciones y mutaciones finalizadas por día/mes, ANS de radicación y mutaciones fuera de 90 días. */
 function Catastro({ u, p }: { u: Usuario; p: Periodo }) {
-  const { casos, hoy, metas, usuarios } = useDatos();
+  const { casos, hoy } = useDatos();
   const [esc, setEsc] = useState<'dia' | 'mes'>(p.mes ? 'dia' : 'mes');
   const suyos = useMemo(() => casos.filter((c) => c.historial.some((t) => (t.actividadId === 'pendiente-radicacion' || t.actividadId === 'mutacion-radicada') && t.analistaId === u.id)), [casos, u.id]);
   const e = p.mes ? esc : 'mes';
@@ -217,9 +151,6 @@ function Catastro({ u, p }: { u: Usuario; p: Periodo }) {
   const enAns = radPer.filter((c) => c.hitos.envioBuenRegistro && diasHabiles(c.hitos.envioBuenRegistro, c.hitos.solicitudMutacion!) <= TIEMPOS.ansRadicacion).length;
   // Productividad: lo que le entró a la etapa en el periodo frente a lo que sacó (la salida es la radicación; finalizar depende de catastro).
   const ingresaron = casos.filter((c) => { const t = c.historial.find((h) => ACT[h.actividadId].grupo === 'CATASTRO' && h.analistaId === u.id); return !!t && enPeriodo(t.entrada, p); }).length;
-  const mesMeta = p.mes ? `${p.anio}-${p.mes}` : hoy.slice(0, 7);
-  const metaMes = metaDe(metas, u.id, mesMeta)?.valor ?? sugerirMeta(casos, u, usuarios, mesMeta).sugerida;
-  const radMes = suyos.filter((c) => c.hitos.solicitudMutacion?.startsWith(mesMeta)).length;
   const abiertas = suyos.filter((c) => c.actividadId === 'mutacion-radicada' && c.hitos.solicitudMutacion);
   const fuera90 = abiertas.filter((c) => diasMutacion(c.hitos.solicitudMutacion!, hoy) > TIEMPOS.mutacion);
   const proximas = abiertas.filter((c) => { const d = diasMutacion(c.hitos.solicitudMutacion!, hoy); return TIEMPOS.mutacion - d <= TIEMPOS.porVencerMutacion && d <= TIEMPOS.mutacion; });
@@ -227,18 +158,13 @@ function Catastro({ u, p }: { u: Usuario; p: Periodo }) {
   const selector = p.mes && <div className="flex rounded-lg border border-borde bg-white p-0.5 text-xs">{([['dia', 'Por día'], ['mes', 'Por mes']] as const).map(([id, t]) => <button key={id} onClick={() => setEsc(id)} className={cx('rounded-md px-2.5 py-1 font-medium', e === id ? 'bg-primario text-white' : 'text-tinta-suave')}>{t}</button>)}</div>;
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Kpi etiqueta="Radicaciones en el periodo" valor={num(radPer.length)} tono="azul" icono="map" />
-        <Kpi etiqueta="Meta de radicaciones" valor={`${num(radMes)} de ${num(metaMes)}`} tono={radMes >= metaMes ? 'verde' : 'ambar'} icono="flag" sub={`en ${NOMBRE_MES[Number(mesMeta.slice(5)) - 1]}`} />
-        <Kpi etiqueta="Productividad" valor={`${num(ingresaron)} → ${num(radPer.length)}`} icono="layers" sub="ingresaron a la etapa → radicadas" />
-        <Kpi etiqueta={`Radicadas en ≤ ${TIEMPOS.ansRadicacion} días hábiles`} valor={radPer.length ? pct(enAns / radPer.length) : '—'} tono={radPer.length && enAns / radPer.length < 0.8 ? 'rojo' : 'verde'} icono="shield" sub="desde el buen registro" />
-        <Kpi etiqueta="Mutaciones abiertas" valor={num(abiertas.length)} icono="clock" sub={`${proximas.length} por vencer`} />
-        <Kpi etiqueta={`Superan ${TIEMPOS.mutacion} días`} valor={num(fuera90.length)} tono="rojo" icono="alert" sub="seguimiento urgente" />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Kpi etiqueta="Radicaciones en el periodo" valor={num(radPer.length)} tono="azul" icono="map" sub={`ingresaron ${num(ingresaron)} a la etapa`} />
+        <Kpi etiqueta={`Radicadas en ≤ ${TIEMPOS.ansRadicacion} días hábiles`} valor={radPer.length ? pct(enAns / radPer.length) : '—'} tono={radPer.length && enAns / radPer.length < 0.8 ? 'rojo' : 'verde'} icono="shield" />
+        <Kpi etiqueta="Mutaciones abiertas" valor={num(abiertas.length)} icono="clock" sub={proximas.length ? `${proximas.length} por vencer` : undefined} />
+        <Kpi etiqueta={`Superan ${TIEMPOS.mutacion} días`} valor={num(fuera90.length)} tono={fuera90.length ? 'rojo' : 'verde'} icono="alert" />
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Tarjeta titulo="Radicaciones de mutación" acciones={selector}><Barras categorias={cats} etiquetasX={cats.map(etq)} series={[{ id: 'r', nombre: 'Radicadas', color: SERIE[5] }]} valores={{ r: rad }} mostrarTotales alto={200} /></Tarjeta>
-        <Tarjeta titulo="Mutaciones finalizadas" acciones={selector}><Barras categorias={cats} etiquetasX={cats.map(etq)} series={[{ id: 'f', nombre: 'Finalizadas', color: SERIE[2] }]} valores={{ f: finz }} mostrarTotales alto={200} /></Tarjeta>
-      </div>
+      {rad.some(Boolean) || finz.some(Boolean) ? <Tarjeta titulo="Radicaciones y mutaciones finalizadas" acciones={selector}><Barras categorias={cats} etiquetasX={cats.map(etq)} series={[{ id: 'r', nombre: 'Radicadas', color: SERIE[5] }, { id: 'f', nombre: 'Finalizadas', color: SERIE[2] }]} valores={{ r: rad, f: finz }} alto={200} /></Tarjeta> : null}
     </>
   );
 }
@@ -320,7 +246,6 @@ export function MisIndicadores({ u }: { u: Usuario }) {
   const activos = casos.filter((c) => c.analistaId === u.id && requiereSeguimiento(c));
   const n = (nv: string) => activos.filter((c) => diag.get(c.codigo)?.nivel === nv).length;
   const venc = n('vencido');
-  const alDia = activos.length - venc;
   const susp = activos.filter((c) => c.estado === 'SUSPENDIDO').length;
   const gPer = casos.reduce((s, c) => s + c.gestiones.filter((g) => g.usuarioId === u.id && g.origen !== 'SISTEMA' && g.origen !== 'PORTAL' && enPeriodo(dia(g), p)).length, 0);
   const mesesDisp = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).filter((m) => `${p.anio}-${m}` <= hoy.slice(0, 7));
@@ -343,14 +268,14 @@ export function MisIndicadores({ u }: { u: Usuario }) {
           <Selector value={p.mes} onChange={(e) => setP({ ...p, mes: e.target.value })} className="w-40"><option value="">Todo el año</option>{mesesDisp.map((m) => <option key={m} value={m}>{NOMBRE_MES[Number(m) - 1]}</option>)}</Selector>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        {cumple && <Kpi etiqueta={`Cumplimiento de mi meta · ${cumple.etiqueta}`} valor={pct(cumple.logro / Math.max(1, cumple.meta))} tono={cumple.logro >= cumple.meta ? 'verde' : cumple.logro / Math.max(1, cumple.meta) >= 0.7 ? 'ambar' : 'rojo'} icono="flag" sub={`${cumple.logro} de ${cumple.meta} ${cumple.unidad}`} />}
-        <Kpi etiqueta="Mis casos activos (hoy)" valor={num(activos.length)} icono="layers" sub={susp ? `${susp} suspendidos` : 'en trámite'} />
-        <Kpi etiqueta="Al día (hoy)" valor={num(alDia)} tono="verde" icono="check" sub={activos.length ? `${pct(alDia / activos.length)} · ${n('hoy') + n('pronto')} vencen en ≤ 3 días` : undefined} />
-        <Kpi etiqueta="Vencidos (hoy)" valor={num(venc)} tono="rojo" icono="alert" sub="seguimiento atrasado" />
-        <Kpi etiqueta="Gestiones en el periodo" valor={num(gPer)} tono="azul" icono="chart" sub="seguimientos y cambios" />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {cumple && <Kpi etiqueta={`Mi meta · ${cumple.etiqueta}`} valor={pct(cumple.logro / Math.max(1, cumple.meta))} tono={cumple.logro >= cumple.meta ? 'verde' : cumple.logro / Math.max(1, cumple.meta) >= 0.7 ? 'ambar' : 'rojo'} icono="flag" sub={`${cumple.logro} de ${cumple.meta} ${cumple.unidad}`} />}
+        <Kpi etiqueta="Mis casos activos" valor={num(activos.length)} icono="layers" sub={susp ? `${susp} suspendidos` : undefined} />
+        <Kpi etiqueta="Vencidos" valor={num(venc)} tono={venc ? 'rojo' : 'verde'} icono="alert" sub={activos.length ? `${pct(1 - venc / activos.length)} al día` : undefined} />
+        <Kpi etiqueta="Gestiones en el periodo" valor={num(gPer)} tono="azul" icono="chart" />
       </div>
-      <ComoMeMiden u={u} />
+      <ComoMeMiden u={u} />      <ComoMeMiden u={u} />
+      <PlazosEtapas casos={activos} qs="" />
       <Meta key={`m${p.anio}${p.mes}`} u={u} p={p} />
       {u.grupo === 'CONTACTO' && <Contacto u={u} p={p} />}
       {u.grupo === 'CATASTRO' && <Catastro key={`c${p.anio}${p.mes}`} u={u} p={p} />}

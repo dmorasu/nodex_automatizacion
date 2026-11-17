@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useState } from 'react';
 import { ACT, RESPONSABLE_NOMBRE } from '@/lib/inmuebles/dominio/actividades';
 import type { Diagnostico, Gravedad, Nivel } from '@/lib/inmuebles/dominio/prioridad';
 import type { Caso } from '@/lib/inmuebles/dominio/tipos';
@@ -38,44 +39,66 @@ export function Situacion({ caso, dg, onActividad, onDocs, onComentar, onNotific
     'contacto-ok': 'Cada 5 días hábiles: llama y reenvía el recordatorio de entrega de documentos.',
     'escalado-banco': 'Espera la respuesta del banco y registra la decisión.',
   };
+  // Rediseño 2026-11-17: una línea de estado, el siguiente paso, alertas plegadas y tres acciones a la vista
+  // (el resto en «Más acciones»). Quién tiene el caso ya está en la cabecera.
+  const acciones: { id: string; t: string; icono: string; onClick: () => void; principal?: boolean }[] = [];
+  if (onLlamada && caso.llamadaAgendada && aDia(caso.llamadaAgendada.fecha) <= aDia(hoy)) acciones.push({ id: 'llamada', t: 'Realicé la llamada agendada', icono: 'phone', onClick: onLlamada, principal: true });
+  acciones.push({ id: 'seguimiento', t: 'Registrar seguimiento', icono: 'edit', onClick: onComentar, principal: !acciones.length });
+  if (otras.some((s) => s.id === 'docs')) acciones.push({ id: 'docs', t: 'Revisar documentos', icono: 'file', onClick: onDocs });
+  if (otras.some((s) => s.id === 'faltan-docs')) acciones.push({ id: 'cargar', t: 'Cargar documentos', icono: 'upload', onClick: onDocs });
+  if (onAgendar) acciones.push({ id: 'agendar', t: caso.llamadaAgendada ? 'Reprogramar llamada' : 'Agendar llamada', icono: 'calendar', onClick: onAgendar });
+  if (!ACTIVIDADES_GUIADAS.includes(caso.actividadId)) for (const id of dg.siguientes) acciones.push({ id, t: `Pasar a ${ACT[id].nombre}`, icono: 'arrow', onClick: () => onActividad(id) });
+  const visibles = acciones.slice(0, 3), mas = acciones.slice(3);
   return (
-    <section className={cx('overflow-hidden rounded-xl border border-borde border-l-4 bg-white', e.borde)}>
-      <div className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5', e.fondo)}>
-        <Icon n={e.icono} className={cx('h-5 w-5', e.texto)} />
-        <span className={cx('text-base font-semibold', e.texto)}>{dg.titular}</span>
+    <section className="rounded-xl border border-borde bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-borde-suave px-5 py-3">
+        <span className={cx('grid h-7 w-7 place-items-center rounded-full', e.fondo)}><Icon n={e.icono} className={cx('h-4 w-4', e.texto)} /></span>
+        <span className={cx('font-semibold', e.texto)}>{dg.titular}</span>
         {principal && <span className="text-sm text-tinta-suave">{principal.texto}</span>}
-        <span className="ml-auto text-xs text-tinta-suave">En manos de <b className="text-tinta">{RESPONSABLE_NOMBRE[a.responsable]}</b>{caso.analistaId && <> · Caso en gestión de <b className="text-tinta">{nombreUsuario(caso.analistaId)}</b> ({rolDe(caso.analistaId)})</>}</span>
       </div>
-      <div className="space-y-3 px-4 py-3">
-        <div className="flex gap-2.5">
-          <Icon n="sparkle" className="mt-0.5 h-4 w-4 shrink-0 text-primario" />
-          <div className="text-sm"><b>Siguiente paso: </b>{pasoBreve[caso.actividadId.startsWith('escalado-banco') ? 'escalado-banco' : caso.actividadId] ?? dg.queHacer}</div>
-        </div>
-        {cita && <div className="flex gap-2.5 text-sm"><Icon n="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-primario" /><div><b>Firma en notaría:</b> el locatario dijo que va el <b>{fmt(cita.fecha)}</b>{cita.historial.length > 0 && <span className="text-tinta-suave"> · la cambió {cita.historial.length} {cita.historial.length === 1 ? 'vez' : 'veces'} (antes: {cita.historial.map((h) => fmt(h.fecha)).join(', ')})</span>}.</div></div>}
+      <div className="space-y-3 px-5 py-4">
+        <p className="text-[15px] leading-relaxed text-tinta">{pasoBreve[caso.actividadId.startsWith('escalado-banco') ? 'escalado-banco' : caso.actividadId] ?? dg.queHacer}</p>
+        {cita && <p className="flex gap-2 text-sm"><Icon n="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-primario" /><span><b>Firma en notaría:</b> el locatario va el <b>{fmt(cita.fecha)}</b>{cita.historial.length > 0 && <span className="text-tinta-suave"> · la cambió {cita.historial.length} {cita.historial.length === 1 ? 'vez' : 'veces'}</span>}.</span></p>}
         {otras.length > 0 && (
-          <ul className="space-y-1.5 border-t border-borde-suave pt-3">
-            {otras.map((s) => (
-              <li key={s.id} className="flex gap-2.5 text-sm">
-                <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', GRAV[s.gravedad])} />
-                <span>{s.texto}{s.accion && <span className="text-tinta-suave"> {s.accion}</span>}</span>
-              </li>
-            ))}
-          </ul>
+          <details className="group text-sm">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-tinta-suave hover:text-tinta">
+              <Icon n="alert" className={cx('h-3.5 w-3.5', otras.some((s) => s.gravedad === 'critica') ? 'text-rojo' : 'text-ambar')} />
+              {otras.length} {otras.length === 1 ? 'alerta' : 'alertas'}
+              <Icon n="right" className="h-3 w-3 transition group-open:rotate-90" />
+            </summary>
+            <ul className="mt-2 space-y-1.5">
+              {otras.map((s) => (
+                <li key={s.id} className="flex gap-2.5">
+                  <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', GRAV[s.gravedad])} />
+                  <span className="text-tinta-suave">{s.texto}{s.accion && <> {s.accion}</>}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         {!cerrado && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-borde-suave pt-3">
-            {onLlamada && caso.llamadaAgendada && aDia(caso.llamadaAgendada.fecha) <= aDia(hoy) && <Boton icono="phone" onClick={onLlamada} className="h-8 px-3 text-xs">Realicé la llamada agendada</Boton>}
-            <Boton v="secundario" icono="edit" onClick={onComentar} className="h-8 px-3 text-xs">Registrar seguimiento</Boton>
-            {onAgendar && <Boton v="fantasma" icono="calendar" onClick={onAgendar} className="h-8 px-3 text-xs ring-1 ring-primario/40 text-primario">{caso.llamadaAgendada ? 'Reprogramar llamada' : 'Agendar llamada'}</Boton>}
-            {!ACTIVIDADES_GUIADAS.includes(caso.actividadId) && dg.siguientes.map((id) => (
-              <Boton key={id} v="fantasma" icono="arrow" onClick={() => onActividad(id)} className="h-8 px-3 text-xs ring-1 ring-borde">Pasar a {ACT[id].nombre}</Boton>
-            ))}
-            {otras.some((s) => s.id === 'docs') && <Boton v="fantasma" icono="file" onClick={onDocs} className="h-8 px-3 text-xs ring-1 ring-borde">Revisar documentos</Boton>}
-            {otras.some((s) => s.id === 'faltan-docs') && <Boton v="fantasma" icono="upload" onClick={onDocs} className="h-8 px-3 text-xs ring-1 ring-borde">Cargar documentos</Boton>}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {visibles.map((x) => <Boton key={x.id} v={x.principal ? 'primario' : 'secundario'} icono={x.icono} onClick={x.onClick} className="h-9 px-3.5 text-sm">{x.t}</Boton>)}
+            {mas.length > 0 && <MasAcciones acciones={mas} />}
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+/** Menú desplegable con las acciones que no caben a la vista. */
+function MasAcciones({ acciones }: { acciones: { id: string; t: string; icono: string; onClick: () => void }[] }) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <div className="relative" onMouseLeave={() => setAbierto(false)}>
+      <Boton v="secundario" onClick={() => setAbierto((v) => !v)} className="h-9 px-3.5 text-sm" aria-expanded={abierto}>Más acciones<Icon n="right" className="h-3.5 w-3.5 rotate-90" /></Boton>
+      {abierto && (
+        <ul className="absolute left-0 z-30 mt-1 min-w-[240px] rounded-lg border border-borde bg-white py-1 shadow-lg">
+          {acciones.map((x) => <li key={x.id}><button type="button" onClick={() => { setAbierto(false); x.onClick(); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-fondo"><Icon n={x.icono} className="h-4 w-4 text-tinta-tenue" />{x.t}</button></li>)}
+        </ul>
+      )}
+    </div>
   );
 }
 

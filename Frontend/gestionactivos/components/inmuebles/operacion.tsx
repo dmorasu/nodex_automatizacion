@@ -2,18 +2,18 @@
 import { TIEMPOS } from '@/lib/inmuebles/dominio/parametros';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import type React from 'react';
 import { CalendarioGestiones } from './calendario';
 import { MutacionesCatastro } from './catastro';
 import { ColaTrabajo } from './cola';
 import { puedeRevisar, TIPOS_DOCUMENTO, ultimoDoc } from '@/lib/inmuebles/dominio/documentos';
 import { enCola, esNuevoAsignado, ordenGestion } from '@/lib/inmuebles/dominio/prioridad';
-import { gestionesUnicas } from '@/lib/inmuebles/dominio/indicadores';
-import { Boton, cx, Icon, miles, Tarjeta, QuitarFiltros } from './ui';
+import { Boton, cx, DatoContacto, Icon, miles, Pestanas, QuitarFiltros, Selector, Tarjeta, Vacio } from './ui';
 import { ACT, ACTIVIDADES, ETAPA_CORTA, ETAPAS } from '@/lib/inmuebles/dominio/actividades';
 import { estadoEtapa } from '@/lib/inmuebles/dominio/plazos';
 import type { Diagnostico } from '@/lib/inmuebles/dominio/prioridad';
 import type { Caso } from '@/lib/inmuebles/dominio/tipos';
-import { ahora, aDia, diasHabiles, esHabil, fmtCorto, fmtLargo } from '@/lib/inmuebles/dominio/calendario';
+import { ahora, aDia, esHabil, fmtCorto, fmtLargo } from '@/lib/inmuebles/dominio/calendario';
 import { proximaGestion, requiereSeguimiento } from '@/lib/inmuebles/dominio/indicadores';
 import { logroDe, metaDe, METRICA, sugerirMeta } from '@/lib/inmuebles/dominio/metas';
 import { nombreUsuario, useDatos } from '@/components/inmuebles/store';
@@ -47,7 +47,7 @@ export function MisActividades({ casos, diag, qs = '' }: { casos: Caso[]; diag: 
 }
 
 /** Plazo, umbral de estacionado y proyección de cada etapa con casos de la persona. */
-function PlazosEtapas({ casos, qs }: { casos: Caso[]; qs: string }) {
+export function PlazosEtapas({ casos, qs }: { casos: Caso[]; qs: string }) {
   const { hoy, normasEtapa, derivados } = useDatos();
   const filas = ETAPAS.map((e) => {
     const l = casos.filter((c) => ACT[c.actividadId].etapa === e && c.actividadId !== 'mutacion-finalizada').map((c) => ({ c, s: estadoEtapa(c, hoy, normasEtapa) })).filter((x) => !x.s.cerrada);
@@ -75,11 +75,23 @@ function PlazosEtapas({ casos, qs }: { casos: Caso[]; qs: string }) {
 }
 
 type FiltroEstado = '' | 'EN TRÁMITE' | 'SUSPENDIDO';
-const ChipsEstado = ({ v, onCambio, conteo }: { v: FiltroEstado; onCambio: (v: FiltroEstado) => void; conteo: Record<string, number> }) => <div className="flex flex-wrap gap-1.5">
-  {([['', 'Todos'], ['EN TRÁMITE', 'En trámite'], ['SUSPENDIDO', 'Suspendidos']] as const).map(([id, t]) => <button key={id} onClick={() => onCambio(id)} className={cx('rounded-full px-3 py-1 text-xs font-medium', v === id ? 'bg-tinta text-white' : 'bg-white text-tinta-suave ring-1 ring-borde hover:text-tinta')}>{t} ({conteo[id] ?? 0})</button>)}
-</div>;
+/** Cifra del saludo: fondo translúcido sobre el degradado. */
+const CifraSaludo = ({ n, t, tono, href }: { n: React.ReactNode; t: string; tono?: 'rojo' | 'ambar'; href?: string }) => {
+  const cuerpo = <>
+    <div className="flex items-center gap-1.5 text-xs font-medium text-white/80">{tono && <span className={cx('h-2 w-2 rounded-full', tono === 'rojo' ? 'bg-red-400' : 'bg-amber-300')} />}{t}</div>
+    <div className="mt-0.5 text-2xl font-semibold tabular-nums">{n}</div>
+  </>;
+  const clase = 'rounded-xl bg-white/15 px-4 py-2.5 ring-1 ring-white/20 backdrop-blur-sm';
+  return href ? <Link href={href} className={cx(clase, 'transition hover:bg-white/25')}>{cuerpo}</Link> : <div className={clase}>{cuerpo}</div>;
+};
 
-/** «Mi día» de cada persona: su cola y una agenda breve con calendario bajo demanda. */
+type VistaDia = 'nuevos' | 'cola' | 'llamadas' | 'calendario';
+
+/**
+ * «Mi día» de cada persona. Rediseño del 2026-11-17 (decisión del usuario: menos carga visual): saludo con cuatro
+ * cifras, una sola tarjeta de trabajo con pestañas (nuevos, por gestionar, llamadas, calendario) y una columna con
+ * los casos por actividad. Los plazos por etapa pasaron a «Mis indicadores»; la agenda de llamadas es una pestaña.
+ */
 export function MiDia() {
   const { casos, usuario, cola: colaMia, diag, gestionesHoy, hoy, cubiertosPor, ausenciasVigentes, esContingencia, metas, usuarios, tieneCoordinacion } = useDatos();
   const [reloj, setReloj] = useState(ahora());
@@ -93,10 +105,9 @@ export function MiDia() {
   const horaCierre = horario?.salida ?? (diaSemana === 5 ? '16:00' : '17:00');
   const minutosRestantes = Number(horaCierre.slice(0, 2)) * 60 + Number(horaCierre.slice(3, 5)) - (hhReloj * 60 + mmReloj);
   const horasRestantes = Math.floor(Math.max(0, minutosRestantes) / 60);
-  const tiempoRestante = !trabajaHoy ? 'Sin jornada programada' : minutosRestantes <= 0 ? 'Jornada finalizada' : `${horasRestantes ? `${horasRestantes} h ` : ''}${Math.max(0, minutosRestantes) % 60} min para cierre`;
+  const tiempoRestante = !trabajaHoy ? 'Sin jornada programada' : minutosRestantes <= 0 ? 'Jornada finalizada' : `${horasRestantes ? `${horasRestantes} h ` : ''}${Math.max(0, minutosRestantes) % 60} min para el cierre`;
   const [estado, setEstado] = useState<FiltroEstado>('');
   const [actFiltro, setActFiltro] = useState('');
-  const [vista, setVista] = useState<'cola' | 'calendario'>('cola');
   const [mostrarCalendarioLlamadas, setMostrarCalendarioLlamadas] = useState(false);
   const [conting, setConting] = useState(false);
   const cubiertos = cubiertosPor(usuario?.id);
@@ -112,28 +123,23 @@ export function MiDia() {
   const nuevosAsignados = useMemo(() => !separarNuevos ? [] : mios.filter((c) => ['CONTACTO', 'JURIDICO', 'ESCRITURACION', 'CATASTRO'].includes(ACT[c.actividadId].grupo ?? '') && esNuevoAsignado(c, usuario?.id ?? '')), [mios, usuario, separarNuevos]);
   const conteo = { '': todos.length, 'EN TRÁMITE': todos.filter((c) => c.estado !== 'SUSPENDIDO').length, SUSPENDIDO: todos.filter((c) => c.estado === 'SUSPENDIDO').length };
   const actsMias = ACTIVIDADES.filter((a) => todos.some((c) => c.actividadId === a.id && pasaEstado(c)));
-  const n = (nv: string) => mios.filter((c) => diag.get(c.codigo)!.nivel === nv).length;
-  const venc = n('vencido'), hoyN = n('hoy'), pronto = n('pronto');
-  const colaInicial = cola[0];
-  const prioridadInicial = nuevosAsignados[0] ?? colaInicial;
   const idsNuevos = new Set(nuevosAsignados.map((c) => c.codigo));
+  const porGestionar = cola.filter((c) => !idsNuevos.has(c.codigo));
   const pendientesUnicos = [...new Map([...nuevosAsignados, ...cola].map((c) => [c.codigo, c])).values()];
-  // El desglose del saludo suma exactamente el total: lo que no vence hoy entra por documentos o alertas.
-  const porGestionar = pendientesUnicos.filter((c) => !idsNuevos.has(c.codigo));
-  const pVenc = porGestionar.filter((c) => diag.get(c.codigo)!.nivel === 'vencido').length;
-  const pHoy = porGestionar.filter((c) => diag.get(c.codigo)!.nivel === 'hoy').length;
-  const pOtros = porGestionar.length - pVenc - pHoy;
+  const prioridadInicial = nuevosAsignados[0] ?? cola[0];
+  // Las cifras cuentan contratos, como la cola (los PRG de un contrato se gestionan juntos)
+  const contratos = (l: Caso[]) => new Set(l.map((c) => c.contratos[0] || c.codigo)).size;
+  const pVenc = contratos(porGestionar.filter((c) => diag.get(c.codigo)!.nivel === 'vencido'));
+  const pHoy = contratos(porGestionar.filter((c) => diag.get(c.codigo)!.nivel === 'hoy'));
   const qs = estado ? `&estado=${estado}` : '';
   const metrica = usuario?.grupo ? METRICA[usuario.grupo] : null;
   const mesActual = hoy.slice(0, 7);
   const metaActual = usuario?.grupo ? (metaDe(metas, usuario.id, mesActual)?.valor ?? sugerirMeta(casos, usuario, usuarios, mesActual).sugerida) : 0;
   const logroActual = usuario?.grupo ? new Set(casos.filter((c) => logroDe(c, usuario)?.startsWith(mesActual)).map((c) => c.contratos[0] ?? c.codigo)).size : 0;
-  const faltanMeta = Math.max(0, metaActual - logroActual);
-  const verDocs = usuario?.rol === 'ABOGADO' || usuario?.grupo === 'JURIDICO';
   const verContacto = usuario?.grupo === 'CONTACTO';
   const docsRevisar = useMemo(() => {
     if (!TIPOS_DOCUMENTO.some((t) => puedeRevisar(t, usuario))) return null;
-    let total = 0, viejos = 0;
+    let total = 0;
     const vistos = new Set<string>(); // El documento es del contrato: se cuenta una vez aunque tenga varios PRG.
     for (const c of casos) if (requiereSeguimiento(c)) for (const t of TIPOS_DOCUMENTO) {
       const d = ultimoDoc(c, t.id);
@@ -141,79 +147,102 @@ export function MiDia() {
       const clave = `${c.contratos[0] ?? c.codigo}|${t.id}`;
       if (vistos.has(clave)) continue;
       vistos.add(clave);
-      total++; if (diasHabiles(d.fechaCarga.slice(0, 10), hoy) > 1) viejos++;
+      total++;
     }
-    return { total, viejos };
-  }, [casos, usuario, hoy]);
+    return total;
+  }, [casos, usuario]);
   const [filtroCola, setFiltroCola] = useState('');
-  const semana = useMemo(() => {
-    const desde = aDia(hoy) - 6;
-    let g = 0, mov = 0;
-    for (const x of gestionesUnicas(casos)) if (x.usuarioId === usuario?.id && aDia(x.fecha.slice(0, 10)) >= desde) { g++; if (x.actividadNueva) mov++; }
-    return { g, mov };
-  }, [casos, usuario, hoy]);
+
+  // Agenda de llamadas del equipo de contacto (una llamada por contrato)
+  const llamadas = useMemo(() => {
+    if (!verContacto) return [];
+    return mios.filter((c) => ACT[c.actividadId].grupo === 'CONTACTO').map((c) => {
+      const tramo = [...c.historial].reverse().find((t) => t.actividadId === c.actividadId && !t.salida);
+      const base = tramo?.entrada ?? c.fechaCreacion ?? c.fechaAsignacion;
+      const primera = c.actividadId === 'contacto-inicial' && !c.gestiones.some((g) => g.contacto && (g.fechaReal ?? g.fecha.slice(0, 10)) >= base);
+      const fecha = c.llamadaAgendada?.fecha ?? (primera ? base : proximaGestion(c));
+      if (!fecha) return null;
+      return { c, fecha, franja: c.llamadaAgendada?.franja ?? (primera ? 'Durante la jornada' : 'Llamar según franja sugerida'), nota: c.llamadaAgendada?.nota ?? (primera ? 'Confirmar recepción del correo y explicar los documentos' : 'Revisar seguimiento y llamar al locatario'), tipo: c.llamadaAgendada?.tipo === 'PRIMER_CONTACTO' || primera ? 'Llamada inicial' : c.llamadaAgendada?.tipo === 'REINTENTO' ? 'Reintento' : c.llamadaAgendada?.tipo === 'CLIENTE_SOLICITO' ? 'A pedido del locatario' : 'Seguimiento' };
+    }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => aDia(a.fecha) - aDia(b.fecha));
+  }, [mios, verContacto]);
+  const llamadasUnicas = llamadas.filter((x, i) => llamadas.findIndex((y) => (y.c.contratos[0] ?? y.c.codigo) === (x.c.contratos[0] ?? x.c.codigo)) === i);
+
+  const [vistaElegida, setVista] = useState<VistaDia | null>(null);
+  const vista: VistaDia = vistaElegida ?? (nuevosAsignados.length ? 'nuevos' : 'cola');
+  const pestanas: { id: VistaDia; t: string; n?: number; icono: string }[] = [
+    ...(separarNuevos ? [{ id: 'nuevos' as const, t: 'Nuevos', n: contratos(nuevosAsignados), icono: 'plus' }] : []),
+    { id: 'cola', t: 'Por gestionar', n: contratos(separarNuevos ? porGestionar : cola), icono: 'bolt' },
+    ...(verContacto ? [{ id: 'llamadas' as const, t: 'Llamadas', n: llamadasUnicas.length, icono: 'phone' }] : []),
+    { id: 'calendario', t: 'Calendario', icono: 'calendar' },
+  ];
+  const hayFiltros = !!(estado || actFiltro || filtroCola);
+  const filtros = <>
+          <Selector value={estado} onChange={(e) => setEstado(e.target.value as FiltroEstado)} className="h-8 w-auto py-0 text-xs">
+            {([['', 'Todos los estados'], ['EN TRÁMITE', 'En trámite'], ['SUSPENDIDO', 'Suspendidos']] as const).map(([id, t]) => <option key={id} value={id}>{t} ({conteo[id] ?? 0})</option>)}
+          </Selector>
+          {actsMias.length > 1 && <Selector value={actFiltro} onChange={(e) => setActFiltro(e.target.value)} className="h-8 w-auto max-w-[240px] py-0 text-xs">
+            <option value="">Todas las actividades</option>
+            {actsMias.map((a) => <option key={a.id} value={a.id}>{a.nombre} ({todos.filter((c) => c.actividadId === a.id && pasaEstado(c)).length})</option>)}
+          </Selector>}
+          <QuitarFiltros activo={hayFiltros} onClick={() => { setEstado(''); setActFiltro(''); setFiltroCola(''); }} />
+          {usuario?.grupo === 'CONTACTO' && usuario.rol === 'ANALISTA' && deCompaneras.length > 0 && <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs font-medium text-tinta-suave"><input type="checkbox" checked={conting} onChange={(e) => setConting(e.target.checked)} />Incluir casos de mi compañera ({deCompaneras.length})</label>}
+  </>;
+
   return <div className="space-y-5">
-    <section className="rounded-2xl bg-gradient-to-br from-[#5eead4] via-[#06b6d4] to-[#0e7490] p-5 text-white shadow-lg">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-white/70"><span>{fmtLargo(hoy)}</span><span className="inline-flex items-center gap-2" title="Hora actual y tiempo aproximado hasta el cierre de tu jornada"><span>{reloj12}</span><span className="text-white/40">·</span><span>{tiempoRestante}</span></span></div>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight">{saludo()}, {usuario?.nombre.split(' ')[0]}.</h1>
-      <p className="mt-2 max-w-4xl text-[15px] leading-relaxed text-white/90">
-        {pendientesUnicos.length === 0 ? <>No tienes gestiones prioritarias pendientes. Revisa los <b>{pronto}</b> casos que vencen pronto para adelantarte.</> : <>
-          {pendientesUnicos.length === 1 ? 'Te falta' : 'Te faltan'} <b>{pendientesUnicos.length} {pendientesUnicos.length === 1 ? 'caso' : 'casos'}</b> por gestionar: <b>{nuevosAsignados.length}</b> sin primera gestión, <b>{pVenc}</b> {pVenc === 1 ? 'vencido' : 'vencidos'}, <b>{pHoy}</b> que {pHoy === 1 ? 'vence' : 'vencen'} hoy y <b>{pOtros}</b> por documentos o alertas. {prioridadInicial && <>Empieza por el contrato <b>{prioridadInicial.contratos[0] ?? prioridadInicial.codigo}</b>. </>}
-        </>}
-        {metrica?.hito === 'finEntregaDocs' ? <>A la fecha, has recibido documentos de <b>{logroActual} casos</b>{faltanMeta > 0 ? <>; aún necesitamos recibir documentos de <b>{faltanMeta} {faltanMeta === 1 ? 'caso más' : 'casos más'}</b>.</> : <>. Sigamos impulsando la entrega en los casos pendientes.</>}</> : metrica && <>Meta del mes: {metrica.nombre.toLowerCase()}, llevas <b>{logroActual} de {metaActual} {metrica.unidad}</b>{faltanMeta > 1 ? <>; te faltan <b>{faltanMeta} {metrica.unidad}</b> para cumplirla.</> : faltanMeta === 1 ? <>; te falta <b>1</b> para cumplirla.</> : <>; <b>cumplida</b>.</>}</>}
-        {docsRevisar && docsRevisar.total > 0 && <> También tienes <b>{docsRevisar.total} {docsRevisar.total === 1 ? 'documento' : 'documentos'}</b> por revisar{docsRevisar.viejos > 0 && <>; {docsRevisar.viejos} llevan más de un día</>}.</>}
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        {prioridadInicial && <Link href={`/inmuebles/caso?id=${prioridadInicial.codigo}&cola=1`}><Boton v="secundario" icono="bolt" className="bg-white text-tinta">{idsNuevos.has(prioridadInicial.codigo) ? 'Atender caso nuevo' : 'Empezar mi cola'}</Boton></Link>}
-        <span className="text-xs text-white/80">Hoy llevas <b>{gestionesHoy}</b> {gestionesHoy === 1 ? 'gestión' : 'gestiones'}.</span>
+    <section className="rounded-2xl bg-gradient-to-br from-[#5eead4] via-[#06b6d4] to-[#0e7490] p-5 text-white shadow-lg sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="text-sm text-white/75">{fmtLargo(hoy)} · {reloj12} · {tiempoRestante}</div>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{saludo()}, {usuario?.nombre.split(' ')[0]}.</h1>
+          <p className="mt-1 text-[15px] text-white/90">{pendientesUnicos.length ? <>Tienes <b>{contratos(pendientesUnicos)} {contratos(pendientesUnicos) === 1 ? 'contrato' : 'contratos'}</b> por gestionar hoy.</> : 'Estás al día.'}</p>
+        </div>
+        {prioridadInicial && <Link href={`/inmuebles/caso?id=${prioridadInicial.codigo}&cola=1`}><Boton v="secundario" icono="bolt" className="bg-white px-5 text-tinta shadow-sm">{idsNuevos.has(prioridadInicial.codigo) ? 'Atender caso nuevo' : 'Empezar mi cola'}</Boton></Link>}
       </div>
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {separarNuevos && <CifraSaludo n={contratos(nuevosAsignados)} t="Nuevos" />}
+        <CifraSaludo n={pVenc} t="Vencidos" tono={pVenc ? 'rojo' : undefined} />
+        <CifraSaludo n={pHoy} t="Vencen hoy" tono={pHoy ? 'ambar' : undefined} />
+        {metrica ? <CifraSaludo n={<>{logroActual}<span className="text-base font-normal text-white/70"> / {metaActual}</span></>} t={`Meta · ${metrica.nombre.toLowerCase()}`} />
+          : <CifraSaludo n={gestionesHoy} t="Gestiones hoy" />}
+        {!separarNuevos && metrica && <CifraSaludo n={gestionesHoy} t="Gestiones hoy" />}
+      </div>
+      {!!docsRevisar && <Link href="/inmuebles/documentos" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-white hover:underline"><Icon n="file" className="h-4 w-4" />{docsRevisar} {docsRevisar === 1 ? 'documento' : 'documentos'} por revisar<Icon n="right" className="h-3.5 w-3.5" /></Link>}
     </section>
-    {verContacto && <Tarjeta titulo="Agenda de llamadas" acciones={<div className="flex items-center gap-3">{tieneCoordinacion && <Link href="/inmuebles/control?tab=agenda" className="text-xs font-medium text-primario hover:underline">Ver agenda completa</Link>}<button type="button" onClick={() => setMostrarCalendarioLlamadas((v) => !v)} className="text-xs font-medium text-primario hover:underline" aria-expanded={mostrarCalendarioLlamadas}>{mostrarCalendarioLlamadas ? 'Ocultar calendario' : 'Ver calendario'}</button></div>}>
-      {(() => {
-        const filas = mios.filter((c) => ACT[c.actividadId].grupo === 'CONTACTO').map((c) => {
-          const tramo = [...c.historial].reverse().find((t) => t.actividadId === c.actividadId && !t.salida);
-          const base = tramo?.entrada ?? c.fechaCreacion ?? c.fechaAsignacion;
-          const primera = c.actividadId === 'contacto-inicial' && !c.gestiones.some((g) => g.contacto && (g.fechaReal ?? g.fecha.slice(0, 10)) >= base);
-          const fecha = c.llamadaAgendada?.fecha ?? (primera ? base : proximaGestion(c));
-          if (!fecha) return null;
-          return { c, fecha, franja: c.llamadaAgendada?.franja ?? (primera ? 'Durante la jornada' : 'Llamar según franja sugerida'), nota: c.llamadaAgendada?.nota ?? (primera ? 'Confirmar recepción del correo y explicar los documentos' : 'Revisar seguimiento y llamar al locatario'), tipo: c.llamadaAgendada?.tipo === 'PRIMER_CONTACTO' || primera ? 'Llamada inicial' : c.llamadaAgendada?.tipo === 'REINTENTO' ? 'Reintento' : c.llamadaAgendada?.tipo === 'CLIENTE_SOLICITO' ? 'A pedido del locatario' : 'Seguimiento' };
-        }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => aDia(a.fecha) - aDia(b.fecha));
-        const eventos = filas.map(({ c, ...e }) => ({ caso: c, ...e }));
-        // Una llamada por contrato: los PRG del mismo contrato se atienden en una sola llamada.
-        const unicas = filas.filter((x, i) => filas.findIndex((y) => (y.c.contratos[0] ?? y.c.codigo) === (x.c.contratos[0] ?? x.c.codigo)) === i);
-        const vencidas = unicas.filter((x) => aDia(x.fecha) < aDia(hoy)).length;
-        const hoyLlamadas = unicas.filter((x) => x.fecha === hoy).length;
-        return <>
-          <div className="mb-2 text-xs text-tinta-suave">{unicas.length} {unicas.length === 1 ? 'llamada pendiente' : 'llamadas pendientes'} · {vencidas} {vencidas === 1 ? 'vencida' : 'vencidas'} · {hoyLlamadas} para hoy</div>
-          {!mostrarCalendarioLlamadas && unicas.length > 0 && <ul className="divide-y divide-borde-suave">{unicas.slice(0, 3).map((e) => <li key={`${e.c.codigo}-${e.fecha}`} className="flex flex-wrap items-center gap-x-2 py-2 text-xs"><span className="font-medium text-tinta-tenue">{fmtCorto(e.fecha)}</span><Link href={`/inmuebles/caso?id=${e.c.codigo}&cola=1`} className="font-semibold text-primario hover:underline">Contrato {e.c.contratos[0] ?? e.c.codigo}</Link><span className="truncate text-tinta-suave">{e.c.locatario}</span><span className="text-tinta-tenue">· {e.tipo}</span></li>)}</ul>}
-          {!mostrarCalendarioLlamadas && unicas.length > 3 && <p className="pt-2 text-[11px] text-tinta-tenue">Y {unicas.length - 3} {unicas.length - 3 === 1 ? 'llamada más' : 'llamadas más'} en tu agenda.</p>}
-          {mostrarCalendarioLlamadas && <CalendarioAgendaLlamadas eventos={eventos} hoy={hoy} />}
-          {filas.length === 0 && <p className="py-2 text-sm text-tinta-suave">No tienes llamadas pendientes. Revisa los casos nuevos y las tareas de documentos.</p>}
-        </>;
-      })()}
-    </Tarjeta>}
-    {cubiertos.length > 0 && <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><Icon n="users" className="mt-0.5 h-4 w-4 shrink-0" />Hoy cubres a {ausenciasVigentes.filter((a) => a.reemplazoId === usuario?.id).map((a) => `${nombreUsuario(a.usuarioId)} (hasta el ${fmtCorto(a.hasta)})`).join(', ')}: sus casos están incluidos en tu cola.</div>}
-    <div className="space-y-2 rounded-xl border border-borde bg-white px-4 py-3">
-      <div className="flex flex-wrap items-center gap-3"><span className="w-16 text-xs font-medium text-tinta-tenue">Estado</span><ChipsEstado v={estado} onCambio={setEstado} conteo={conteo} /><QuitarFiltros activo={!!(estado || actFiltro || filtroCola)} onClick={() => { setEstado(''); setActFiltro(''); setFiltroCola(''); }} />
-        {usuario?.grupo === 'CONTACTO' && usuario.rol === 'ANALISTA' && deCompaneras.length > 0 && <label className="ml-auto flex cursor-pointer items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-200" title="Para contingencias: la asignación no cambia y tu gestión queda a tu nombre."><input type="checkbox" checked={conting} onChange={(e) => setConting(e.target.checked)} />Incluir casos de mi compañera de contacto ({deCompaneras.length}) · contingencia</label>}
-      </div>
-      {actsMias.length > 1 && <details><summary className="cursor-pointer py-1 text-xs font-medium text-tinta-suave">Filtrar por actividad</summary><div className="mt-2 flex flex-wrap gap-1.5"><button onClick={() => setActFiltro('')} className={cx('rounded-full px-3 py-1 text-xs font-medium', !actFiltro ? 'bg-tinta text-white' : 'bg-white text-tinta-suave ring-1 ring-borde hover:text-tinta')}>Todas</button>{actsMias.map((a) => <button key={a.id} onClick={() => setActFiltro(actFiltro === a.id ? '' : a.id)} className={cx('rounded-full px-3 py-1 text-xs font-medium', actFiltro === a.id ? 'bg-tinta text-white' : 'bg-white text-tinta-suave ring-1 ring-borde hover:text-tinta')}>{a.nombre} ({todos.filter((c) => c.actividadId === a.id && pasaEstado(c)).length})</button>)}</div></details>}
-    </div>
-    <PlazosEtapas casos={mios} qs={qs} />
+
+    {cubiertos.length > 0 && <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900"><Icon n="users" className="mt-0.5 h-4 w-4 shrink-0" />Cubres a {ausenciasVigentes.filter((a) => a.reemplazoId === usuario?.id).map((a) => `${nombreUsuario(a.usuarioId)} (hasta el ${fmtCorto(a.hasta)})`).join(', ')}.</div>}
     {usuario?.grupo === 'CATASTRO' && <MutacionesCatastro casos={mios} />}
-    <div id="cola" className="grid scroll-mt-20 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="space-y-5">
-        {vista === 'cola' && separarNuevos ? <>
-          <Tarjeta titulo={`Nuevos casos asignados · ${nuevosAsignados.length}`}><ColaTrabajo casos={nuevosAsignados} max={12} distintivo="Nuevo asignado" /></Tarjeta>
-          <Tarjeta titulo={`Por gestionar hoy · ${cola.filter((c) => !nuevosAsignados.some((n) => n.codigo === c.codigo)).length}`}><ColaTrabajo casos={cola.filter((c) => !nuevosAsignados.some((n) => n.codigo === c.codigo))} max={12} filtro={filtroCola} onFiltro={setFiltroCola} /></Tarjeta>
-        </> : <Tarjeta titulo={vista === 'cola' ? 'Tu cola de trabajo' : 'Calendario de gestiones'} acciones={<div className="flex rounded-lg border border-borde bg-white p-0.5 text-xs">{([['cola', 'Cola por urgencia'], ['calendario', 'Calendario']] as const).map(([id, t]) => <button key={id} onClick={() => setVista(id)} className={cx('rounded-md px-2.5 py-1 font-medium', vista === id ? 'bg-primario text-white' : 'text-tinta-suave')}>{t}</button>)}</div>} cuerpo="p-0">
-          {vista === 'cola' ? <ColaTrabajo casos={cola} max={12} filtro={filtroCola} onFiltro={setFiltroCola} /> : <CalendarioGestiones casos={mios} />}
-        </Tarjeta>}
-      </div>
-      <div className="space-y-5">
-        <Tarjeta titulo="Tu semana"><div className="grid grid-cols-2 gap-3 text-center"><div className="rounded-lg bg-fondo p-3"><div className="text-2xl font-semibold tabular-nums">{semana.g}</div><div className="text-xs text-tinta-suave">gestiones en 7 días</div></div><div className="rounded-lg bg-fondo p-3"><div className="text-2xl font-semibold tabular-nums">{semana.mov}</div><div className="text-xs text-tinta-suave">casos que avanzaron de actividad</div></div></div></Tarjeta>
+
+    <div id="cola" className="grid scroll-mt-20 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <Tarjeta cuerpo="p-0" className="min-w-0">
+        <Pestanas className="px-3" items={pestanas} activa={vista} onCambio={setVista} />
+        {vista === 'nuevos' && <ColaTrabajo casos={nuevosAsignados} max={12} distintivo="Nuevo" barra={filtros} />}
+        {vista === 'cola' && <ColaTrabajo casos={separarNuevos ? porGestionar : cola} max={12} filtro={filtroCola} onFiltro={setFiltroCola} barra={filtros} />}
+        {vista === 'calendario' && <><div className="flex flex-wrap items-center gap-2 border-b border-borde-suave px-4 py-2.5">{filtros}</div><div className="p-4"><CalendarioGestiones casos={mios} /></div></>}
+        {vista === 'llamadas' && <div>
+          <div className="flex items-center justify-between gap-3 border-b border-borde-suave px-4 py-2.5 text-xs text-tinta-suave">
+            <span>{llamadasUnicas.filter((x) => aDia(x.fecha) < aDia(hoy)).length} vencidas · {llamadasUnicas.filter((x) => x.fecha === hoy).length} para hoy</span>
+            <span className="flex items-center gap-3">
+              {tieneCoordinacion && <Link href="/inmuebles/control?tab=agenda" className="font-medium text-primario hover:underline">Agenda del equipo</Link>}
+              <button type="button" onClick={() => setMostrarCalendarioLlamadas((v) => !v)} className="font-medium text-primario hover:underline">{mostrarCalendarioLlamadas ? 'Ver lista' : 'Ver calendario'}</button>
+            </span>
+          </div>
+          {mostrarCalendarioLlamadas ? <div className="p-4"><CalendarioAgendaLlamadas eventos={llamadas.map(({ c, ...e }) => ({ caso: c, ...e }))} hoy={hoy} /></div>
+            : llamadasUnicas.length ? <ul className="divide-y divide-borde-suave">{llamadasUnicas.map((e) => {
+              const vencida = aDia(e.fecha) < aDia(hoy);
+              return <li key={`${e.c.codigo}-${e.fecha}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-fondo/60">
+                <span className={cx('w-20 shrink-0 text-xs font-medium tabular-nums', vencida ? 'text-rojo' : e.fecha === hoy ? 'text-ambar' : 'text-tinta-suave')}>{e.fecha === hoy ? 'Hoy' : fmtCorto(e.fecha)}</span>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/inmuebles/caso?id=${e.c.codigo}&cola=1`} className="text-sm font-semibold text-primario hover:underline">Contrato {e.c.contratos[0] ?? e.c.codigo}</Link>
+                  <span className="ml-2 truncate text-sm text-tinta-suave">{e.c.locatario}</span>
+                  <div className="text-xs text-tinta-tenue">{e.tipo}</div>
+                </div>
+                <DatoContacto tipo="tel" valor={e.c.solicitudPortal?.telefono || e.c.contactos[0]?.telefono} />
+              </li>;
+            })}</ul> : <Vacio titulo="Sin llamadas pendientes" icono="phone" />}
+        </div>}
+      </Tarjeta>
+      <div className="min-w-0 space-y-5">
         <Tarjeta titulo="Mis casos por actividad"><MisActividades casos={mios} diag={diag} qs={qs} /></Tarjeta>
-        <details className="rounded-xl border border-borde bg-white px-4 py-3"><summary className="cursor-pointer text-sm font-semibold">Cómo se ordena tu cola</summary><ol className="mt-2 list-decimal space-y-1 pl-4 text-xs text-tinta-suave"><li>Casos nuevos asignados, sin primera gestión.</li><li>Locatarios que pidieron una llamada desde el portal.</li><li>Seguimientos vencidos (más atraso, más arriba).</li>{verContacto && <li>Primer contacto vencido, escalar al banco y casos sin contacto.</li>}<li>Gestiones que vencen hoy.</li>{verDocs && <li>Documentos del locatario sin revisar.</li>}<li>ANS contractual en riesgo y casos detenidos más de lo normal.</li></ol></details>
       </div>
     </div>
   </div>;

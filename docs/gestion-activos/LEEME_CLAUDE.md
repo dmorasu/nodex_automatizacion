@@ -146,6 +146,8 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
    - [x] Parte 2, cargue y coordinación (2026-11-17): Control general (con tableros, evolución, facturación y fechas del cargue) y Configuración. Decidido: altas, perfiles y coordinación solo en Administración.
    - [x] Parte 3 (2026-11-17): Mis indicadores, Documentos por revisar, vista del banco (perfil Banco en `/inmuebles`). Pre-revisión simulada apagada en el servidor (`PRE_REVISION_ACTIVA`).
    - [ ] Revisar con el usuario textos y detalles de las partes 1 a 3 en el navegador.
+   - [x] Mi día y Ficha más simples (2026-11-17, decisión del usuario: él decide qué se quita del prototipo).
+   - [x] Control general y Mis indicadores más simples (2026-11-17). **Falta verlos en el navegador** (la base no respondió: VPN).
 6. [x] **Etapa 3** (2026-11-17): documentos en Azure (`inmuebles/archivos.ts`), correos reales por la cola (`inmuebles/envios.ts`), rebotes por webhook firmado (`services/activos/rebotes.ts`), recordatorios automáticos (`inmuebles/recordatorios.ts`) y configuración sincronizada entre procesos (`sincronizarInmuebles`). Detalle, lo probado y lo pendiente en el resumen, sección «etapa 3».
 
 ## Siguiente: etapa 4 (trámites, gastos y anticipos desde el caso, sección 6 del diseño)
@@ -162,12 +164,7 @@ Reglas de trabajo de la etapa 2:
 - **`test:activos` depende de la fecha** (semilla del prototipo): el 2026-11-17 da 209/210 sin cambios en las reglas. Comparar siempre con el resultado del mismo día antes de culpar un cambio.
 - **Correos de verdad desde la etapa 3:** toda gestión nueva con `notificacion` o `avisoBanco` deja un correo en `activos_notificaciones` y en la cola. En pruebas, interceptar la cola (`require('./Backend/src/queues/activosQueues').colaCorreosActivos = () => ({ addBulk: async () => {} })`) y `@sendgrid/mail` `send`; Azure en memoria (`subirArchivo`, `obtenerArchivo`, `eliminarArchivo`). Nunca arrancar `activosWorker` con correos en cola en la base de desarrollo.
 - **El servidor aislado de pruebas no corre el ajuste de esquema** (`ajustarEsquemaNucleoActivos`, lo corre `connectDB` antes de `sync()`): si una etapa agrega columnas, correrlo una vez con un script antes de probar.
-   - [ ] Revisar con el usuario textos y detalles de las partes 1 a 3 en el navegador.
-6. [x] **Etapa 3** (2026-11-17): documentos en Azure (`inmuebles/archivos.ts`), correos reales por la cola (`inmuebles/envios.ts`), rebotes por webhook firmado (`services/activos/rebotes.ts`), recordatorios automáticos (`inmuebles/recordatorios.ts`) y configuración sincronizada entre procesos (`sincronizarInmuebles`). Detalle, lo probado y lo pendiente en el resumen, sección «etapa 3».
-
-## Siguiente: etapa 4 (trámites, gastos y anticipos desde el caso, sección 6 del diseño)
-
-Antes de empezar: leer la sección 6 del diseño y la regla de frontera (usar `crearCargue`, `crearGastoEnTransaccion`, `crearAnticipo`; el módulo no escribe en tablas de Trámites ni de Gastos). Decidido: el locatario se crea en `Clientes` al crear el primer trámite desde el caso. Después: etapa 5 (portal del locatario como proceso aparte en `finalizaciones.nodexgpa.com`; la vista del banco ya quedó en la 2e parte 3, falta el Excel del informe si el banco pide otro formato) y etapa 6 (ensayo y producción). (`PRE_REVISION_ACTIVA = false` en `inmuebles/reductor.ts`): la del prototipo es simulada. Se prende solo cuando haya lectura real (OCR).
+- **Pre-revisión simulada apagada** (`PRE_REVISION_ACTIVA = false` en `inmuebles/reductor.ts`): la del prototipo es simulada. Se prende solo cuando haya lectura real (OCR).
 - **El usuario ya tiene datos en `nodex_do`** (perfiles creados desde la app): las pruebas no reemplazan ni borran lo que no crearon.
 - Crear o cambiar archivos en `Backend/` reinicia el backend del usuario (nodemon); probar la preparación del módulo antes de dejar cambios que la toquen.
 

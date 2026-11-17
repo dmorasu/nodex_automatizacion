@@ -140,7 +140,7 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
 1. [x] **2a. Reglas en el servidor:** copia idéntica de `lib/dominio` y `lib/datos` en `Backend/src/services/activos/inmuebles/lib`, pruebas (`npm run test:activos`, 210/210), verificación de copias (`npm run verificar:activos`), actividades sembradas, usuarios de las reglas, equipos fijos y cargo.
 2. [x] **2b. Guardar el caso:** tablas de Inmuebles y la capa cargar → aplicar regla → guardar (transacción con bloqueo del caso y sus hermanos del contrato); cambios de configuración guardados y reaplicados al arrancar; catálogos (notarías, comerciales, tarifa, abogados de firma) desde la base.
 3. [x] **2c. API** del contrato del manual, con permisos por perfil (el banco sin notas internas): `/api/activos/inmuebles`, probada 34/34.
-4. [ ] **2d. Cargue inicial** desde el Excel de la base, por lotes, con revisión de fechas.
+4. [x] **2d. Cargue inicial** desde el Excel de la base, por lotes, con revisión de fechas (2026-11-17; API `/cargue/revision`, `/cargue`, `/cargues`, `/fechas`). Decidido: persona sin perfil bloquea, código existente se omite, un cargue se deshace si no tiene trabajo hecho.
 5. [ ] **2e. Pantallas** de operación en `Frontend/gestionactivos` (copia de las reglas en `lib/inmuebles`, verificada).
 
 Reglas de trabajo de la etapa 2:
@@ -148,6 +148,7 @@ Reglas de trabajo de la etapa 2:
 - **Decidido (2026-11-16):** el locatario no se crea en `Clientes` hasta que se cree el primer trámite desde el caso (etapa 4).
 - **La API nunca confía en el navegador:** campos permitidos en `inmuebles/entrada.ts`; quién, cuándo, origen y lote los pone el servidor; el correo se arma en el servidor desde `{ plantilla }`.
 - **No editar las copias de las reglas.** Si algo no compila en el servidor, se declara aparte (`src/types/navegadorActivos.d.ts`) o se adapta afuera (`inmuebles/*.ts`). `npm run verificar:activos` debe pasar siempre.
+- **`test:activos` depende de la fecha** (semilla del prototipo): el 2026-11-17 da 209/210 sin cambios en las reglas. Comparar siempre con el resultado del mismo día antes de culpar un cambio.
 - **El usuario ya tiene datos en `nodex_do`** (perfiles creados desde la app): las pruebas no reemplazan ni borran lo que no crearon.
 - Crear o cambiar archivos en `Backend/` reinicia el backend del usuario (nodemon); probar la preparación del módulo antes de dejar cambios que la toquen.
 

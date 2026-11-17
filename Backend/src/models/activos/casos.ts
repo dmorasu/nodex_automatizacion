@@ -17,7 +17,8 @@ import ActivosGestiones from './gestiones'
     { fields: ['linea_id', 'estado', 'actividad_id'] },
     { fields: ['analista_id'] },
     { fields: ['matricula'] },
-    { fields: ['cliente_id'] }
+    { fields: ['cliente_id'] },
+    { fields: ['cargue_id'] }
   ]
 })
 class ActivosCasos extends Model {
@@ -111,6 +112,11 @@ class ActivosCasos extends Model {
 
   @Column({ type: DataType.DATEONLY })
   declare derivadosFecha: string | null
+
+  // Cargue inicial del que vino el caso (activos_cargues); null si se creó en la plataforma. Sin llave
+  // foránea: la columna se agrega antes de sync(), cuando la tabla de cargues puede no existir aún
+  @Column({ type: DataType.INTEGER })
+  declare cargueId: number | null
 
   // Sube en cada guardado (para detectar cambios entre la lectura y el guardado)
   @AllowNull(false)

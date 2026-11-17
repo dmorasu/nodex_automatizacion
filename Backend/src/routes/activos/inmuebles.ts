@@ -1,4 +1,5 @@
-import { Router } from 'express'
+import { Router, type NextFunction, type Request, type Response } from 'express'
+import multer from 'multer'
 import { InmueblesController as C } from '../../controllers/activos/InmueblesController'
 
 // Finalizaciones Leasing Inmuebles: rutas del contrato de API del manual técnico (sección «Contrato de
@@ -26,5 +27,25 @@ router.put('/usuarios/:usuarioId/horario', C.horario)
 router.get('/configuracion', C.configuracion)
 router.post('/configuracion', C.cambiarConfiguracion)
 router.post('/comerciales', C.crearComercial)
+
+// Cargue inicial desde la base Excel: primero la revisión (no escribe nada) y luego la carga del
+// mismo archivo. El límite es el de Nginx (client_max_body_size 25m)
+const excel = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => cb(null, /\.xlsx$/i.test(file.originalname))
+}).single('archivo')
+const subirExcel = (req: Request, res: Response, next: NextFunction) => excel(req, res, error => {
+  if (!error) return next()
+  const mensaje = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE' ? 'El archivo supera 25 MB' : 'No se pudo recibir el archivo'
+  res.status(400).json({ error: mensaje })
+})
+router.post('/cargue/revision', subirExcel, C.revisarCargue)
+router.post('/cargue', subirExcel, C.cargar)
+router.get('/cargues', C.cargues)
+router.get('/cargues/:id', C.cargue)
+router.post('/cargues/:id/deshacer', C.deshacerCargue)
+router.get('/fechas', C.dudasFechas)
+router.post('/fechas', C.decidirFechas)
 
 export default router

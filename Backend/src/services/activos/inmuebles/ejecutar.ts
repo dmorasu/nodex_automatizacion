@@ -21,7 +21,7 @@ import { validarOperacion } from './validaciones'
 // es de la etapa 3.
 // =====================================
 
-const LLAVE_CANDADO = 726_001 // número fijo de Inmuebles para pg_advisory_xact_lock
+export const LLAVE_CANDADO = 726_001 // número fijo de Inmuebles para pg_advisory_xact_lock
 
 // Operaciones que tocan casos (las de usuarios, equipos y configuración van por otro camino)
 export type OpCaso = Extract<Op, { t: 'crear' | 'gestion' | 'datos' | 'reasignar' | 'doc' | 'revisar' | 'portal-solicitud' | 'portal-avisos' | 'cita-firma' | 'revision-fechas' }>

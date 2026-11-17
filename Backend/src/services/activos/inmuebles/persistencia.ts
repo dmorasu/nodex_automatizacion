@@ -24,7 +24,7 @@ import { idDeNodex } from './usuarios'
 // Leer arma el mismo objeto Caso que usa el prototipo; guardar escribe solo lo que cambió.
 // =====================================
 
-const soloDigitos = (s: string) => s.replace(/\D/g, '')
+export const soloDigitos = (s: string) => s.replace(/\D/g, '')
 
 // ── Referencias que no cambian dentro de una operación ──
 
@@ -48,7 +48,7 @@ const municipioId = async (etiqueta: string | null | undefined, transaction?: Tr
   return municipios.get(`${normalizar(nombre)}|${normalizar(abreviatura)}`) ?? null
 }
 
-const actividadesDe = async (lineaId: number, transaction?: Transaction) => {
+export const actividadesDe = async (lineaId: number, transaction?: Transaction) => {
   const filas = await ActivosActividades.findAll({ where: { lineaId }, attributes: ['id', 'codigo'], transaction })
   return new Map(filas.map(a => [a.codigo, a.id]))
 }
@@ -126,7 +126,7 @@ const sinPesados = ({ gestiones: _g, documentos: _d, ...resto }: Caso) => resto
 // En la versión de pruebas el documento podía traer el archivo en base64: en la base nunca
 const documentoParaGuardar = ({ dataUrl: _u, archivoKey: _k, ...resto }: Documento) => resto
 
-const filaCaso = async (lineaId: number, c: Caso, actividades: Map<string, number>, transaction: Transaction) => ({
+export const filaCaso = async (lineaId: number, c: Caso, actividades: Map<string, number>, transaction: Transaction) => ({
   lineaId,
   codigo: c.codigo,
   municipioId: await municipioId(c.municipio, transaction),
@@ -153,7 +153,7 @@ const filaCaso = async (lineaId: number, c: Caso, actividades: Map<string, numbe
   datos: sinPesados(c)
 })
 
-const filaGestion = (casoId: number, g: Gestion, actividades: Map<string, number>) => ({
+export const filaGestion = (casoId: number, g: Gestion, actividades: Map<string, number>) => ({
   casoId,
   clave: g.id,
   fechaReal: g.fechaReal ?? g.fecha.slice(0, 10),

@@ -3,6 +3,7 @@ import { responderError } from '../gastos/utilidades'
 import { ErrorGastos } from '../../services/gastos/errores'
 import { contextoDe, type Contexto } from '../../services/activos/inmuebles/acceso'
 import * as S from '../../services/activos/inmuebles/servicio'
+import * as Cargue from '../../services/activos/inmuebles/cargue'
 
 // =====================================
 // API DE FINALIZACIONES LEASING INMUEBLES (/api/activos/inmuebles)
@@ -24,6 +25,11 @@ const atender = (accion: Accion, estado = 200) => async (req: Request, res: Resp
 
 const usuarioId = (req: Request) => String(req.usuario.id)
 const codigo = (req: Request) => String(req.params.codigo).toUpperCase().slice(0, 30)
+// El Excel del cargue inicial (multer en memoria). Multer lee el nombre en latin1
+const excel = (req: Request) => {
+  if (!req.file?.buffer?.length) throw new ErrorGastos('Adjunte el Excel de la base')
+  return { datos: req.file.buffer, archivo: Buffer.from(req.file.originalname, 'latin1').toString('utf8').slice(0, 255) }
+}
 const cuerpo = (req: Request) => (req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {})
 
 export const InmueblesController = {
@@ -50,5 +56,13 @@ export const InmueblesController = {
   horario: atender((ctx, req) => S.fijarHorario(ctx, Number(req.params.usuarioId), req.body)),
   configuracion: atender(ctx => S.listarConfiguracion(ctx)),
   cambiarConfiguracion: atender((ctx, req) => S.guardarCambioConfig(ctx, req.usuario.id, cuerpo(req)), 201),
-  crearComercial: atender((ctx, req) => S.crearComercial(ctx, cuerpo(req)), 201)
+  crearComercial: atender((ctx, req) => S.crearComercial(ctx, cuerpo(req)), 201),
+  // Cargue inicial desde la base Excel (coordinación)
+  revisarCargue: atender((ctx, req) => { const x = excel(req); return Cargue.revisarCargue(ctx, x.datos, x.archivo, cuerpo(req).flujo) }),
+  cargar: atender((ctx, req) => { const x = excel(req); const c = cuerpo(req); return Cargue.ejecutarCargue(ctx, req.usuario.id, x.datos, x.archivo, c.flujo, c.sha256) }, 201),
+  cargues: atender(ctx => Cargue.listarCargues(ctx)),
+  cargue: atender((ctx, req) => Cargue.resumenCargue(ctx, Number(req.params.id) || 0)),
+  deshacerCargue: atender((ctx, req) => Cargue.deshacerCargue(ctx, req.usuario.id, Number(req.params.id) || 0)),
+  dudasFechas: atender((ctx, req) => Cargue.listarDudasFechas(ctx, req.query as { pendientes?: string })),
+  decidirFechas: atender((ctx, req) => Cargue.decidirFechas(ctx, usuarioId(req), cuerpo(req)))
 }

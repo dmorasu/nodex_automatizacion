@@ -101,6 +101,24 @@ export const ajustarEsquemaTramites = async () => {
   await horaFinDeLaCita()
   await dependenciaDeEnvio()
   await pagoContraEntrega()
+  await comentarioDelDocumento()
+  await tiposDeTramiteActivos()
+}
+
+// 2026-11-18 · Tipos de trámite activos/inactivos desde Catálogos (models/tramite.ts)
+const tiposDeTramiteActivos = async () => {
+  const tramites = await columnasDe('Tramites')
+  if (tramites && !tramites.activo) {
+    await db.query(`ALTER TABLE "Tramites" ADD COLUMN "activo" BOOLEAN NOT NULL DEFAULT true`)
+  }
+}
+
+// 2026-11-18 · Comentario del tramitador al subir una factura (models/documentosSolicitud.ts)
+const comentarioDelDocumento = async () => {
+  const documentos = await columnasDe('DocumentosSolicitud')
+  if (documentos && !documentos.comentario) {
+    await db.query(`ALTER TABLE "DocumentosSolicitud" ADD COLUMN "comentario" TEXT`)
+  }
 }
 
 // 2026-11-04 · Logística: pago contra entrega (services/reglasLogistica.ts)

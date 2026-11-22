@@ -27,6 +27,13 @@ export function Portal({ vista }: { vista: Vista }) {
   const [pantalla, setPantalla] = useState<'tramite' | 'carga'>('tramite')
   const [encuestaVista, setEncuestaVista] = useState(true)
   const [llamada, setLlamada] = useState(false)
+  // Confirmación visible después de agendar (el modal se cierra y la vista se vuelve a pintar)
+  const [confirmacion, setConfirmacion] = useState<string | null>(null)
+  useEffect(() => {
+    if (!confirmacion) return
+    const t = setTimeout(() => setConfirmacion(null), 6000)
+    return () => clearTimeout(t)
+  }, [confirmacion])
   const [nodi, setNodi] = useState(false)
   useEffect(() => {
     try { setEncuestaVista(localStorage.getItem(claveEncuesta(vista.resumen.contratos)) === '1') } catch { setEncuestaVista(false) }
@@ -64,10 +71,17 @@ export function Portal({ vista }: { vista: Vista }) {
           </section>
         ) : pantalla === 'carga'
           ? <Carga vista={vista} onVolver={() => setPantalla('tramite')} />
-          : <Tramite vista={vista} onCargar={() => setPantalla('carga')} onLlamada={() => setLlamada(true)} />}
-        <Ayuda onLlamada={vista.desistido ? undefined : () => setLlamada(true)} />
+          : <Tramite vista={vista} onCargar={() => setPantalla('carga')} onLlamada={() => setLlamada(true)} onConfirmar={setConfirmacion} />}
+        <Ayuda onLlamada={vista.desistido ? undefined : () => setLlamada(true)} agendada={!!vista.llamada.solicitada} />
       </main>
       <div className="pb-16"><PieLegal /></div>
+      {confirmacion && (
+        <div role="status" className="aparecer fixed inset-x-4 top-4 z-[60] mx-auto flex max-w-md items-start gap-3 rounded-xl bg-green-700 px-4 py-3 text-sm text-white shadow-xl">
+          <Icon n="check" className="mt-0.5 h-5 w-5 shrink-0" />
+          <span className="flex-1">{confirmacion}</span>
+          <button type="button" onClick={() => setConfirmacion(null)} aria-label="Cerrar aviso" className="opacity-80 hover:opacity-100"><Icon n="x" /></button>
+        </div>
+      )}
 
       {/* Nodi: botón flotante que abre el chat en un panel */}
       {!vista.desistido && (
@@ -79,20 +93,22 @@ export function Portal({ vista }: { vista: Vista }) {
         <Nodi nombre={vista.nodi.nombre} sugeridas={vista.nodi.sugeridas} />
       </Panel>
       <Modal abierto={llamada} onCerrar={() => setLlamada(false)} titulo="¿Cuándo te llamamos?">
-        <Llamada l={vista.llamada} onListo={() => setLlamada(false)} />
+        <Llamada l={vista.llamada} onListo={(texto) => { setLlamada(false); if (texto) setConfirmacion(texto) }} />
       </Modal>
     </div>
   )
 }
 
 // Ayuda al final: llamada y canales en una línea
-function Ayuda({ onLlamada }: { onLlamada?: () => void }) {
+function Ayuda({ onLlamada, agendada }: { onLlamada?: () => void, agendada?: boolean }) {
   const c = CANALES_ATENCION
   return (
     <section className="rounded-2xl border border-borde bg-white p-5">
       <div className="text-sm font-semibold">¿Necesitas ayuda?</div>
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
-        {onLlamada && <Boton v="borde" onClick={onLlamada}><Icon n="phone" />Quiero que me llamen</Boton>}
+        {onLlamada && (agendada
+          ? <span className="inline-flex items-center gap-2 rounded-lg bg-green-50 px-4 py-2.5 font-semibold text-green-800"><Icon n="check" />Llamada agendada</span>
+          : <Boton v="borde" onClick={onLlamada}><Icon n="phone" />Quiero que me llamen</Boton>)}
         <a href={`tel:${c.celularTel}`} className="inline-flex items-center gap-2 rounded-lg border border-borde px-4 py-2.5 hover:border-primario"><Icon n="phone" className="h-4 w-4 text-primario" />{c.celular}</a>
         <a href={`mailto:${c.correo}`} className="inline-flex min-w-0 items-center gap-2 rounded-lg border border-borde px-4 py-2.5 hover:border-primario"><Icon n="mail" className="h-4 w-4 shrink-0 text-primario" /><span className="truncate">Escríbenos</span></a>
       </div>
@@ -141,7 +157,7 @@ function AnilloAvance({ valor }: { valor: number }) {
 
 /* ------------------------------------ Trámite ------------------------------------ */
 
-function Tramite({ vista, onCargar, onLlamada }: { vista: Vista, onCargar: () => void, onLlamada: () => void }) {
+function Tramite({ vista, onCargar, onLlamada, onConfirmar }: { vista: Vista, onCargar: () => void, onLlamada: () => void, onConfirmar: (texto: string) => void }) {
   const t = vista.tramite
   const r = vista.resumen
   const actual = t.pasos.findIndex((p) => p.estado === 'actual')
@@ -185,6 +201,16 @@ function Tramite({ vista, onCargar, onLlamada }: { vista: Vista, onCargar: () =>
         )}
       </section>
 
+      {solicitada && (
+        <section className="flex items-start gap-3 rounded-2xl border border-green-200 bg-green-50 p-4">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-green-700"><Icon n="phone" /></span>
+          <div className="text-sm text-green-900">
+            <div className="font-semibold">Llamada agendada</div>
+            <p className="mt-0.5">Te llamaremos al <b>{solicitada.telefono}</b> {solicitada.dia ? `el ${fechaLarga(solicitada.dia)}` : 'el siguiente día hábil'}, en la {solicitada.franja}{solicitada.juridica ? '. Te llamará la abogada' : ''}.</p>
+          </div>
+        </section>
+      )}
+
       {t.sinRespuesta && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <Icon n="phone" className="mt-0.5 h-5 w-5 shrink-0" />
@@ -198,7 +224,7 @@ function Tramite({ vista, onCargar, onLlamada }: { vista: Vista, onCargar: () =>
         <section className="rounded-2xl border-2 border-primario bg-white p-5 sm:p-6">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-primario"><Icon n="bell" />Lo que necesitamos de ti</div>
           <p className="mt-2 text-base font-semibold">{t.accion.texto}</p>
-          {t.citaFirma && <CitaFirma cita={t.citaFirma} noFirma={vista.noFirma} hoy={vista.llamada.hoy} />}
+          {t.citaFirma && <CitaFirma cita={t.citaFirma} noFirma={vista.noFirma} hoy={vista.llamada.hoy} onConfirmar={onConfirmar} />}
           {docs.enRevision && <p className="mt-3 rounded-lg bg-fondo px-3 py-2 text-sm text-tinta-suave"><b className="text-tinta">Ya recibimos tus documentos.</b> Están en revisión; te avisaremos si falta algo.</p>}
           {docs.permiteCarga && (
             <>
@@ -218,12 +244,6 @@ function Tramite({ vista, onCargar, onLlamada }: { vista: Vista, onCargar: () =>
         </section>
       )}
 
-      {solicitada && (
-        <div className="flex items-start gap-3 rounded-2xl border border-borde bg-white p-4 text-sm">
-          <Icon n="phone" className="mt-0.5 h-5 w-5 shrink-0 text-primario" />
-          <div>Te llamaremos al <b>{solicitada.telefono}</b> en la franja {solicitada.franja} {solicitada.dia ? `del ${fechaLarga(solicitada.dia)}` : 'del siguiente día hábil'}{solicitada.juridica ? ' (te llamará la abogada)' : ''}.</div>
-        </div>
-      )}
 
       {/* 3. Línea de tiempo: el centro de la pantalla */}
       <section className="rounded-2xl border border-borde bg-white p-5 sm:p-6">
@@ -303,7 +323,7 @@ function Historial({ historial }: { historial: Vista['tramite']['historial'] }) 
 
 /* ------------------------------------ Llamada ------------------------------------ */
 
-function Llamada({ l, onListo }: { l: Vista['llamada'], onListo: () => void }) {
+function Llamada({ l, onListo }: { l: Vista['llamada'], onListo: (confirmacion?: string) => void }) {
   const [telefono, setTelefono] = useState(l.telefono)
   const [dia, setDia] = useState(l.dias[0] ?? '')
   const opciones = dia === l.hoy ? l.franjasHoy : l.franjas
@@ -322,7 +342,11 @@ function Llamada({ l, onListo }: { l: Vista['llamada'], onListo: () => void }) {
   const enviar = (e: React.FormEvent) => {
     e.preventDefault()
     if (telefono.replace(/\D/g, '').length < 7) return setMsj({ tono: 'error', t: 'Escribe un teléfono válido.' })
-    iniciar(async () => { const r = await pedirLlamada({ telefono, dia, franja, motivo }); setMsj(resultado(r, 'Solicitud registrada.')); if (r.ok) onListo() })
+    iniciar(async () => {
+      const r = await pedirLlamada({ telefono, dia, franja, motivo })
+      if (r.ok) onListo(`Listo, agendamos tu llamada para el ${fechaLarga(dia)}, en la ${franja.split(' (')[0].toLowerCase()}. Te llamaremos al ${telefono}.`)
+      else setMsj(resultado(r, ''))
+    })
   }
   return (
     <form onSubmit={enviar} className="space-y-3 text-sm">
@@ -337,7 +361,7 @@ function Llamada({ l, onListo }: { l: Vista['llamada'], onListo: () => void }) {
       <p className="text-xs text-tinta-tenue">{juridica ? 'Te llamará la abogada que revisa tu escritura.' : 'Te llamará la analista que lleva tu trámite.'}</p>
       <Aviso r={msj} />
       <div className="flex gap-2">
-        <Boton type="button" v="texto" onClick={onListo}>Cancelar</Boton>
+        <Boton type="button" v="texto" onClick={() => onListo()}>Cancelar</Boton>
         <Boton type="submit" className="flex-1" disabled={enviando}>{enviando ? 'Enviando…' : 'Solicitar llamada'}</Boton>
       </div>
     </form>
@@ -388,7 +412,7 @@ function Avisos({ a }: { a: Vista['avisos'] }) {
 // Hasta un año después de hoy (la API no acepta citas más lejanas)
 const unAnio = (hoy: string) => { const [a, m, d] = hoy.split('-'); return `${Number(a) + 1}-${m}-${d}` }
 
-function CitaFirma({ cita, noFirma, hoy }: { cita: NonNullable<Vista['tramite']['citaFirma']>, noFirma: string[], hoy: string }) {
+function CitaFirma({ cita, noFirma, hoy, onConfirmar }: { cita: NonNullable<Vista['tramite']['citaFirma']>, noFirma: string[], hoy: string, onConfirmar: (texto: string) => void }) {
   const [fecha, setFecha] = useState(cita.fecha ?? '')
   const [abierto, setAbierto] = useState(false)
   const [msj, setMsj] = useState<Mensaje>(null)
@@ -396,7 +420,11 @@ function CitaFirma({ cita, noFirma, hoy }: { cita: NonNullable<Vista['tramite'][
   const guardar = () => {
     if (!fecha || fecha < hoy) return setMsj({ tono: 'error', t: 'Elige una fecha de hoy en adelante.' })
     if (noFirma.includes(fecha)) return setMsj({ tono: 'error', t: 'Las notarías no atienden domingos ni festivos: elige otra fecha.' })
-    iniciar(async () => { const r = await guardarCitaFirma(fecha); setMsj(resultado(r, 'Fecha registrada. Le avisamos a la notaría.')); if (r.ok) setAbierto(false) })
+    iniciar(async () => {
+      const r = await guardarCitaFirma(fecha)
+      if (r.ok) { setMsj(null); setAbierto(false); onConfirmar(`Listo, registramos tu firma para el ${fechaLarga(fecha)}. Le avisamos a la notaría.`) }
+      else setMsj(resultado(r, ''))
+    })
   }
   return (
     <div className="mt-4">

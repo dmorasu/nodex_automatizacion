@@ -1,15 +1,19 @@
-'use client'
+"use client"
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { guardarAvisos, guardarCitaFirma, indicarTercero, pedirLlamada, preguntarNodi, salir } from '@/app/acciones'
 import type { Resultado, Vista } from '@/src/lib/tipos'
-import { CanalesAtencion, PieLegal } from './Ingreso'
-import { Boton, campo, cx, diaCorto, esSabado, fechaCorta, fechaLarga, Icon, Marca } from './ui'
+import { CANALES_ATENCION, PieLegal } from './Ingreso'
+import { Calendario } from './Calendario'
+import { Boton, campo, cx, esSabado, fechaCorta, fechaLarga, Icon, Marca, Modal, Panel, Plegable } from './ui'
 
 // =====================================
-// PORTAL DEL LOCATARIO: copia de app/consulta/page.tsx del prototipo con el aspecto de Nodex.
-// Todo lo que se muestra lo arma el servidor (vistaPortal); aquí solo se pinta y se envía lo que el
-// locatario elige. Después de cada acción la página se vuelve a pintar con la vista nueva.
+// PORTAL DEL LOCATARIO (etapa 5). Todo lo que se muestra lo arma el servidor (vistaPortal); aquí solo
+// se pinta y se envía lo que el locatario elige.
+// Rediseño pedido por el usuario (2026-11-22): el foco es el estado actual y la línea de tiempo, con
+// menos texto a la vista. No se quitó contenido del prototipo: lo secundario quedó plegado (historial,
+// datos del contrato, avisos), en un modal (la llamada) o en un panel (Nodi). El avance va como «Paso N
+// de 6» con una barra por pasos en lugar del círculo con porcentaje (un 0 % al empezar no informa).
 // =====================================
 
 const Aviso = ({ r }: { r: { tono: 'ok' | 'error', t: string } | null }) => (r ? <p role="status" className={cx('mt-2 rounded-lg px-3 py-2 text-sm', r.tono === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700')}>{r.t}</p> : null)
@@ -20,52 +24,37 @@ const resultado = (r: Resultado, ok: string): Mensaje => (r.ok ? { tono: 'ok', t
 const claveEncuesta = (contrato: string) => `gpa-encuesta-${contrato}`
 
 export function Portal({ vista }: { vista: Vista }) {
-  const [vistaActual, setVistaActual] = useState<'tramite' | 'carga'>('tramite')
+  const [pantalla, setPantalla] = useState<'tramite' | 'carga'>('tramite')
   const [encuestaVista, setEncuestaVista] = useState(true)
+  const [llamada, setLlamada] = useState(false)
+  const [nodi, setNodi] = useState(false)
   useEffect(() => {
     try { setEncuestaVista(localStorage.getItem(claveEncuesta(vista.resumen.contratos)) === '1') } catch { setEncuestaVista(false) }
   }, [vista.resumen.contratos])
   const abrirEncuesta = () => { try { localStorage.setItem(claveEncuesta(vista.resumen.contratos), '1') } catch { /* sin almacenamiento: vuelve a aparecer */ } setEncuestaVista(true) }
   const s = vista.sincronizacion
-  const r = vista.resumen
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-borde bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
+      <header className="sticky top-0 z-30 border-b border-borde bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3">
           <Marca />
-          <div className="ml-auto flex items-center gap-2 text-xs text-tinta-suave"><Icon n="calendar" className="h-4 w-4" />Información actualizada al {fechaLarga(s.fecha)} · {s.hora}{s.ayer && ' (día anterior)'}</div>
-          <button onClick={() => salir()} className="flex items-center gap-1.5 text-sm font-medium text-tinta-suave hover:text-tinta"><Icon n="logout" />Salir</button>
+          <button onClick={() => salir()} className="ml-auto flex items-center gap-1.5 text-sm font-medium text-tinta-suave hover:text-tinta"><Icon n="logout" />Salir</button>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
-        <div className="mb-5">
-          <h1 className="text-2xl font-semibold">Hola, {vista.saludo}</h1>
-          <p className="text-sm text-tinta-suave">Así va el estado de tu trámite.</p>
+      <main className="cascada mx-auto max-w-3xl space-y-4 px-4 py-6">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h1 className="text-xl font-semibold">Hola, {vista.saludo}</h1>
+            <p className="text-xs text-tinta-tenue">Contrato {vista.resumen.contratos} · actualizado {fechaCorta(s.fecha)}, {s.hora}{s.ayer && ' (día anterior)'}</p>
+          </div>
         </div>
-        <section className="mb-5 grid grid-cols-2 gap-4 rounded-2xl border border-borde bg-white p-5 md:grid-cols-5">
-          {([['Número de contrato', r.contratos], [r.tipoDocumento, r.documento], [r.varias ? 'Matrículas inmobiliarias' : 'Matrícula inmobiliaria', r.matriculas], ['Fecha de asignación', fechaLarga(r.fechaAsignacion)], ['Estado del trámite', r.estado]] as const).map(([t, v]) => (
-            <div key={t} className="min-w-0"><div className="text-xs text-tinta-tenue">{t}</div><div className="mt-0.5 break-words font-semibold">{v}</div></div>
-          ))}
-        </section>
         {vista.encuesta && !encuestaVista && (
-          <section className="mb-5 rounded-2xl border border-primario-borde bg-gradient-to-r from-primario-suave via-white to-primario-suave p-6 shadow-sm md:flex md:items-center md:justify-between md:gap-6">
-            <div className="flex items-start gap-4">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-primario"><Icon n="star" className="h-6 w-6" /></span>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-primario-oscuro">Tu escritura ya quedó registrada</p>
-                <h2 className="mt-1 text-lg font-bold">¿Nos ayudas a mejorar?</h2>
-                <p className="mt-1 max-w-xl text-sm text-tinta-suave">Cuéntanos cómo fue tu experiencia. Tu opinión nos ayuda a mejorar la atención. Al abrir la encuesta, selecciona <b>Leasing Inmuebles</b>.</p>
-              </div>
-            </div>
-            <a href={vista.encuesta} onClick={abrirEncuesta} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-primario px-5 py-3 text-sm font-bold text-white hover:bg-primario-oscuro md:mt-0 md:w-auto">Compartir mi experiencia <Icon n="right" /></a>
-          </section>
-        )}
-        {vista.inmuebles.length > 1 && (
-          <details className="mb-5 rounded-2xl border border-borde bg-white p-4 text-sm">
-            <summary className="cursor-pointer font-semibold">Este contrato incluye {vista.inmuebles.length} inmuebles <span className="font-normal text-tinta-suave">· lo que hagas aquí aplica a todos</span></summary>
-            <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">{vista.inmuebles.map((x) => <li key={x.prg} className="flex justify-between gap-3 border-b border-borde-suave py-1"><span>{x.prg}</span><span className="text-tinta-suave">Matrícula {x.matricula}</span></li>)}</ul>
-          </details>
+          <a href={vista.encuesta} onClick={abrirEncuesta} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-2xl border border-primario-borde bg-primario-suave px-4 py-3 text-sm hover:bg-cyan-100">
+            <Icon n="star" className="h-5 w-5 shrink-0 text-primario" />
+            <span className="flex-1"><b>Tu escritura ya quedó registrada.</b> ¿Nos cuentas cómo fue tu experiencia? (elige <b>Leasing Inmuebles</b>)</span>
+            <Icon n="right" className="h-4 w-4 text-primario" />
+          </a>
         )}
         {vista.desistido ? (
           <section className="rounded-2xl border border-borde bg-white p-8 text-center">
@@ -73,138 +62,248 @@ export function Portal({ vista }: { vista: Vista }) {
             <h2 className="mt-3 text-lg font-semibold">Estado del trámite: Desistido</h2>
             <p className="mx-auto mt-2 max-w-xl text-sm text-tinta-suave">De acuerdo con la información registrada, este proceso fue clasificado como Desistido. Si deseas obtener mayor información, por favor comunícate con tu asesor comercial de Bancolombia.</p>
           </section>
-        ) : vistaActual === 'carga'
-          ? <Carga vista={vista} onVolver={() => setVistaActual('tramite')} />
-          : <Tramite vista={vista} onCargar={() => setVistaActual('carga')} />}
-        <div className="mt-5"><CanalesAtencion compacto /></div>
+        ) : pantalla === 'carga'
+          ? <Carga vista={vista} onVolver={() => setPantalla('tramite')} />
+          : <Tramite vista={vista} onCargar={() => setPantalla('carga')} onLlamada={() => setLlamada(true)} />}
+        <Ayuda onLlamada={vista.desistido ? undefined : () => setLlamada(true)} />
       </main>
-      <PieLegal />
+      <div className="pb-16"><PieLegal /></div>
+
+      {/* Nodi: botón flotante que abre el chat en un panel */}
+      {!vista.desistido && (
+        <button type="button" onClick={() => setNodi(true)} className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-primario py-2 pl-2 pr-4 text-sm font-semibold text-white shadow-lg hover:bg-primario-oscuro">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-white"><AvatarNodi className="h-8 w-8" /></span>Pregúntale a Nodi
+        </button>
+      )}
+      <Panel abierto={nodi} onCerrar={() => setNodi(false)} titulo={<div className="flex items-center gap-3"><AvatarNodi className="h-10 w-10" /><div><div className="text-sm font-semibold">Nodi</div><div className="text-xs text-tinta-suave">Tu orientador sobre el trámite</div></div></div>}>
+        <Nodi nombre={vista.nodi.nombre} sugeridas={vista.nodi.sugeridas} />
+      </Panel>
+      <Modal abierto={llamada} onCerrar={() => setLlamada(false)} titulo="¿Cuándo te llamamos?">
+        <Llamada l={vista.llamada} onListo={() => setLlamada(false)} />
+      </Modal>
+    </div>
+  )
+}
+
+// Ayuda al final: llamada y canales en una línea
+function Ayuda({ onLlamada }: { onLlamada?: () => void }) {
+  const c = CANALES_ATENCION
+  return (
+    <section className="rounded-2xl border border-borde bg-white p-5">
+      <div className="text-sm font-semibold">¿Necesitas ayuda?</div>
+      <div className="mt-3 flex flex-wrap gap-2 text-sm">
+        {onLlamada && <Boton v="borde" onClick={onLlamada}><Icon n="phone" />Quiero que me llamen</Boton>}
+        <a href={`tel:${c.celularTel}`} className="inline-flex items-center gap-2 rounded-lg border border-borde px-4 py-2.5 hover:border-primario"><Icon n="phone" className="h-4 w-4 text-primario" />{c.celular}</a>
+        <a href={`mailto:${c.correo}`} className="inline-flex min-w-0 items-center gap-2 rounded-lg border border-borde px-4 py-2.5 hover:border-primario"><Icon n="mail" className="h-4 w-4 shrink-0 text-primario" /><span className="truncate">Escríbenos</span></a>
+      </div>
+      <p className="mt-2 text-xs text-tinta-tenue">{c.horario.join(' · ')}</p>
+    </section>
+  )
+}
+
+/* ------------------------------------ Anillo de avance ------------------------------------ */
+
+// El anillo se llena y el número cuenta desde 0 al cargar (con «reducir movimiento» queda quieto)
+function AnilloAvance({ valor }: { valor: number }) {
+  const [mostrado, setMostrado] = useState(0)
+  useEffect(() => {
+    const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (quieto) { setMostrado(valor); return }
+    let cuadro = 0
+    const inicio = performance.now()
+    const duracion = 1200
+    const paso = (ahora: number) => {
+      const x = Math.min(1, (ahora - inicio) / duracion)
+      setMostrado(Math.round(valor * (1 - Math.pow(1 - x, 3))))
+      if (x < 1) cuadro = requestAnimationFrame(paso)
+    }
+    cuadro = requestAnimationFrame(paso)
+    return () => cancelAnimationFrame(cuadro)
+  }, [valor])
+  const r = 44, largo = 2 * Math.PI * r
+  return (
+    <div className="relative grid h-28 w-28 shrink-0 place-items-center">
+      <span className="halo absolute inset-1 rounded-full bg-primario/20" />
+      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" role="img" aria-label={`Avance ${valor} %`}>
+        <defs>
+          <linearGradient id="avance" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#5eead4" /><stop offset="50%" stopColor="#06b6d4" /><stop offset="100%" stopColor="#0e7490" /></linearGradient>
+        </defs>
+        <circle cx="50" cy="50" r={r} fill="white" stroke="#e2e8f0" strokeWidth="8" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke="url(#avance)" strokeWidth="8" strokeLinecap="round" strokeDasharray={largo} strokeDashoffset={largo * (1 - mostrado / 100)} className="anillo" />
+      </svg>
+      <div className="relative text-center leading-none">
+        <span className="text-2xl font-extrabold text-primario-oscuro tabular-nums">{mostrado}</span><span className="text-sm font-bold text-primario">%</span>
+        <div className="mt-1 text-[10px] font-medium uppercase tracking-wide text-tinta-tenue">avance</div>
+      </div>
     </div>
   )
 }
 
 /* ------------------------------------ Trámite ------------------------------------ */
 
-function Tramite({ vista, onCargar }: { vista: Vista, onCargar: () => void }) {
+function Tramite({ vista, onCargar, onLlamada }: { vista: Vista, onCargar: () => void, onLlamada: () => void }) {
   const t = vista.tramite
-  const [histCompleto, setHistCompleto] = useState(false)
-  const hist = histCompleto ? t.historial : t.historial.slice(-8)
+  const r = vista.resumen
+  const actual = t.pasos.findIndex((p) => p.estado === 'actual')
   const finalizado = t.estadoAvance === 'Finalizado'
+  const numero = finalizado ? t.pasos.length : actual + 1
+  const docs = t.documentos
+  const solicitada = vista.llamada.solicitada
   return (
-    <div className="space-y-5">
-      {t.sinRespuesta && (
-        <div className="flex items-start gap-3 rounded-2xl border border-primario-borde bg-primario-suave p-4 text-sm">
-          <Icon n="phone" className="mt-0.5 h-5 w-5 shrink-0 text-primario" />
-          <div><b>Te hemos intentado contactar, pero no ha sido posible.</b> {t.enFirma ? 'Por favor llámanos para coordinar la firma de tu escritura.' : 'Por favor llámanos o carga tus documentos para seguir adelante.'}</div>
-        </div>
-      )}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="rounded-2xl border border-borde bg-white p-6">
-          <div className="grid gap-6 md:grid-cols-[150px_minmax(0,1fr)]">
-            <div className="flex flex-col items-center justify-center">
-              <svg viewBox="0 0 120 120" className="h-32 w-32" role="img" aria-label={`Avance ${t.avance} %`}>
-                <circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" strokeWidth="10" />
-                <circle cx="60" cy="60" r="50" fill="none" stroke="#0891b2" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${(t.avance / 100) * 314} 314`} transform="rotate(-90 60 60)" />
-                <text x="60" y="66" textAnchor="middle" fontSize="26" fontWeight="700" fill="#0891b2">{t.avance}%</text>
-              </svg>
-              <div className="mt-1 text-sm font-semibold text-primario">{t.estadoAvance}</div>
-              <div className="text-xs text-tinta-tenue">Avance general</div>
+    <>
+      {/* 1. Estado actual */}
+      <section className="rounded-2xl border border-borde bg-white p-5 sm:p-6">
+        <div className="flex items-center gap-5">
+          <AnilloAvance valor={t.avance} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-primario">{finalizado ? 'Trámite finalizado' : `Paso ${numero} de ${t.pasos.length}`}</span>
+              {t.estadoAvance === 'En pausa' && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">En pausa</span>}
             </div>
-            <div className="min-w-0">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div><div className="text-xs text-tinta-tenue">Etapa actual</div><div className="mt-1 font-semibold">{t.etapa}</div></div>
-                <div><div className="text-xs text-tinta-tenue">Actividad actual</div><div className="mt-1 font-semibold">{t.actividad}</div></div>
-                <div><div className="text-xs text-tinta-tenue">Responsable de la actividad actual</div><div className="mt-1 font-semibold">{t.responsable}</div></div>
-              </div>
-              <div className="mt-5 grid gap-4 border-t border-borde-suave pt-4 sm:grid-cols-2">
-                <div><div className="text-sm font-semibold">¿Qué significa esta gestión?</div><p className="mt-1 text-sm text-tinta-suave">{t.queSignifica}</p></div>
-                <div><div className="text-sm font-semibold">¿Qué está ocurriendo?</div><p className="mt-1 text-sm text-tinta-suave">{t.queOcurre}</p></div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {t.proximaEtapa && <div className="flex items-center gap-2 rounded-lg bg-fondo px-3 py-2 text-sm"><span className="text-tinta-suave">Próxima etapa:</span><b>{t.proximaEtapa}</b><Icon n="right" /></div>}
-                {t.tiempoEtapa && <div className="flex flex-wrap items-center gap-x-2 rounded-lg bg-fondo px-3 py-2 text-sm"><span className="text-tinta-suave">Tu etapa actual:</span><b>{t.etapa}</b><span className="text-tinta-suave">· suele tardar</span><b className="whitespace-nowrap">{t.tiempoEtapa}</b></div>}
-                {t.estimado && <div className="flex flex-wrap items-center gap-2 rounded-lg bg-fondo px-3 py-2 text-sm"><Icon n="clock" /><span className="text-tinta-suave">Tiempo estimado para radicar la mutación catastral:</span><b className="whitespace-nowrap">~{t.estimado.dias} {t.estimado.dias === 1 ? 'día hábil' : 'días hábiles'}</b><span className="text-xs text-tinta-tenue">(hacia el {fechaCorta(t.estimado.fecha)})</span></div>}
-              </div>
-              {t.estimado && <p className="mt-3 rounded-lg bg-fondo px-3 py-2 text-sm text-tinta-suave">Avanzaremos de la manera más rápida posible, pero también dependemos de contar contigo: entregar a tiempo los documentos, los paz y salvos, las firmas y cada paso donde intervienes.</p>}
+            <h2 className="mt-1 text-2xl font-bold tracking-tight">{finalizado ? '¡Tu trámite terminó!' : t.etapa}</h2>
+            <div className="mt-2 flex gap-1" role="img" aria-label={`Paso ${numero} de ${t.pasos.length}`}>
+              {t.pasos.map((p) => <span key={p.nombre} className={cx('h-1.5 w-6 rounded-full', p.estado === 'hecho' ? 'bg-primario' : p.estado === 'actual' ? 'bg-primario/40' : 'bg-slate-200')} />)}
             </div>
           </div>
-        </section>
-        {t.accion.requerida ? (
-          <section className="order-first rounded-2xl border border-primario-borde bg-primario-suave p-6 lg:order-none">
-            <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-full bg-white text-primario"><Icon n="bell" className="h-5 w-5" /></span><div className="text-sm font-bold uppercase tracking-wide text-primario">Acción requerida</div></div>
-            <p className="mt-3 text-sm">{t.accion.texto}</p>
-            {t.citaFirma && <CitaFirma cita={t.citaFirma} noFirma={vista.noFirma} hoy={vista.llamada.hoy} />}
-            {t.documentos.enRevision && <p className="mt-3 rounded-lg bg-white px-3 py-2 text-sm text-tinta-suave"><b className="text-tinta">Ya recibimos tus documentos.</b> Están en revisión; te avisaremos si falta algo.</p>}
-            {t.documentos.permiteCarga && (
-              <>
-                <ul className="mt-3 space-y-1 text-sm">{t.documentos.pendientes.map((x) => <li key={x.id} className="flex gap-2"><span className="text-primario">•</span><span>{x.nombre}{x.observacion && <span className="block text-xs text-red-700">Observación: {x.observacion}</span>}</span></li>)}</ul>
-                {t.documentos.diferibles.length > 0 && <p className="mt-2 text-xs text-tinta-suave">Puedes entregar hasta la firma: {t.documentos.diferibles.join(' y ')}.</p>}
-                <Boton onClick={onCargar} className="mt-4"><Icon n="upload" />Cargar documentos</Boton>
-                <p className="mt-2 text-xs text-tinta-suave">Formatos: PDF, JPG o PNG · Máximo 10 MB por archivo.</p>
-              </>
-            )}
-          </section>
-        ) : (
-          <section className="rounded-2xl border border-borde bg-white p-6">
-            <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-full bg-green-50 text-green-700"><Icon n="check" className="h-5 w-5" /></span><div className="text-sm font-bold uppercase tracking-wide text-green-800">No necesitas hacer nada por ahora</div></div>
-            <p className="mt-3 text-sm text-tinta-suave">{t.accion.texto}</p>
-          </section>
+        </div>
+        <p className="mt-4 text-sm text-tinta-suave">{t.queOcurre}</p>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-tinta-suave">
+          <span>Actividad: <b className="text-tinta">{t.actividad}</b></span>
+          <span>A cargo de: <b className="text-tinta">{t.responsable}</b></span>
+        </div>
+        {t.estimado && (
+          <div className="mt-4 flex items-center gap-2 rounded-lg bg-fondo px-3 py-2 text-sm">
+            <Icon n="clock" className="h-4 w-4 shrink-0 text-primario" />
+            <span>Estimamos radicar la mutación catastral hacia el <b>{fechaCorta(t.estimado.fecha)}</b> <span className="text-tinta-tenue">(~{t.estimado.dias} días hábiles)</span></span>
+          </div>
         )}
-      </div>
-      <div className="grid gap-5 md:grid-cols-2">
-        <section className="rounded-2xl border border-borde bg-white p-5">
-          <div className="mb-2 text-sm font-semibold">¿Prefieres hablar con nosotros?</div>
-          <p className="mb-3 text-sm text-tinta-suave">Déjanos tu número y el analista de tu trámite te llama en el horario que elijas.</p>
-          <Llamada l={vista.llamada} />
-        </section>
-        <section className="rounded-2xl border border-borde bg-white p-5"><Avisos a={vista.avisos} /></section>
-      </div>
-      <section className="rounded-2xl border border-borde bg-white p-6">
-        <h2 className="text-sm font-bold uppercase tracking-wide">Línea de tiempo del trámite</h2>
-        <ol className="mt-5 grid grid-cols-2 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
-          {t.pasos.map((p, i) => (
-            <li key={p.nombre} className={cx('relative flex flex-col items-center rounded-xl px-2 py-2 text-center', p.estado === 'actual' && 'bg-primario-suave')}>
-              {i > 0 && <span className={cx('absolute right-1/2 top-[26px] hidden h-0.5 w-full lg:block', p.estado === 'pendiente' ? 'bg-slate-200' : 'bg-primario')} />}
-              <span className={cx('relative z-10 grid h-9 w-9 place-items-center rounded-full border-2 text-sm font-bold', p.estado === 'hecho' ? 'border-primario bg-primario text-white' : p.estado === 'actual' ? 'border-primario bg-white text-primario' : 'border-slate-300 bg-white text-tinta-suave')}>{p.estado === 'hecho' ? '✓' : i + 1}</span>
-              <span className={cx('mt-2 text-sm font-semibold', p.estado === 'actual' && 'text-primario-oscuro')}>{p.nombre}</span>
-              <span className="text-xs text-tinta-tenue">{p.estado === 'hecho' ? `Completado${p.fecha ? ` · ${fechaCorta(p.fecha)}` : ''}` : p.estado === 'actual' ? 'En curso' : 'Pendiente'}</span>
-              {p.tiempo && <span className="text-[11px] text-tinta-tenue">{p.tiempo}</span>}
-            </li>
-          ))}
-        </ol>
-        {t.notaMutacion && !finalizado && <p className="mt-4 rounded-lg bg-fondo px-3 py-2 text-sm text-tinta-suave">La mutación catastral tiene dos momentos: primero la radicamos ante la autoridad catastral ({t.notaMutacion.radicar}) y después esa autoridad la estudia y la finaliza ({t.notaMutacion.finalizar}). Este último tiempo depende de la autoridad catastral. Todos los tiempos son aproximados.</p>}
       </section>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-borde bg-white p-6">
-          <h2 className="text-sm font-bold uppercase tracking-wide">Historial del trámite</h2>
-          <ol className="mt-4 space-y-3 border-l-2 border-primario-borde pl-4">
-            {hist.map((h, i) => (
-              <li key={`${h.f}-${i}`} className="relative text-sm">
-                <span className="absolute -left-[22px] top-1.5 h-2.5 w-2.5 rounded-full bg-primario" />
-                <div className="text-xs text-tinta-tenue">{fechaLarga(h.f)}</div>
-                <div>{h.t}</div>
-                {h.d && <div className="text-xs text-red-700">{h.d}</div>}
-              </li>
-            ))}
-          </ol>
-          {t.historial.length > 8 && <button type="button" onClick={() => setHistCompleto((x) => !x)} className="mt-3 text-xs font-medium text-primario underline">{histCompleto ? 'Ver solo lo más reciente' : `Ver todo el historial (${t.historial.length})`}</button>}
+
+      {t.sinRespuesta && (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <Icon n="phone" className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="flex-1"><b>Te hemos intentado contactar.</b> {t.enFirma ? 'Llámanos para coordinar la firma de tu escritura.' : 'Llámanos o carga tus documentos para seguir adelante.'}</div>
+          {!solicitada && <button type="button" onClick={onLlamada} className="shrink-0 font-semibold underline">Pedir llamada</button>}
+        </div>
+      )}
+
+      {/* 2. Lo que tiene que hacer el locatario */}
+      {t.accion.requerida ? (
+        <section className="rounded-2xl border-2 border-primario bg-white p-5 sm:p-6">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-primario"><Icon n="bell" />Lo que necesitamos de ti</div>
+          <p className="mt-2 text-base font-semibold">{t.accion.texto}</p>
+          {t.citaFirma && <CitaFirma cita={t.citaFirma} noFirma={vista.noFirma} hoy={vista.llamada.hoy} />}
+          {docs.enRevision && <p className="mt-3 rounded-lg bg-fondo px-3 py-2 text-sm text-tinta-suave"><b className="text-tinta">Ya recibimos tus documentos.</b> Están en revisión; te avisaremos si falta algo.</p>}
+          {docs.permiteCarga && (
+            <>
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer text-primario">Ver los {docs.pendientes.length} documentos pendientes</summary>
+                <ul className="mt-2 space-y-1">{docs.pendientes.map((x) => <li key={x.id} className="flex gap-2"><span className="text-primario">•</span><span>{x.nombre}{x.observacion && <span className="block text-xs text-red-700">Observación: {x.observacion}</span>}</span></li>)}</ul>
+                {docs.diferibles.length > 0 && <p className="mt-2 text-xs text-tinta-suave">Puedes entregar hasta la firma: {docs.diferibles.join(' y ')}.</p>}
+              </details>
+              <Boton onClick={onCargar} className="mt-4 w-full sm:w-auto"><Icon n="upload" />Cargar documentos ({docs.pendientes.length})</Boton>
+            </>
+          )}
         </section>
-        <Nodi nombre={vista.nodi.nombre} sugeridas={vista.nodi.sugeridas} />
-      </div>
-    </div>
+      ) : (
+        <section className="flex items-start gap-3 rounded-2xl border border-green-200 bg-green-50 p-5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-green-700"><Icon n="check" /></span>
+          <div><div className="text-sm font-semibold text-green-900">No necesitas hacer nada por ahora</div><p className="mt-0.5 text-sm text-green-900/80">{t.accion.texto}</p></div>
+        </section>
+      )}
+
+      {solicitada && (
+        <div className="flex items-start gap-3 rounded-2xl border border-borde bg-white p-4 text-sm">
+          <Icon n="phone" className="mt-0.5 h-5 w-5 shrink-0 text-primario" />
+          <div>Te llamaremos al <b>{solicitada.telefono}</b> en la franja {solicitada.franja} {solicitada.dia ? `del ${fechaLarga(solicitada.dia)}` : 'del siguiente día hábil'}{solicitada.juridica ? ' (te llamará la abogada)' : ''}.</div>
+        </div>
+      )}
+
+      {/* 3. Línea de tiempo: el centro de la pantalla */}
+      <section className="rounded-2xl border border-borde bg-white p-5 sm:p-6">
+        <h2 className="text-sm font-semibold">Tu trámite paso a paso</h2>
+        <ol className="mt-4">
+          {t.pasos.map((p, i) => {
+            const ultimo = i === t.pasos.length - 1
+            return (
+              <li key={p.nombre} className="relative flex gap-4 pb-5 last:pb-0">
+                {!ultimo && <span className={cx('absolute left-[15px] top-8 h-[calc(100%-2rem)] w-0.5', p.estado === 'hecho' ? 'bg-primario' : 'bg-slate-200')} />}
+                <span className={cx('relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 text-xs font-bold',
+                  p.estado === 'hecho' ? 'border-primario bg-primario text-white' : p.estado === 'actual' ? 'border-primario bg-white text-primario ring-4 ring-primario/15' : 'border-slate-200 bg-white text-tinta-tenue')}>
+                  {p.estado === 'hecho' ? <Icon n="check" className="h-4 w-4" /> : i + 1}
+                </span>
+                <div className={cx('min-w-0 flex-1 pt-1', p.estado === 'actual' && 'rounded-xl bg-primario-suave px-3 py-2 -mt-1')}>
+                  <div className={cx('text-sm font-semibold', p.estado === 'pendiente' && 'text-tinta-suave')}>{p.nombre}</div>
+                  <div className="text-xs text-tinta-tenue">
+                    {p.estado === 'hecho' ? `Completado${p.fecha ? ` el ${fechaCorta(p.fecha)}` : ''}` : p.estado === 'actual' ? `En curso${p.tiempo ? ` · suele tardar ${p.tiempo}` : ''}` : p.tiempo ? `Suele tardar ${p.tiempo}` : 'Pendiente'}
+                  </div>
+                  {p.estado === 'actual' && t.proximaEtapa && <div className="mt-1 text-xs text-tinta-suave">Lo que sigue: <b>{t.proximaEtapa}</b></div>}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+        {t.notaMutacion && <p className="mt-4 flex gap-2 text-xs text-tinta-tenue"><Icon n="info" className="h-4 w-4 shrink-0" />Los dos últimos pasos dependen de la autoridad catastral. Todos los tiempos son aproximados.</p>}
+      </section>
+
+      {/* 4. Lo demás, plegado */}
+      <Plegable titulo="Historial" icono="list" resumen={t.historial.at(-1)?.t}>
+        <Historial historial={t.historial} />
+      </Plegable>
+      <Plegable titulo="Avisos por correo" icono="mail" resumen={vista.avisos.correo ? `Activos: ${vista.avisos.correo}` : 'Recibe un correo cuando tu trámite avance'}>
+        <Avisos a={vista.avisos} />
+      </Plegable>
+      <Plegable titulo="Datos del contrato" icono="file" resumen={`Matrícula ${r.matriculas}`}>
+        <dl className="grid grid-cols-2 gap-4 text-sm">
+          {([['Contrato', r.contratos], [r.tipoDocumento, r.documento], [r.varias ? 'Matrículas' : 'Matrícula', r.matriculas], ['Fecha de asignación', fechaLarga(r.fechaAsignacion)], ['Estado', r.estado]] as const).map(([k, v]) => (
+            <div key={k} className="min-w-0"><dt className="text-xs text-tinta-tenue">{k}</dt><dd className="mt-0.5 break-words font-semibold">{v}</dd></div>
+          ))}
+        </dl>
+        {vista.inmuebles.length > 1 && (
+          <div className="mt-4 text-sm">
+            <div className="text-xs text-tinta-tenue">Este contrato incluye {vista.inmuebles.length} inmuebles · lo que hagas aquí aplica a todos</div>
+            <ul className="mt-1">{vista.inmuebles.map((x) => <li key={x.prg} className="flex justify-between gap-3 border-b border-borde-suave py-1"><span>{x.prg}</span><span className="text-tinta-suave">Matrícula {x.matricula}</span></li>)}</ul>
+          </div>
+        )}
+        <div className="mt-4 rounded-lg bg-fondo p-3 text-xs text-tinta-suave">
+          <b className="text-tinta">¿Qué significa esta etapa?</b> {t.queSignifica}
+        </div>
+      </Plegable>
+    </>
+  )
+}
+
+function Historial({ historial }: { historial: Vista['tramite']['historial'] }) {
+  const [todo, setTodo] = useState(false)
+  const lista = [...historial].reverse()
+  const visibles = todo ? lista : lista.slice(0, 3)
+  return (
+    <>
+      <ol className="space-y-3 border-l-2 border-primario-borde pl-4">
+        {visibles.map((h, i) => (
+          <li key={`${h.f}-${i}`} className="relative text-sm">
+            <span className="absolute -left-[22px] top-1.5 h-2.5 w-2.5 rounded-full bg-primario" />
+            <div className="text-xs text-tinta-tenue">{fechaLarga(h.f)}</div>
+            <div>{h.t}</div>
+            {h.d && <div className="text-xs text-red-700">{h.d}</div>}
+          </li>
+        ))}
+      </ol>
+      {lista.length > 3 && <button type="button" onClick={() => setTodo((x) => !x)} className="mt-3 text-xs font-medium text-primario underline">{todo ? 'Ver menos' : `Ver todo (${lista.length})`}</button>}
+    </>
   )
 }
 
 /* ------------------------------------ Llamada ------------------------------------ */
 
-function Llamada({ l }: { l: Vista['llamada'] }) {
-  const [abierto, setAbierto] = useState(false)
+function Llamada({ l, onListo }: { l: Vista['llamada'], onListo: () => void }) {
   const [telefono, setTelefono] = useState(l.telefono)
   const [dia, setDia] = useState(l.dias[0] ?? '')
   const opciones = dia === l.hoy ? l.franjasHoy : l.franjas
   const [franjaSel, setFranja] = useState(l.franjas[0])
   const franja = opciones.includes(franjaSel) ? franjaSel : opciones[0]
   const [motivo, setMotivo] = useState(l.motivos.analista[0] ?? '')
+  const diasLlamada = new Set(l.dias)
   const [msj, setMsj] = useState<Mensaje>(null)
   const [enviando, iniciar] = useTransition()
   const juridica = l.motivos.juridica.includes(motivo)
@@ -213,21 +312,15 @@ function Llamada({ l }: { l: Vista['llamada'] }) {
     const s = l.solicitada
     return <div className="rounded-xl bg-green-50 p-4 text-sm text-green-900"><b>Recibimos tu solicitud.</b> Te llamaremos al {s.telefono} en la franja {s.franja} {s.dia ? `del ${fechaLarga(s.dia)}` : 'del siguiente día hábil'}{s.juridica ? ' (te llamará la abogada)' : ''}.</div>
   }
-  if (!abierto) return <Boton v="borde" className="w-full" onClick={() => setAbierto(true)}><Icon n="phone" />Quiero que me llamen</Boton>
   const enviar = (e: React.FormEvent) => {
     e.preventDefault()
     if (telefono.replace(/\D/g, '').length < 7) return setMsj({ tono: 'error', t: 'Escribe un teléfono válido.' })
-    iniciar(async () => setMsj(resultado(await pedirLlamada({ telefono, dia, franja, motivo }), 'Solicitud registrada.')))
+    iniciar(async () => { const r = await pedirLlamada({ telefono, dia, franja, motivo }); setMsj(resultado(r, 'Solicitud registrada.')); if (r.ok) onListo() })
   }
   return (
-    <form onSubmit={enviar} className="space-y-2.5 rounded-xl border border-borde p-4 text-sm">
-      <div className="font-semibold">¿Cuándo te llamamos?</div>
+    <form onSubmit={enviar} className="space-y-3 text-sm">
       <input value={telefono} onChange={(e) => setTelefono(e.target.value.replace(/[^\d\s+()-]/g, ''))} inputMode="tel" placeholder="Teléfono" aria-label="Teléfono" className={campo} />
-      <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto" role="radiogroup" aria-label="Día de la llamada">
-        {l.dias.map((d) => (
-          <button key={d} type="button" role="radio" aria-checked={dia === d} onClick={() => setDia(d)} className={cx('rounded-lg border px-2.5 py-1.5 text-xs', dia === d ? 'border-primario bg-primario text-white' : 'border-borde hover:border-primario')}>{diaCorto(d)}</button>
-        ))}
-      </div>
+      {l.dias.length > 0 && <Calendario valor={dia} onCambio={setDia} habilitado={(d) => diasLlamada.has(d)} desde={l.dias[0]} hasta={l.dias[l.dias.length - 1]} hoy={l.hoy} />}
       <p className="text-xs text-tinta-suave">Elegiste: <b className="text-tinta">{dia ? fechaLarga(dia) : '—'}</b></p>
       <select value={franja} onChange={(e) => setFranja(e.target.value)} aria-label="Franja" className={campo}>{opciones.map((f) => <option key={f}>{f}</option>)}</select>
       <select value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-label="Motivo" className={campo}>
@@ -237,7 +330,7 @@ function Llamada({ l }: { l: Vista['llamada'] }) {
       <p className="text-xs text-tinta-tenue">{juridica ? 'Te llamará la abogada que revisa tu escritura.' : 'Te llamará la analista que lleva tu trámite.'}</p>
       <Aviso r={msj} />
       <div className="flex gap-2">
-        <Boton type="button" v="texto" onClick={() => setAbierto(false)}>Cancelar</Boton>
+        <Boton type="button" v="texto" onClick={onListo}>Cancelar</Boton>
         <Boton type="submit" className="flex-1" disabled={enviando}>{enviando ? 'Enviando…' : 'Solicitar llamada'}</Boton>
       </div>
     </form>
@@ -285,32 +378,43 @@ function Avisos({ a }: { a: Vista['avisos'] }) {
 
 /* ------------------------------------ Cita de firma ------------------------------------ */
 
+// Hasta un año después de hoy (la API no acepta citas más lejanas)
+const unAnio = (hoy: string) => { const [a, m, d] = hoy.split('-'); return `${Number(a) + 1}-${m}-${d}` }
+
 function CitaFirma({ cita, noFirma, hoy }: { cita: NonNullable<Vista['tramite']['citaFirma']>, noFirma: string[], hoy: string }) {
   const [fecha, setFecha] = useState(cita.fecha ?? '')
-  const [editando, setEditando] = useState(!cita.fecha)
+  const [abierto, setAbierto] = useState(false)
   const [msj, setMsj] = useState<Mensaje>(null)
   const [enviando, iniciar] = useTransition()
-  const noAtiende = !!fecha && noFirma.includes(fecha)
   const guardar = () => {
     if (!fecha || fecha < hoy) return setMsj({ tono: 'error', t: 'Elige una fecha de hoy en adelante.' })
-    if (noAtiende) return setMsj({ tono: 'error', t: 'Las notarías no atienden domingos ni festivos: elige otra fecha.' })
-    iniciar(async () => { const r = await guardarCitaFirma(fecha); setMsj(resultado(r, 'Fecha registrada. Le avisamos a la notaría.')); if (r.ok) setEditando(false) })
+    if (noFirma.includes(fecha)) return setMsj({ tono: 'error', t: 'Las notarías no atienden domingos ni festivos: elige otra fecha.' })
+    iniciar(async () => { const r = await guardarCitaFirma(fecha); setMsj(resultado(r, 'Fecha registrada. Le avisamos a la notaría.')); if (r.ok) setAbierto(false) })
   }
   return (
-    <div className="mt-4 rounded-lg bg-white p-3 text-sm">
-      <div className="font-semibold">¿Cuándo irás a la notaría a firmar?</div>
-      {cita.fecha && !editando ? (
-        <div className="mt-1"><span>Tu compromiso: <b>{fechaLarga(cita.fecha)}</b>.</span> <button onClick={() => setEditando(true)} className="text-xs font-medium text-primario underline">Cambiar fecha</button></div>
-      ) : (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <input type="date" aria-label="Fecha de firma" value={fecha} min={hoy} onChange={(e) => setFecha(e.target.value)} className={cx(campo, 'w-auto')} />
-          <Boton onClick={guardar} disabled={enviando}>Guardar fecha</Boton>
-          {fecha && esSabado(fecha) && <p className="w-full text-xs text-amber-800">Es sábado: confirma que tu notaría atiende este día.</p>}
-          {noAtiende && <p className="w-full text-xs text-red-700">Las notarías no atienden domingos ni festivos: elige otra fecha.</p>}
+    <div className="mt-4">
+      {cita.fecha ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-primario-suave px-4 py-3 text-sm">
+          <Icon n="calendar" className="h-5 w-5 text-primario" />
+          <span className="flex-1">Irás a firmar el <b>{fechaLarga(cita.fecha)}</b></span>
+          <button type="button" onClick={() => setAbierto(true)} className="text-xs font-semibold text-primario underline">Cambiar</button>
         </div>
+      ) : (
+        <Boton onClick={() => setAbierto(true)} className="w-full sm:w-auto"><Icon n="calendar" />Agendar mi firma</Boton>
       )}
       {cita.anteriores.length > 0 && <p className="mt-1.5 text-xs text-tinta-tenue">Fechas anteriores: {cita.anteriores.map(fechaCorta).join(', ')}.</p>}
-      <Aviso r={msj} />
+      {!abierto && <Aviso r={msj} />}
+      <Modal abierto={abierto} onCerrar={() => setAbierto(false)} titulo="¿Cuándo irás a la notaría a firmar?">
+        <div className="space-y-3">
+          <Calendario valor={fecha} onCambio={setFecha} habilitado={(d) => !noFirma.includes(d)} desde={hoy} hasta={unAnio(hoy)} hoy={hoy} />
+          {fecha && esSabado(fecha) && <p className="text-xs text-amber-800">Es sábado: confirma que tu notaría atiende este día.</p>}
+          <Aviso r={msj} />
+          <div className="flex gap-2">
+            <Boton type="button" v="texto" onClick={() => setAbierto(false)}>Cancelar</Boton>
+            <Boton onClick={guardar} disabled={enviando || !fecha} className="flex-1">{enviando ? 'Guardando…' : fecha ? `Guardar el ${fechaLarga(fecha)}` : 'Elige la fecha'}</Boton>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }
@@ -347,19 +451,19 @@ function Nodi({ nombre, sugeridas }: { nombre: string, sugeridas: string[] }) {
     })
   }
   return (
-    <section className="flex flex-col rounded-2xl border border-borde bg-white p-5">
-      <div className="flex items-center gap-3"><AvatarNodi className="h-12 w-12 shrink-0" /><div><h2 className="text-sm font-bold uppercase tracking-wide">Pregúntale a Nodi</h2><p className="text-xs text-tinta-suave">Tu orientador sobre el trámite. Para revisar tu caso, pídenos que te llamemos.</p></div></div>
-      <div className="mt-3 max-h-72 flex-1 space-y-2 overflow-y-auto">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
         {chat.map((m, i) => <div key={i} className={m.yo ? 'ml-8 rounded-xl rounded-tr-sm bg-primario-suave p-2.5 text-sm' : 'mr-4 rounded-xl rounded-tl-sm bg-fondo p-2.5 text-sm leading-relaxed'}>{m.t}</div>)}
         {pensando && <div className="mr-4 rounded-xl bg-fondo p-2.5 text-sm text-tinta-tenue">…</div>}
         <div ref={fin} />
       </div>
-      {rel.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{rel.map((q) => <button key={q} type="button" onClick={() => contestar(q)} className="rounded-full border border-borde px-2.5 py-1 text-left text-[11px] text-tinta-suave hover:border-primario hover:bg-primario-suave">{q}</button>)}</div>}
+      {rel.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{rel.map((q) => <button key={q} type="button" onClick={() => contestar(q)} className="rounded-full border border-borde px-2.5 py-1 text-left text-xs text-tinta-suave hover:border-primario hover:bg-primario-suave">{q}</button>)}</div>}
       <form onSubmit={(e) => { e.preventDefault(); contestar(entrada) }} className="mt-3 flex gap-2">
         <input value={entrada} onChange={(e) => setEntrada(e.target.value.slice(0, 300))} placeholder="Escribe tu pregunta" aria-label="Pregunta para Nodi" className={cx(campo, 'min-w-0 flex-1')} />
         <Boton type="submit" disabled={pensando} aria-label="Preguntar"><Icon n="send" /></Boton>
       </form>
-    </section>
+      <p className="mt-2 text-[11px] text-tinta-tenue">Nodi responde preguntas generales; no ve tu caso. Para revisarlo, pídenos que te llamemos.</p>
+    </div>
   )
 }
 

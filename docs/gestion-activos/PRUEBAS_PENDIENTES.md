@@ -36,7 +36,7 @@ En la ficha de un contrato 9788…, pestaña **«Trámites y gastos»**:
 
 ## 2b. Etapa 5: portal del locatario
 
-Encender además el portal: `cd Backend && NODE_PATH=$PWD/node_modules TS_NODE_TRANSPILE_ONLY=1 TS_NODE_PROJECT=tsconfig.json npx ts-node src/portalLocatario.ts` y `cd Frontend/portal-locatario && npm run dev` → http://localhost:3005. Se entra con un contrato de prueba y su documento: 97880001 / 800880001 (en contacto), 97880010 / 800880010 (en firma).
+Encender además el portal **sin efectos reales** (correos y Azure bloqueados): `cd Backend && NODE_PATH=$PWD/node_modules TS_NODE_TRANSPILE_ONLY=1 TS_NODE_PROJECT=tsconfig.json npx ts-node ../portal_prueba_vivo.ts` y `cd Frontend/portal-locatario && npm run dev` → http://localhost:3005. Se entra con un contrato de prueba y su documento: 97880001 / 800880001 (en contacto), 97880010 / 800880010 (en firma).
 
 - [ ] Ingreso con datos equivocados (mensaje) y bloqueo al quinto intento (15 minutos).
 - [ ] Vista del trámite: avance, etapa, acción requerida, línea de tiempo, historial; nada interno.

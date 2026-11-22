@@ -20,33 +20,28 @@ export function Ingreso({ aviso }: { aviso?: string | null }) {
     })
   }
 
+  // Rediseño (2026-11-22): título y formulario; la ayuda en una línea al final
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
+    <div className="cascada mx-auto max-w-md px-4 py-10">
       <div className="flex justify-center"><Marca /></div>
-      <div className="mt-10 text-center">
-        <div className="text-sm font-semibold uppercase tracking-wide text-primario">Portal de seguimiento de trámites</div>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-tinta md:text-5xl">Consulta el estado de tu trámite</h1>
-        <p className="mx-auto mt-3 max-w-xl text-tinta-suave">Consulta el avance de tu proceso de Finalización Leasing Inmuebles de forma rápida, segura y transparente.</p>
-      </div>
-      <form onSubmit={enviar} className="mx-auto mt-8 max-w-lg rounded-2xl border border-borde bg-white p-7 shadow-[0_8px_30px_rgba(16,24,40,0.06)]">
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-primario-suave text-primario"><Icon n="search" className="h-7 w-7" /></div>
-        <p className="mt-3 text-center text-sm font-semibold">Ingresa la información para consultar el avance de tu trámite.</p>
-        <label className="mt-5 block text-sm font-semibold">Número de contrato
-          <input value={contrato} onChange={(e) => setContrato(e.target.value.replace(/\D/g, '').slice(0, 20))} inputMode="numeric" autoComplete="off" placeholder="Ingresa el número de contrato" className={`${campo} mt-1.5 py-3`} />
+      <h1 className="mt-10 text-center text-3xl font-extrabold tracking-tight text-tinta">Consulta tu trámite</h1>
+      <p className="mt-2 text-center text-sm text-tinta-suave">Finalización Leasing Inmuebles</p>
+      <form onSubmit={enviar} className="mt-6 rounded-2xl border border-borde bg-white p-6 shadow-[0_8px_30px_rgba(16,24,40,0.06)]">
+        <label className="block text-sm font-semibold">Número de contrato
+          <input value={contrato} onChange={(e) => setContrato(e.target.value.replace(/\D/g, '').slice(0, 20))} inputMode="numeric" autoComplete="off" placeholder="El que aparece en nuestro correo" className={`${campo} mt-1.5 py-3`} />
         </label>
         <label className="mt-4 block text-sm font-semibold">Número de documento
           <input value={documento} onChange={(e) => setDocumento(e.target.value.replace(/\D/g, '').slice(0, 20))} inputMode="numeric" autoComplete="off" placeholder="Cédula o NIT, sin dígito de verificación" className={`${campo} mt-1.5 py-3`} />
         </label>
         {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <button type="submit" disabled={enviando} className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-primario py-3 text-[15px] font-semibold text-white hover:bg-primario-oscuro disabled:opacity-50">
-          <Icon n="lock" />{enviando ? 'Consultando…' : 'Consultar trámite'}
+          <Icon n="lock" />{enviando ? 'Consultando…' : 'Consultar'}
         </button>
-        <ul className="mt-4 space-y-1.5 text-xs text-tinta-suave">
-          <li className="flex gap-2"><Icon n="shield" className="h-4 w-4 shrink-0" />Información protegida bajo la Ley 1581 de 2012 de Protección de Datos Personales.</li>
-          <li className="flex gap-2"><Icon n="user" className="h-4 w-4 shrink-0" />Consulta disponible únicamente para titulares del trámite.</li>
-        </ul>
+        <p className="mt-4 flex items-start gap-2 text-xs text-tinta-tenue"><Icon n="shield" className="h-4 w-4 shrink-0" />Solo para titulares del trámite. Datos protegidos (Ley 1581 de 2012).</p>
       </form>
-      <div className="mt-10"><CanalesAtencion /></div>
+      <p className="mt-6 text-center text-xs text-tinta-suave">
+        ¿Necesitas ayuda? <a href={`tel:${CANALES_ATENCION.celularTel}`} className="font-semibold text-primario">{CANALES_ATENCION.celular}</a> · <a href={`mailto:${CANALES_ATENCION.correo}`} className="font-semibold text-primario">Escríbenos</a>
+      </p>
     </div>
   )
 }

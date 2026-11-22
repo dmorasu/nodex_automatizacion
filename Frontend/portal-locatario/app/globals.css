@@ -10,3 +10,35 @@ html {
 body {
   @apply bg-slate-50 text-slate-800;
 }
+
+/* Entrada escalonada de las tarjetas (el retraso va en style="animation-delay") */
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.aparecer { animation: aparecer 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Brillo del anillo de avance mientras se llena */
+@keyframes halo {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.1; transform: scale(1.08); }
+}
+.halo { animation: halo 2.4s ease-in-out infinite; transform-origin: center; }
+
+/* Quien pide menos movimiento en su sistema ve todo quieto */
+@media (prefers-reduced-motion: reduce) {
+  .aparecer, .halo { animation: none !important; }
+  .anillo { transition: none !important; }
+}
+
+/* Cascada: cada hijo directo aparece un poco después del anterior */
+.cascada > * { animation: aparecer 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cascada > *:nth-child(2) { animation-delay: 70ms; }
+.cascada > *:nth-child(3) { animation-delay: 140ms; }
+.cascada > *:nth-child(4) { animation-delay: 210ms; }
+.cascada > *:nth-child(5) { animation-delay: 280ms; }
+.cascada > *:nth-child(6) { animation-delay: 350ms; }
+.cascada > *:nth-child(n+7) { animation-delay: 420ms; }
+@media (prefers-reduced-motion: reduce) {
+  .cascada > * { animation: none !important; }
+}

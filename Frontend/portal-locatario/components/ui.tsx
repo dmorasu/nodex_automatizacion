@@ -1,3 +1,8 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import Image from 'next/image'
+
 // Piezas comunes del portal: íconos (los del prototipo), la marca y los formatos de fecha.
 // Sin toLocale* (errores de hidratación): los formatos son propios
 
@@ -21,7 +26,10 @@ const P: Record<string, string> = {
   right: 'm9 18 6-6-6-6',
   help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
   star: 'm12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
-  x: 'M18 6 6 18M6 6l12 12'
+  x: 'M18 6 6 18M6 6l12 12',
+  chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01'
 }
 
 export const Icon = ({ n, className = 'h-4 w-4' }: { n: string, className?: string }) => (
@@ -30,16 +38,14 @@ export const Icon = ({ n, className = 'h-4 w-4' }: { n: string, className?: stri
   </svg>
 )
 
+// Logo de la firma (logo-gpa_horizontal.svg de gomezpineda.com, versión para fondo claro) y la alianza
 export const Marca = () => (
-  <div className="flex items-center gap-4">
-    <div className="leading-none">
-      <div className="text-[19px] font-extrabold tracking-tight text-tinta">GÓMEZ PINEDA</div>
-      <div className="mt-1 text-[9px] font-semibold tracking-[0.42em] text-primario">ABOGADOS</div>
-    </div>
+  <div className="flex items-center gap-3 sm:gap-4">
+    <Image src="/logo-gpa.svg" alt="Gómez Pineda Abogados" width={225} height={95} priority className="h-11 w-auto sm:h-12" />
     <div className="h-9 w-px bg-borde" />
     <div className="leading-tight">
-      <div className="text-[9px] font-semibold uppercase tracking-wide text-primario">Aliado estratégico de</div>
-      <div className="text-[17px] font-bold tracking-tight text-tinta">Bancolombia</div>
+      <div className="text-[9px] font-semibold uppercase tracking-wide text-tinta-tenue">Aliado estratégico de</div>
+      <div className="text-[15px] font-bold tracking-tight text-tinta sm:text-[17px]">Bancolombia</div>
     </div>
   </div>
 )
@@ -67,3 +73,67 @@ export const Boton = ({ v = 'primario', className, children, ...p }: React.Butto
 )
 
 export const campo = 'w-full rounded-lg border border-borde bg-white px-3 py-2.5 text-sm text-tinta placeholder:text-slate-300 focus:border-primario focus:outline-none focus:ring-2 focus:ring-primario/20'
+
+// ── Modal, panel lateral y sección plegable (rediseño del 2026-11-22: menos texto a la vista) ──
+
+
+const useEscape = (abierto: boolean, cerrar: () => void) => useEffect(() => {
+  if (!abierto) return
+  const f = (e: KeyboardEvent) => e.key === 'Escape' && cerrar()
+  window.addEventListener('keydown', f)
+  const antes = document.body.style.overflow
+  document.body.style.overflow = 'hidden'
+  return () => { window.removeEventListener('keydown', f); document.body.style.overflow = antes }
+}, [abierto, cerrar])
+
+export function Modal({ abierto, onCerrar, titulo, children }: { abierto: boolean, onCerrar: () => void, titulo: string, children: React.ReactNode }) {
+  useEscape(abierto, onCerrar)
+  if (!abierto) return null
+  // En el body: la animación de entrada de las tarjetas (transform) recortaría un fixed que esté adentro
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onMouseDown={onCerrar}>
+      <div role="dialog" aria-modal="true" aria-label={titulo} onMouseDown={(e) => e.stopPropagation()} className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:max-w-md sm:rounded-2xl">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">{titulo}</h2>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="rounded-md p-1.5 text-tinta-tenue hover:bg-fondo hover:text-tinta"><Icon n="x" /></button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+export function Panel({ abierto, onCerrar, titulo, children }: { abierto: boolean, onCerrar: () => void, titulo: React.ReactNode, children: React.ReactNode }) {
+  useEscape(abierto, onCerrar)
+  const [montado, setMontado] = useState(false)
+  useEffect(() => setMontado(true), [])
+  if (!montado) return null
+  return createPortal(
+    <div className={cx('fixed inset-0 z-50', !abierto && 'pointer-events-none')} aria-hidden={!abierto}>
+      <div className={cx('absolute inset-0 bg-slate-900/30 transition-opacity', abierto ? 'opacity-100' : 'opacity-0')} onMouseDown={onCerrar} />
+      <aside role="dialog" aria-modal="true" className={cx('absolute inset-y-0 right-0 flex w-full flex-col bg-white shadow-2xl transition-transform sm:max-w-md', abierto ? 'translate-x-0' : 'translate-x-full')}>
+        <header className="flex items-center justify-between gap-3 border-b border-borde px-5 py-4">
+          <div className="min-w-0">{titulo}</div>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="rounded-md p-1.5 text-tinta-tenue hover:bg-fondo hover:text-tinta"><Icon n="x" /></button>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col p-5">{abierto && children}</div>
+      </aside>
+    </div>,
+    document.body
+  )
+}
+
+export function Plegable({ titulo, icono, resumen, children, abierto: inicial = false }: { titulo: string, icono: string, resumen?: React.ReactNode, children: React.ReactNode, abierto?: boolean }) {
+  const [abierto, setAbierto] = useState(inicial)
+  return (
+    <section className="rounded-2xl border border-borde bg-white">
+      <button type="button" onClick={() => setAbierto((x) => !x)} aria-expanded={abierto} className="flex w-full items-center gap-3 px-5 py-4 text-left">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primario-suave text-primario"><Icon n={icono} /></span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{titulo}</span>{resumen && <span className="block truncate text-xs text-tinta-suave">{resumen}</span>}</span>
+        <Icon n="right" className={cx('h-4 w-4 shrink-0 text-tinta-tenue transition-transform', abierto && 'rotate-90')} />
+      </button>
+      {abierto && <div className="border-t border-borde-suave px-5 py-4">{children}</div>}
+    </section>
+  )
+}

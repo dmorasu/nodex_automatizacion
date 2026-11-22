@@ -2,6 +2,8 @@
 
 _Preparado el 2026-11-16. El diseño aprobado está en `DISENO_GESTION_ACTIVOS.md` (misma carpeta): leerlo completo antes de empezar._
 
+**Pruebas pendientes del usuario:** `PRUEBAS_PENDIENTES.md` (misma carpeta). Cuando el usuario pida las pruebas o qué falta probar, mostrársela y ofrecer encender el ambiente de prueba que describe.
+
 ## Qué es
 
 **Nodex Gestión de Activos** es una app nueva de Nodex para los procesos del área de Gestión de activos, organizada por **líneas de negocio**. La primera línea es **Finalizaciones Leasing Inmuebles**.

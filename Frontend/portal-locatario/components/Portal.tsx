@@ -149,6 +149,12 @@ function Tramite({ vista, onCargar, onLlamada }: { vista: Vista, onCargar: () =>
   const numero = finalizado ? t.pasos.length : actual + 1
   const docs = t.documentos
   const solicitada = vista.llamada.solicitada
+  // En el celular la línea de tiempo se desliza: al abrir, queda centrada en el paso actual
+  const fila = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const c = fila.current, actual = c?.querySelector<HTMLElement>('[data-actual]')
+    if (c && actual && c.scrollWidth > c.clientWidth) c.scrollLeft = actual.offsetLeft - c.clientWidth / 2 + actual.clientWidth / 2
+  }, [])
   return (
     <>
       {/* 1. Estado actual */}
@@ -222,27 +228,28 @@ function Tramite({ vista, onCargar, onLlamada }: { vista: Vista, onCargar: () =>
       {/* 3. Línea de tiempo: el centro de la pantalla */}
       <section className="rounded-2xl border border-borde bg-white p-5 sm:p-6">
         <h2 className="text-sm font-semibold">Tu trámite paso a paso</h2>
-        <ol className="mt-4">
-          {t.pasos.map((p, i) => {
-            const ultimo = i === t.pasos.length - 1
-            return (
-              <li key={p.nombre} className="relative flex gap-4 pb-5 last:pb-0">
-                {!ultimo && <span className={cx('absolute left-[15px] top-8 h-[calc(100%-2rem)] w-0.5', p.estado === 'hecho' ? 'bg-primario' : 'bg-slate-200')} />}
-                <span className={cx('relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 text-xs font-bold',
+        {/* Horizontal (pedido del usuario, 2026-11-22); en el celular se desliza de lado */}
+        <div ref={fila} className="-mx-5 mt-5 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6">
+          <ol className="grid min-w-[640px] grid-cols-6">
+            {t.pasos.map((p, i) => (
+              <li key={p.nombre} data-actual={p.estado === 'actual' || undefined} className="relative flex flex-col items-center px-1 text-center">
+                {i > 0 && <span className={cx('absolute right-1/2 top-4 h-0.5 w-full', p.estado === 'pendiente' ? 'bg-slate-200' : 'bg-primario')} />}
+                <span className={cx('relative z-10 grid h-8 w-8 place-items-center rounded-full border-2 text-xs font-bold',
                   p.estado === 'hecho' ? 'border-primario bg-primario text-white' : p.estado === 'actual' ? 'border-primario bg-white text-primario ring-4 ring-primario/15' : 'border-slate-200 bg-white text-tinta-tenue')}>
                   {p.estado === 'hecho' ? <Icon n="check" className="h-4 w-4" /> : i + 1}
                 </span>
-                <div className={cx('min-w-0 flex-1 pt-1', p.estado === 'actual' && 'rounded-xl bg-primario-suave px-3 py-2 -mt-1')}>
-                  <div className={cx('text-sm font-semibold', p.estado === 'pendiente' && 'text-tinta-suave')}>{p.nombre}</div>
-                  <div className="text-xs text-tinta-tenue">
-                    {p.estado === 'hecho' ? `Completado${p.fecha ? ` el ${fechaCorta(p.fecha)}` : ''}` : p.estado === 'actual' ? `En curso${p.tiempo ? ` · suele tardar ${p.tiempo}` : ''}` : p.tiempo ? `Suele tardar ${p.tiempo}` : 'Pendiente'}
+                <div className={cx('mt-2 w-full rounded-lg px-1 py-1.5', p.estado === 'actual' && 'bg-primario-suave')}>
+                  <div className={cx('text-xs font-semibold leading-tight', p.estado === 'pendiente' && 'text-tinta-suave', p.estado === 'actual' && 'text-primario-oscuro')}>{p.nombre}</div>
+                  <div className="mt-0.5 text-[11px] leading-tight text-tinta-tenue">
+                    {p.estado === 'hecho' ? (p.fecha ? fechaCorta(p.fecha) : 'Completado') : p.estado === 'actual' ? 'En curso' : 'Pendiente'}
                   </div>
-                  {p.estado === 'actual' && t.proximaEtapa && <div className="mt-1 text-xs text-tinta-suave">Lo que sigue: <b>{t.proximaEtapa}</b></div>}
+                  {p.estado !== 'hecho' && p.tiempo && <div className="text-[11px] leading-tight text-tinta-tenue">{p.tiempo}</div>}
                 </div>
               </li>
-            )
-          })}
-        </ol>
+            ))}
+          </ol>
+        </div>
+        {t.proximaEtapa && <p className="mt-3 text-xs text-tinta-suave">Lo que sigue: <b>{t.proximaEtapa}</b></p>}
         {t.notaMutacion && <p className="mt-4 flex gap-2 text-xs text-tinta-tenue"><Icon n="info" className="h-4 w-4 shrink-0" />Los dos últimos pasos dependen de la autoridad catastral. Todos los tiempos son aproximados.</p>}
       </section>
 

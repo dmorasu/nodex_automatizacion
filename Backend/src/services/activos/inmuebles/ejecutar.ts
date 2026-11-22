@@ -39,8 +39,9 @@ const codigosDe = (op: OpCaso): string[] => {
 export type Resultado = { codigos: string[], casos: Caso[] }
 
 // Paso opcional dentro de la transacción, con el caso ya leído y antes de validar: la API lo usa para
-// revisar el permiso sobre ese caso y para armar en el servidor el correo de la gestión
-export type Antes = (op: OpCaso, casos: Caso[], mundo: Mundo) => void | Promise<void>
+// revisar el permiso sobre ese caso y para armar en el servidor el correo de la gestión. Con la
+// transacción, para crear en ella lo que va junto con la gestión (trámites y gastos desde el caso)
+export type Antes = (op: OpCaso, casos: Caso[], mundo: Mundo, transaction: Transaction) => void | Promise<void>
 
 export const ejecutar = async (entrada: OpEntrada, transaccion?: Transaction, antesDeAplicar?: Antes): Promise<Resultado> => {
   const correr = async (transaction: Transaction): Promise<Resultado> => {
@@ -69,7 +70,7 @@ export const ejecutar = async (entrada: OpEntrada, transaccion?: Transaction, an
       usuarios: await usuariosInmuebles(transaction),
       carga: await cargaPorAnalista(linea.id, transaction)
     }
-    if (antesDeAplicar) await antesDeAplicar(op, casos, mundo)
+    if (antesDeAplicar) await antesDeAplicar(op, casos, mundo, transaction)
 
     // Lo que la pantalla del prototipo valida antes de llamar al store, aquí lo valida el servidor
     await validarOperacion(op, casos, transaction)

@@ -127,7 +127,7 @@ Luego viene la **etapa 1**: la app `Frontend/gestionactivos` con login, portada 
 1. [x] App `Frontend/gestionactivos` (puerto 3004): login, portada de líneas, accesos a Trámites y Gastos.
 2. [x] Administración de líneas, perfiles por línea y perfiles generales.
 3. [x] API `/me`, `/mis-lineas`, `/lineas`, `/lineas/:id/perfiles`, `/usuarios`, `/catalogos` y `requierePerfilLinea`.
-4. [ ] Verla en el navegador (aspecto, celular, guardar desde los formularios).
+4. [x] Verla en el navegador (aspecto, celular, guardar desde los formularios). Revisada por el usuario el 2026-11-22.
 5. [x] Logo, ícono y favicon en turquesa a partir de los de Gastos (edificio en lugar de la billetera).
 6. [ ] Operación y banco de cada línea (los llena el Administrador en la app).
 
@@ -145,13 +145,22 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
    - [x] Parte 1, operación diaria (2026-11-17): Mi día, Casos, Ficha, Nuevo caso, Gestión masiva.
    - [x] Parte 2, cargue y coordinación (2026-11-17): Control general (con tableros, evolución, facturación y fechas del cargue) y Configuración. Decidido: altas, perfiles y coordinación solo en Administración.
    - [x] Parte 3 (2026-11-17): Mis indicadores, Documentos por revisar, vista del banco (perfil Banco en `/inmuebles`). Pre-revisión simulada apagada en el servidor (`PRE_REVISION_ACTIVA`).
-   - [ ] Revisar con el usuario textos y detalles de las partes 1 a 3 en el navegador.
+   - [x] Revisar con el usuario textos y detalles de las partes 1 a 3 en el navegador (2026-11-22: el usuario las aprobó sin cambios).
    - [x] Mi día y Ficha más simples (2026-11-17, decisión del usuario: él decide qué se quita del prototipo).
    - [x] Control general y Mis indicadores más simples (2026-11-17), vistos con datos sintéticos.
    - [x] Aspecto de Nodex (letra, botones turquesa, avisos), ficha con relojes e historial unificado, panel lateral para gestionar (también desde Mi día) y campana de notificaciones con lo visto en el servidor (2026-11-17). Decidido: panel lateral para trabajar y modal solo para lo corto.
 6. [x] **Etapa 3** (2026-11-17): documentos en Azure (`inmuebles/archivos.ts`), correos reales por la cola (`inmuebles/envios.ts`), rebotes por webhook firmado (`services/activos/rebotes.ts`), recordatorios automáticos (`inmuebles/recordatorios.ts`) y configuración sincronizada entre procesos (`sincronizarInmuebles`). Detalle, lo probado y lo pendiente en el resumen, sección «etapa 3».
 
-## Siguiente: etapa 4 (trámites, gastos y anticipos desde el caso, sección 6 del diseño)
+## Etapa 4: trámites, gastos y anticipos desde el caso (en curso)
+
+1. [x] **4a. Servidor** (2026-11-22): `inmuebles/vinculos.ts`, rutas `/casos/:codigo/vinculos|tramites|gastos|anticipos` y `/beneficiarios`; todo en la transacción de `ejecutar()`. Decidido: crea quien gestiona el caso sin perfil en Gastos; bolsa y forma de pago las elige la analista.
+2. [x] **4b. Pantalla** (2026-11-22): pestaña «Trámites y gastos» de la ficha (`components/inmuebles/tramites-gastos.tsx`).
+3. [ ] **4c. Lo que vuelve al caso:** trámite finalizado → gestión automática; documento del tramitador → copia en el caso; «Viene del caso…» en el detalle del trámite. Toca Trámites: cambio pequeño, con `MODULO_ACTIVOS=si` y sin frenar al trámite si falla.
+4. [ ] Configurar en Administración la operación (en `nodex_do`: «Finalizaciones Leasing Inmuebles», id 8) y el cliente empresarial de la línea Inmuebles, y crear de verdad desde la pantalla.
+
+Prueba de servidor: `prueba_vinculos.ts` en la raíz (borra por id todo lo que crea). `limpiar_vista.ts` también borra lo creado desde los casos de prueba.
+
+## Antes de la etapa 4 (referencia)
 
 Antes de empezar: leer la sección 6 del diseño y la regla de frontera (usar `crearCargue`, `crearGastoEnTransaccion`, `crearAnticipo`; el módulo no escribe en tablas de Trámites ni de Gastos). Decidido: el locatario se crea en `Clientes` al crear el primer trámite desde el caso. Después: etapa 5 (portal del locatario como proceso aparte en `finalizaciones.nodexgpa.com`; la vista del banco ya quedó en la 2e parte 3, falta el Excel del informe si el banco pide otro formato) y etapa 6 (ensayo y producción).
 

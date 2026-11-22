@@ -9,6 +9,7 @@ import * as Coordinacion from '../../services/activos/inmuebles/coordinacion'
 import * as Archivos from '../../services/activos/inmuebles/archivos'
 import * as Notificaciones from '../../services/activos/inmuebles/envios'
 import * as Novedades from '../../services/activos/inmuebles/novedades'
+import * as Vinculos from '../../services/activos/inmuebles/vinculos'
 
 // =====================================
 // API DE FINALIZACIONES LEASING INMUEBLES (/api/activos/inmuebles)
@@ -41,6 +42,13 @@ export const InmueblesController = {
   sesion: atender(ctx => S.sesionInmuebles(ctx)),
   casos: atender((ctx, req) => S.listarCasos(ctx, req.query as S.FiltrosCasos)),
   ficha: atender((ctx, req) => S.fichaCaso(ctx, codigo(req))),
+  // Trámites, gastos y anticipos creados desde el caso (etapa 4)
+  vinculos: atender((ctx, req) => Vinculos.vinculosCaso(ctx, codigo(req))),
+  opcionesVinculos: atender((ctx, req) => Vinculos.opcionesCaso(ctx, codigo(req))),
+  beneficiarios: atender((ctx, req) => Vinculos.buscarBeneficiarios(ctx, req.query.busqueda)),
+  crearTramite: atender((ctx, req) => Vinculos.crearTramite(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
+  crearGastos: atender((ctx, req) => Vinculos.crearGastos(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
+  crearAnticipo: atender((ctx, req) => Vinculos.crearAnticipoCaso(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
   // Pantallas (store por API): casos completos visibles (o unos códigos y sus hermanos) y referencias
   completos: atender((ctx, req) => Completos.casosCompletos(ctx, typeof req.query.codigos === 'string' ? req.query.codigos.split(',') : undefined)),
   referencias: atender(ctx => Completos.referencias(ctx)),

@@ -1,4 +1,5 @@
 'use client';
+import { TramitesGastos } from './tramites-gastos';
 import { diasMutacion, textoPlazoMutacion, TIEMPOS } from '@/lib/inmuebles/dominio/parametros';
 import { flujoDe } from '@/lib/inmuebles/dominio/actividades';
 import Link from 'next/link';
@@ -50,9 +51,9 @@ const tituloGestion = (act: string) => (act === LLAMADA ? 'Registrar la llamada 
 export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }: { codigo: string; modo?: Modo; modoCola?: boolean; tabInicial?: string | null }) {
   const { porCodigo, derivados, casos, usuario, diag, cola, acceso, esContingencia, modo: modoApp, tieneCoordinacion } = useDatos();
   const caso = porCodigo.get(codigo);
-  type TabFicha = 'resumen' | 'historial' | 'docs' | 'rel';
+  type TabFicha = 'resumen' | 'historial' | 'docs' | 'tg' | 'rel';
   // Enlaces viejos: «traza» y «notif» quedaron en Historial; «datos» se edita desde Resumen
-  const inicial = (tabInicial === 'traza' || tabInicial === 'notif' ? 'historial' : ['historial', 'docs', 'rel'].includes(tabInicial ?? '') ? tabInicial : 'resumen') as TabFicha;
+  const inicial = (tabInicial === 'traza' || tabInicial === 'notif' ? 'historial' : ['historial', 'docs', 'tg', 'rel'].includes(tabInicial ?? '') ? tabInicial : 'resumen') as TabFicha;
   const [tab, setTab] = useState<TabFicha>(inicial);
   const [preset, setPreset] = useState<{ act: string; n: number }>({ act: '', n: 0 });
   const [notif, setNotif] = useState(false);
@@ -102,6 +103,8 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
             { id: 'resumen', t: 'Resumen', icono: 'home' },
             { id: 'historial', t: 'Historial', icono: 'clock', n: caso.gestiones.filter((g) => modo === 'gpa' || !g.interno).length },
             { id: 'docs', t: 'Documentos', icono: 'file', n: docsPend || undefined },
+            // Trámites, gastos y anticipos creados desde el caso (etapa 4); el banco no los ve
+            ...(modo === 'gpa' ? [{ id: 'tg' as const, t: 'Trámites y gastos', icono: 'layers' }] : []),
             { id: 'rel', t: 'Relacionados', icono: 'link', n: rel.length },
           ]}
         />
@@ -109,6 +112,7 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
           {tab === 'resumen' && <Resumen caso={caso} d={d} editable={editable} />}
           {tab === 'historial' && <Historial caso={caso} modo={modo} />}
           {tab === 'docs' && <RepositorioCaso caso={caso} editable={modo === 'gpa' && usuario?.rol !== 'BANCO' && (editable || usuario?.rol === 'ABOGADO' || usuario?.rol === 'COORDINADOR')} />}
+          {tab === 'tg' && modo === 'gpa' && <TramitesGastos caso={caso} editable={editable && usuario?.rol !== 'ABOGADO'} />}
           {tab === 'rel' && (
             <div className="space-y-3">
               {rel.length > 0 && editable && !(tieneCoordinacion && modoApp === 'supervision') && <Link href={`/inmuebles/masiva?codigos=${[caso.codigo, ...rel.map((r) => r.codigo)].join(',')}`}><Boton v="secundario" icono="users">Gestionar los {rel.length + 1} casos juntos</Boton></Link>}

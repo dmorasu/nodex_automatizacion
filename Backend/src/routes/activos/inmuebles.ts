@@ -19,6 +19,13 @@ router.post('/casos/:codigo/gestiones', C.gestionar)
 router.post('/casos/:codigo/mercurio', C.mercurio)
 router.post('/casos/:codigo/prg', C.prg)
 router.post('/casos/:codigo/reasignacion', C.reasignar)
+// Trámites, gastos y anticipos desde el caso (etapa 4)
+router.get('/casos/:codigo/vinculos', C.vinculos)
+router.get('/casos/:codigo/vinculos/opciones', C.opcionesVinculos)
+router.get('/beneficiarios', C.beneficiarios)
+router.post('/casos/:codigo/tramites', C.crearTramite)
+router.post('/casos/:codigo/gastos', C.crearGastos)
+router.post('/casos/:codigo/anticipos', C.crearAnticipo)
 // Documento con su archivo (etapa 3): hasta 10 MB; el tipo y el contenido los revisa archivos.ts
 const documento = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } }).single('archivo')
 const subirDocumento = (req: Request, res: Response, next: NextFunction) => documento(req, res, error => {

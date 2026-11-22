@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs'
 import XLSX from 'xlsx'
-import { Op, QueryTypes } from 'sequelize'
+import { Op, QueryTypes, type Transaction } from 'sequelize'
 import { db } from '../config/db'
 import SolicitudTramites from '../models/solicitudTramites'
 import Clientes from '../models/clientes'
@@ -327,13 +327,15 @@ export const validarCargue = async (filas: FilaCargue[]) => {
 // ── Guardar ──
 
 // Crea todos los trámites (y sus gastos) o ninguno. Antes valida: con un solo error no guarda.
-export const crearCargue = async (filas: FilaCargue[], usuarioId: number) => {
+// `transaccionExterna`: Gestión de Activos crea el trámite dentro de la transacción del caso (vínculo y
+// bitácora quedan juntos con el trámite); lo de después de guardar espera a que esa transacción confirme
+export const crearCargue = async (filas: FilaCargue[], usuarioId: number, transaccionExterna?: Transaction) => {
   const validacion = await validarCargue(filas)
   if (validacion.conErrores) {
     return { ok: false as const, validacion }
   }
 
-  const creados = await db.transaction(async transaction => {
+  const guardar = async (transaction: Transaction) => {
     const lista: { fila: number, tramiteId: number, gastoId: number | null, gastoCodigo: string | null, dependeEnvio: boolean, envioTramiteId: number | null }[] = []
     for (const [i, fila] of filas.entries()) {
       const cliente = validacion.filas[i].cliente!
@@ -363,15 +365,27 @@ export const crearCargue = async (filas: FilaCargue[], usuarioId: number) => {
       lista.push({ fila: i + 1, tramiteId: tramite.id, gastoId: gasto?.id ?? null, gastoCodigo: gasto?.codigo ?? null, dependeEnvio, envioTramiteId })
     }
     return lista
-  })
+  }
 
   // La dependencia marcada al crear queda en el historial, como en el formulario (ya confirmada la
   // transacción: el historial nunca frena el cargue)
-  for (const c of creados) {
-    if (c.dependeEnvio) await anotarDependenciaAlCrear(c.tramiteId, c.envioTramiteId)
+  const despuesDeGuardar = async (creados: Awaited<ReturnType<typeof guardar>>) => {
+    for (const c of creados) {
+      if (c.dependeEnvio) await anotarDependenciaAlCrear(c.tramiteId, c.envioTramiteId)
+    }
+    // Después de guardar: ubicar las direcciones para las rutas de mensajeros (en segundo plano)
+    creados.forEach(c => ubicarEnSegundoPlano(c.tramiteId))
   }
-  // Después de guardar: ubicar las direcciones para las rutas de mensajeros (en segundo plano)
-  creados.forEach(c => ubicarEnSegundoPlano(c.tramiteId))
+
+  if (transaccionExterna) {
+    const creados = await guardar(transaccionExterna)
+    transaccionExterna.afterCommit(() => {
+      despuesDeGuardar(creados).catch(error => console.error('❌ Después del cargue de trámites:', error instanceof Error ? error.message : error))
+    })
+    return { ok: true as const, creados }
+  }
+  const creados = await db.transaction(guardar)
+  await despuesDeGuardar(creados)
   return { ok: true as const, creados }
 }
 

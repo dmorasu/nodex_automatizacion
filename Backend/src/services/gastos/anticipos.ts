@@ -270,12 +270,13 @@ const guardarSoportes = async (anticipo: Anticipos, archivos: Express.Multer.Fil
 
 const SIN_SOPORTE_NI_REFERENCIA = 'Adjunte el soporte de la consignación o escriba la referencia del pago'
 
-export const crearAnticipo = (datos: DatosAnticipo, archivos: Express.Multer.File[], usuarioId: number) => {
+// `transaccionExterna`: Gestión de Activos registra el anticipo dentro de la transacción del caso
+export const crearAnticipo = (datos: DatosAnticipo, archivos: Express.Multer.File[], usuarioId: number, transaccionExterna?: Transaction) => {
   // Muchas veces no hay soporte: entonces basta la referencia del pago (2026-10-31, decisión del usuario)
   if (!archivos.length && !texto(datos.referenciaPago)) throw new ErrorGastos(SIN_SOPORTE_NI_REFERENCIA)
   const clase: ClaseAnticipo = datos.clase === CLASES_ANTICIPO.FACTURA ? CLASES_ANTICIPO.FACTURA : CLASES_ANTICIPO.ANTICIPO
 
-  return db.transaction(async transaction => {
+  const guardar = async (transaction: Transaction) => {
     const campos = await prepararDatos(datos, clase, transaction)
     const anticipo = await Anticipos.create({ ...campos, clase, estado: ESTADOS_ANTICIPO.POR_CONFIRMAR, creadoPor: usuarioId }, { transaction })
     await anticipo.update({ codigo: generarCodigo(clase, anticipo.id, anticipo.createdAt) }, { transaction })
@@ -286,7 +287,8 @@ export const crearAnticipo = (datos: DatosAnticipo, archivos: Express.Multer.Fil
     )
     await guardarSoportes(anticipo, archivos, usuarioId, transaction)
     return anticipo
-  })
+  }
+  return transaccionExterna ? guardar(transaccionExterna) : db.transaction(guardar)
 }
 
 const EDITABLES: string[] = [ESTADOS_ANTICIPO.POR_CONFIRMAR, ESTADOS_ANTICIPO.NOVEDAD]

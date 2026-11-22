@@ -14,8 +14,10 @@ export default async function InmueblesLayout({ children }: { children: React.Re
   if (!linea && !administraModulo(sesion)) notFound()
 
   const yo = { id: String(sesion.id), nombre: sesion.nombreUsuario, correo: sesion.correoUsuario }
+  // Para abrir en su app lo creado desde el caso (trámites en Trámites; gastos y anticipos en Gastos)
+  const apps = { tramites: process.env.URL_NODEX_TRAMITES ?? null, gastos: process.env.URL_NODEX_GASTOS ?? null }
   return (
-    <ProveedorDatos yo={yo}>
+    <ProveedorDatos yo={yo} apps={apps}>
       <ShellInmuebles>{children}</ShellInmuebles>
     </ProveedorDatos>
   )

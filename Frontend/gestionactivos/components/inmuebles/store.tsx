@@ -92,6 +92,10 @@ export interface Ctx {
   error: string | null
   ocupado: boolean
   recargar: () => Promise<void>
+  // Vuelve a pedir unos casos al servidor (después de crear trámites o gastos desde el caso)
+  refrescar: (codigos: string[]) => Promise<void>
+  // Direcciones de Nodex Trámites y Nodex Gastos para abrir lo creado desde el caso
+  apps: AppsNodex
   crearComercial: (nombre: string, correo: string) => Promise<string>
   crear: (d: DatosNuevoCaso, docs?: Omit<Documento, "id">[], notificar?: boolean) => Promise<string>
   crearVarios: (ds: DatosNuevoCaso[]) => Promise<{ creados: string[], errores: { fila: number, error: string }[] }>
@@ -200,7 +204,10 @@ export const enGestionDe = (id?: string | null) => { const r = rolDe(id); return
 const CLAVE_MODO = "nodex-activos-inmuebles-modo"
 const SIN_CONSULTAS: Ctx["consultas"] = []
 
-export function ProveedorDatos({ yo, children }: { yo: Yo, children: React.ReactNode }) {
+export type AppsNodex = { tramites: string | null, gastos: string | null }
+const SIN_APPS: AppsNodex = { tramites: null, gastos: null }
+
+export function ProveedorDatos({ yo, apps = SIN_APPS, children }: { yo: Yo, apps?: AppsNodex, children: React.ReactNode }) {
   const HOY = useMemo(() => hoyFn(), [])
   const [sesion, setSesion] = useState<Sesion | null>(null)
   const [refs, setRefs] = useState<Referencias | null>(null)
@@ -470,7 +477,7 @@ export function ProveedorDatos({ yo, children }: { yo: Yo, children: React.React
     asignaciones, listo: !!sesion && !!refs,
     metas: refs?.metas ?? [], fijarMeta, movimientosEquipo: refs?.movimientosEquipo ?? [], agregarAEquipo, retirarDeEquipo, fijarHorario,
     registrarAusencia, terminarAusencia, cambiosConfig, guardarConfig, metasFactura, cortesFactura: refs?.cortesFactura ?? {}, fijarCorteFactura,
-    resolverFechas, consultas: SIN_CONSULTAS, error, ocupado, recargar,
+    resolverFechas, consultas: SIN_CONSULTAS, error, ocupado, recargar, refrescar, apps,
     crearComercial, crear, crearVarios, gestionar, actualizarDatos, reasignar, subirDocumento, revisarDocumento
   }
   return <C.Provider value={ctx}>{children}</C.Provider>

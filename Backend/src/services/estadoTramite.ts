@@ -17,6 +17,7 @@ import Transportadora from '../models/trasnportadora'
 import { crearNotificacion } from './notificacionesServices'
 import { fechaColombia } from '../utils/fechaColombia'
 import { notificarFacturasParaLegalizacion } from './gastos/notificacionesGastos'
+import { moduloActivosEncendido } from './activos/constantes'
 
 // =====================================
 // CAMBIO DE ESTADO DE UN TRÁMITE
@@ -105,6 +106,16 @@ export const registrarEstado = async ({ solicitudTramiteId, estadoId, tipoRechaz
     const programacion = await Programacion.findOne({ where: { solicitudTramiteId }, transaction })
     if (programacion) await programacion.update({ fechaFinalizacionServicio: new Date() }, { transaction })
     else await Programacion.create({ solicitudTramiteId, fechaFinalizacionServicio: new Date() }, { transaction })
+  }
+
+  // Gestión de Activos (etapa 4c): si el trámite se creó desde un caso, el caso registra que se
+  // finalizó o desistió. Después de confirmar y sin frenar al trámite si falla
+  if (moduloActivosEncendido()) {
+    const nombreEstado = esFinalizado ? 'Finalizado' : estado?.nombreEstado ?? null
+    transaction.afterCommit(() => {
+      const { alCambiarEstadoTramite } = require('./activos/inmuebles/eventosTramites') as typeof import('./activos/inmuebles/eventosTramites')
+      void alCambiarEstadoTramite(Number(solicitudTramiteId), nombreEstado)
+    })
   }
 
   return { registro, solicitud, esFinalizado }

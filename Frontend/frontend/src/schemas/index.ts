@@ -320,6 +320,8 @@ export const SolicitudAPIRespuestaSchema = z.object({
   id: z.number(),
   // Lo creó el usuario en sesión o alguien de su área (puede marcar la novedad como subsanada)
   delMismoArea: z.boolean().optional(),
+  // Creado desde un caso de Nodex Gestión de Activos (solo con el módulo encendido)
+  casoActivos: z.object({ codigo: z.string(), contrato: z.string().nullable(), linea: z.string() }).nullable().optional(),
   detalleSolicitud: z.string(),
   direccionTramite: z.string(),
 tramiteId: z.number(),

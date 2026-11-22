@@ -144,6 +144,11 @@ export default async function DetalleSolicitudTramite(props: { params: Promise<{
             <p className="mt-1 text-xs text-slate-400">
               Creado por {solicitudTramite.usuario?.nombreUsuario ?? "—"} el {formatoFechaFinaizacion(solicitudTramite.createdAt)}
             </p>
+            {solicitudTramite.casoActivos && (
+              <p className="mt-1 text-xs text-slate-400">
+                Viene del caso {solicitudTramite.casoActivos.contrato ? `contrato ${solicitudTramite.casoActivos.contrato}` : solicitudTramite.casoActivos.codigo} · {solicitudTramite.casoActivos.linea}
+              </p>
+            )}
           </div>
 
           {/* ACCIONES */}

@@ -30,6 +30,7 @@ import { ErrorGastos } from '../services/gastos/errores'
 import { anotarDependenciaAlCrear, datosDependencia } from '../services/dependenciaEnvio'
 import { revisarTipoTramiteActivo } from '../services/catalogosTramites'
 import { placasParaGuardar, subconsultaPlaca } from '../services/placasTramite'
+import { moduloActivosEncendido } from '../services/activos/constantes'
 
 
 
@@ -469,7 +470,13 @@ static getAll = async (req: Request, res: Response) => {
 
     // Lo creó él o alguien de su área: puede marcar la novedad como subsanada
     const delMismoArea = (await usuariosDeMiArea(req)).includes(solicitudTramites.usuarioId)
-    res.json({ ...solicitudTramites.toJSON(), delMismoArea })
+    // Gestión de Activos (etapa 4c): «Viene del caso …» si se creó desde un caso. Un fallo aquí no
+    // impide ver el trámite
+    const casoActivos = moduloActivosEncendido()
+      ? await (require('../services/activos/inmuebles/eventosTramites') as typeof import('../services/activos/inmuebles/eventosTramites'))
+        .casoDeTramite(solicitudTramites.id).catch(() => null)
+      : null
+    res.json({ ...solicitudTramites.toJSON(), delMismoArea, casoActivos })
 
   } catch (error) {
     console.error("ERROR GET SOLICITUD:", error)

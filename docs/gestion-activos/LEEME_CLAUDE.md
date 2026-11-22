@@ -151,11 +151,11 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
    - [x] Aspecto de Nodex (letra, botones turquesa, avisos), ficha con relojes e historial unificado, panel lateral para gestionar (también desde Mi día) y campana de notificaciones con lo visto en el servidor (2026-11-17). Decidido: panel lateral para trabajar y modal solo para lo corto.
 6. [x] **Etapa 3** (2026-11-17): documentos en Azure (`inmuebles/archivos.ts`), correos reales por la cola (`inmuebles/envios.ts`), rebotes por webhook firmado (`services/activos/rebotes.ts`), recordatorios automáticos (`inmuebles/recordatorios.ts`) y configuración sincronizada entre procesos (`sincronizarInmuebles`). Detalle, lo probado y lo pendiente en el resumen, sección «etapa 3».
 
-## Etapa 4: trámites, gastos y anticipos desde el caso (en curso)
+## Etapa 4: trámites, gastos y anticipos desde el caso (hecha el 2026-11-22; falta probarla con la línea configurada)
 
 1. [x] **4a. Servidor** (2026-11-22): `inmuebles/vinculos.ts`, rutas `/casos/:codigo/vinculos|tramites|gastos|anticipos` y `/beneficiarios`; todo en la transacción de `ejecutar()`. Decidido: crea quien gestiona el caso sin perfil en Gastos; bolsa y forma de pago las elige la analista.
 2. [x] **4b. Pantalla** (2026-11-22): pestaña «Trámites y gastos» de la ficha (`components/inmuebles/tramites-gastos.tsx`).
-3. [ ] **4c. Lo que vuelve al caso:** trámite finalizado → gestión automática; documento del tramitador → copia en el caso; «Viene del caso…» en el detalle del trámite. Toca Trámites: cambio pequeño, con `MODULO_ACTIVOS=si` y sin frenar al trámite si falla.
+3. [x] **4c. Lo que vuelve al caso** (2026-11-22, `inmuebles/eventosTramites.ts`): trámite finalizado → gestión automática; documento del tramitador → copia en el caso; «Viene del caso…» en el detalle del trámite. Toca Trámites: cambio pequeño, con `MODULO_ACTIVOS=si` y sin frenar al trámite si falla.
 4. [ ] Configurar en Administración la operación (en `nodex_do`: «Finalizaciones Leasing Inmuebles», id 8) y el cliente empresarial de la línea Inmuebles, y crear de verdad desde la pantalla.
 
 Prueba de servidor: `prueba_vinculos.ts` en la raíz (borra por id todo lo que crea). `limpiar_vista.ts` también borra lo creado desde los casos de prueba.

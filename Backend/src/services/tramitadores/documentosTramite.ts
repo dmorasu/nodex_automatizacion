@@ -2,6 +2,7 @@ import DocumentoSolicitud from '../../models/documentosSolicitud'
 import { subirArchivo, eliminarArchivo } from '../azureFileStorage'
 import { nombreSeguro } from '../../controllers/gastos/DocumentosGastoController'
 import { conPrefijo, TIPOS_DOCUMENTO_TRAMITE, type TipoDocumentoTramite } from './nombresDocumento'
+import { moduloActivosEncendido } from '../activos/constantes'
 
 // Guarda documentos subidos por el tramitador en el trámite: van a la misma tabla de
 // Nodex Trámites (se ven de inmediato en su pestaña Documentos), con el tipo elegido
@@ -24,7 +25,7 @@ export const registrarDocumentosTramite = async (
       subidos.push(nombreArchivo)
     }
 
-    return await DocumentoSolicitud.bulkCreate(archivos.map((archivo, i) => ({
+    const documentos = await DocumentoSolicitud.bulkCreate(archivos.map((archivo, i) => ({
       solicitudTramiteId,
       usuarioId: null,
       tramitadorId,
@@ -36,6 +37,14 @@ export const registrarDocumentosTramite = async (
       tamano: archivo.size,
       comentario
     })))
+
+    // Gestión de Activos (etapa 4c): si el trámite se creó desde un caso, el documento se copia al
+    // caso. En segundo plano: nunca frena ni hace fallar la subida del tramitador
+    if (moduloActivosEncendido()) {
+      const { alSubirDocumentosTramite } = require('../activos/inmuebles/eventosTramites') as typeof import('../activos/inmuebles/eventosTramites')
+      void alSubirDocumentosTramite(solicitudTramiteId, TIPOS_DOCUMENTO_TRAMITE[tipoDocumento], archivos.map(a => ({ buffer: a.buffer, nombre: a.originalname })))
+    }
+    return documentos
   } catch (error) {
     // No dejar archivos sueltos en Azure si algo falló
     await Promise.allSettled(subidos.map(nombre => eliminarArchivo(rutaDirectorio, nombre)))

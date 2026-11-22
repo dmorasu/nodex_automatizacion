@@ -95,6 +95,9 @@ const aprendizaje = async (lineaId: number) => {
   return valor
 }
 
+// Duración típica de cada actividad (para el tiempo estimado del portal del locatario)
+export const normasDeLinea = async (lineaId: number) => ((await aprendizaje(lineaId)) as { normas: ReturnType<typeof normasPorActividad> }).normas
+
 // Todo lo que necesitan las reglas del navegador además de los casos
 export const referencias = async (ctx: Contexto) => {
   const [cambios, actual, historial, ausencias, aprendido, coordinacion] = await Promise.all([

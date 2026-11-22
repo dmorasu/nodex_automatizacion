@@ -96,6 +96,36 @@ export const subirDocumentoCaso = async (ctx: Contexto, usuarioId: string, codig
   }
 }
 
+// Documento que carga el locatario desde el portal (etapa 5): mismas reglas de archivo que la carga de GPA;
+// queda «POR REVISAR» con origen PORTAL. El portal ya revisó que el caso sea del locatario y que el tipo
+// sea uno de los que se le piden
+export const subirDocumentoPortal = async (codigo: string, tipo: string, archivo: ArchivoSubido) => {
+  if (!archivo.buffer?.length) throw new ErrorGastos('Adjunta el archivo')
+  if (archivo.buffer.length > LIMITE_ARCHIVO) throw new ErrorGastos('El archivo supera 10 MB')
+  const nombre = archivo.nombre.replace(/[\\/]/g, '_').trim().slice(0, 200) || 'archivo'
+  const ext = extension(nombre)
+  if (!['pdf', 'jpg', 'jpeg', 'png'].includes(ext)) throw new ErrorGastos('Formato no permitido. Usa PDF, JPG o PNG.')
+  if (!contenidoValido(ext, archivo.buffer)) throw new ErrorGastos('El contenido del archivo no corresponde a su formato')
+  const fila = await ActivosCasos.findOne({ where: { codigo }, attributes: ['id'] })
+  if (!fila) throw new ErrorGastos('No existe el caso', 404)
+  const [caso] = await leerCasosPorId([fila.id])
+  const version = caso.documentos.filter(d => d.tipo === tipo && !d.id.includes('@')).length + 1
+  const rutaDirectorio = carpetaDe(caso, tipo)
+  const nombreAzure = `${tipo}_v${version}_${Date.now()}.${ext}`
+  await subirArchivo(rutaDirectorio, nombreAzure, archivo.buffer)
+  const doc: Documento = {
+    id: nuevoId('d'), tipo, nombreArchivo: nombre, tamanoKb: Math.max(1, Math.round(archivo.buffer.length / 1024)),
+    origen: 'PORTAL', cargadoPor: 'portal', fechaCarga: hoy(), estado: 'POR REVISAR',
+    archivoKey: `${PREFIJO}${rutaDirectorio}/${nombreAzure}`
+  }
+  try {
+    return await ejecutar({ t: 'doc', codigo, doc })
+  } catch (error) {
+    await eliminarArchivo(rutaDirectorio, nombreAzure).catch(() => undefined)
+    throw error
+  }
+}
+
 // Descarga desde la plataforma, con registro de quién descargó (el banco también puede: es consulta)
 export const descargarDocumentoCaso = async (ctx: Contexto, usuarioId: number, codigo: string, docId: string, ip: string | null) => {
   const caso = await casoPorCodigo(ctx, codigo)

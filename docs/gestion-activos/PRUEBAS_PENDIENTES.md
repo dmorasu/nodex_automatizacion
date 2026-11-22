@@ -10,7 +10,7 @@ _Lista armada el 2026-11-22. Cuando el usuario la pida («muéstrame las pruebas
    `ESTADO_PRUEBA=$HOME/Documents/desarrollos/nodex_activos/.prueba_vista/estado.json USUARIO_PRUEBA=3 NODE_PATH=$PWD/node_modules TS_NODE_TRANSPILE_ONLY=1 TS_NODE_PROJECT=tsconfig.json npx ts-node ../prueba_vista.ts`
 4. App: `cd Frontend/gestionactivos && npm run dev` (puerto 3004; borrar el `AGENTS.md` que crea).
 5. El usuario entra en http://localhost:3004 con su usuario de siempre (coordinador de Inmuebles en la prueba).
-6. **Al terminar todo:** `limpiar_vista.ts` (con el mismo `ESTADO_PRUEBA`) borra los 60 casos, los perfiles temporales 77–83 y todo lo creado desde ellos (trámites, gastos, anticipos, cliente y tercero de prueba). Luego borrar `prueba_vista.ts`, `limpiar_vista.ts`, `prueba_vinculos.ts` y `.prueba_vista/`.
+6. **Al terminar todo:** `limpiar_vista.ts` (con el mismo `ESTADO_PRUEBA`) borra los 60 casos, los perfiles temporales 77–83 y todo lo creado desde ellos (trámites, gastos, anticipos, cliente y tercero de prueba). Luego borrar `prueba_vista.ts`, `limpiar_vista.ts`, `prueba_vinculos.ts`, `prueba_portal.ts` y `.prueba_vista/`.
 
 Los 60 casos de prueba siguen cargados en `nodex_do` (contratos 97880001 en adelante).
 
@@ -33,6 +33,20 @@ En la ficha de un contrato 9788…, pestaña **«Trámites y gastos»**:
 - [ ] Ver la pestaña con un perfil de **Analista** de otro caso (no la deja crear) y con el perfil **Banco** (no ve la pestaña).
 - [ ] En celular: los tres paneles se ven bien.
 - [ ] **De vuelta al caso** (con el backend completo o en ensayo): finalizar en Trámites un trámite creado desde el caso → en el Historial del caso «El trámite #N … quedó Finalizado»; un documento que suba el tramitador a ese trámite → aparece en Documentos del caso como «Trámite #N · …».
+
+## 2b. Etapa 5: portal del locatario
+
+Encender además el portal: `cd Backend && NODE_PATH=$PWD/node_modules TS_NODE_TRANSPILE_ONLY=1 TS_NODE_PROJECT=tsconfig.json npx ts-node src/portalLocatario.ts` y `cd Frontend/portal-locatario && npm run dev` → http://localhost:3005. Se entra con un contrato de prueba y su documento: 97880001 / 800880001 (en contacto), 97880010 / 800880010 (en firma).
+
+- [ ] Ingreso con datos equivocados (mensaje) y bloqueo al quinto intento (15 minutos).
+- [ ] Vista del trámite: avance, etapa, acción requerida, línea de tiempo, historial; nada interno.
+- [ ] «Quiero que me llamen»: elegir día y franja; en Nodex Gestión de Activos la llamada aparece en el caso y en la agenda.
+- [ ] Autorizar avisos con el correo y cambiarlo.
+- [ ] Cargar documentos (y «¿a nombre de un tercero?»): en Gestión de Activos quedan en Documentos por revisar.
+- [ ] Caso en firma: agendar la fecha (domingo o festivo no deja) y cambiarla.
+- [ ] Preguntarle a Nodi.
+- [ ] En el celular.
+- [ ] ¿Los textos del portal (los del prototipo) están bien así?
 
 ## 3. Decisiones que quedaron abiertas
 

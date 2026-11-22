@@ -160,6 +160,16 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
 3. [x] **4c. Lo que vuelve al caso** (2026-11-22, `inmuebles/eventosTramites.ts`): trámite finalizado → gestión automática; documento del tramitador → copia en el caso; «Viene del caso…» en el detalle del trámite. Toca Trámites: cambio pequeño, con `MODULO_ACTIVOS=si` y sin frenar al trámite si falla.
 4. [ ] Configurar en Administración la operación (en `nodex_do`: «Finalizaciones Leasing Inmuebles», id 8) y el cliente empresarial de la línea Inmuebles, y crear de verdad desde la pantalla.
 
+## Etapa 5: portal del locatario (hecha el 2026-11-22)
+
+1. [x] **5a. Servidor:** `inmuebles/portal.ts`, proceso `src/portalLocatario.ts` (puerto 4101) y `routes/portalLocatario.ts`. Vista armada en el servidor, límite de intentos en Redis, consultas en `activos_inm_consultas_portal`.
+2. [x] **5b. App** `Frontend/portal-locatario` (puerto 3005, `.env` con `PORTAL_API_URL`). Decidido: aspecto de Nodex, Nodi, encuesta y autorización de avisos registrada.
+3. [ ] Excel del informe del banco: solo si el banco lo pide.
+
+Para verlo aquí: `cd Backend && npx ts-node src/portalLocatario.ts` y `cd Frontend/portal-locatario && npm run dev`; entrar con un contrato 9788… y su documento (800 + los 6 dígitos del caso, ej. 97880001 / 800880001). Prueba de servidor: `prueba_portal.ts` (devuelve los casos como estaban).
+
+Lo que sigue: etapa 6 (ensayo y producción).
+
 Prueba de servidor: `prueba_vinculos.ts` en la raíz (borra por id todo lo que crea). `limpiar_vista.ts` también borra lo creado desde los casos de prueba.
 
 ## Antes de la etapa 4 (referencia)

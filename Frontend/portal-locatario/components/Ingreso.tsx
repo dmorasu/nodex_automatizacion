@@ -2,6 +2,7 @@
 import { useState, useTransition } from 'react'
 import { consultar } from '@/app/acciones'
 import { campo, Icon, Marca } from './ui'
+import { Intro } from './Intro'
 
 // Ingreso con el contrato principal y el documento (copia del prototipo). El límite de intentos y los
 // mensajes los pone el servidor
@@ -22,7 +23,9 @@ export function Ingreso({ aviso }: { aviso?: string | null }) {
 
   // Rediseño (2026-11-22): título y formulario; la ayuda en una línea al final
   return (
-    <div className="cascada mx-auto max-w-md px-4 py-10">
+    <>
+    <Intro />
+    <div className="ingreso cascada mx-auto max-w-md px-4 py-10">
       <div className="flex justify-center"><Marca /></div>
       <h1 className="mt-10 text-center text-3xl font-extrabold tracking-tight text-tinta">Consulta tu trámite</h1>
       <p className="mt-2 text-center text-sm text-tinta-suave">Portal Inmuebles</p>
@@ -43,6 +46,7 @@ export function Ingreso({ aviso }: { aviso?: string | null }) {
         ¿Necesitas ayuda? <a href={`tel:${CANALES_ATENCION.celularTel}`} className="font-semibold text-primario">{CANALES_ATENCION.celular}</a> · <a href={`mailto:${CANALES_ATENCION.correo}`} className="font-semibold text-primario">Escríbenos</a>
       </p>
     </div>
+    </>
   )
 }
 

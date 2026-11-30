@@ -79,6 +79,38 @@ const leerHoja = async (datos: Buffer) => {
   }
 }
 
+// AAAA-MM-DD que existe en el calendario (vacío cuenta como válido: esas columnas aceptan nulo)
+const fechaExiste = (v: unknown) => {
+  if (v == null || v === '') return true
+  const s = String(v).slice(0, 10)
+  const d = new Date(`${s}T00:00:00Z`)
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
+}
+
+// Fechas del caso que irían a columnas de fecha de la base y no existen (dd/mm/aaaa, sin repetir)
+const fechasInexistentes = (c: Caso) => {
+  const caso = c as unknown as Record<string, unknown>
+  const valores = [
+    ...['fechaAsignacion', 'fechaCierre', 'fechaFacturacion', 'proximaGestion', 'proximaGestionBizagi'].map(k => caso[k]),
+    ...c.prgs.map(p => p.fecha),
+    ...c.gestiones.flatMap(g => { const x = g as unknown as Record<string, unknown>; return [x.fecha, x.fechaReal, x.fechaBizagi] })
+  ]
+  return [...new Set(valores.filter(v => !fechaExiste(v)).map(v => String(v).slice(0, 10).split('-').reverse().join('/')))]
+}
+
+// Textos que no caben en su columna de la base (largos de los modelos de activos_casos, _inm_prg e _inm_contratos)
+const textosMuyLargos = (c: Caso) => {
+  const caso = c as unknown as Record<string, unknown>
+  const revisar: [string, unknown, number][] = [
+    ['El código', c.codigo, 30], ['El documento del locatario', caso.documento, 30], ['La matrícula', caso.matricula, 50],
+    ['El número de factura', caso.numeroFactura, 50], ['El locatario', caso.locatario, 255],
+    ...c.prgs.map((p): [string, unknown, number] => ['El PRG', p.prg, 40]),
+    ...c.contratos.map((k): [string, unknown, number] => ['El contrato', k, 40])
+  ]
+  return revisar.filter(([, v, max]) => v != null && String(v).length > max)
+    .map(([q, v, max]) => `${q} «${String(v).slice(0, 60)}» tiene ${String(v).length} caracteres (máximo ${max}): si hay varios en la misma celda, deje uno.`)
+}
+
 // Convierte la hoja y decide qué entra. No escribe nada: sirve para la vista previa y para cargar
 const preparar = async (lineaId: number, datos: Buffer, archivo: string, flujoPedido: unknown, transaction?: Transaction): Promise<Preparado> => {
   const flujo = leerFlujo(flujoPedido)
@@ -114,6 +146,13 @@ const preparar = async (lineaId: number, datos: Buffer, archivo: string, flujoPe
   for (const f of r.filas) {
     if (existentes.has(f.codigo)) { omitidos.push({ fila: f.fila, codigo: f.codigo }); continue }
     if (!f.caso) continue
+    // Las reglas no validan el calendario: una fecha que no existe (31/04, 29/02 de un año no bisiesto,
+    // escrita en la trazabilidad) llega como texto y Postgres rechaza todo el cargue. Se informa en la fila
+    const malas = fechasInexistentes(f.caso)
+    if (malas.length) { f.errores.push(`Fecha que no existe en el calendario: ${malas.join(', ')}. Corríjala en el Excel (columna de la trazabilidad o de fechas).`); f.caso = null; continue }
+    // Igual con los textos más largos que su columna (ej. tres PRG escritos en una sola celda)
+    const largos = textosMuyLargos(f.caso)
+    if (largos.length) { f.errores.push(...largos); f.caso = null; continue }
     const choques = f.caso.prgs.map(p => p.prg.toUpperCase()).flatMap(prg =>
       prgsEnBase.has(prg) ? [`El PRG ${prg} ya está registrado en otro caso de la plataforma.`]
         : prgsDelCargue.has(prg) ? [`El PRG ${prg} está repetido en la base (caso ${prgsDelCargue.get(prg)}).`] : [])

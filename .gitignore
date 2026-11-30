@@ -21,3 +21,6 @@ docs/guias-ejemplo/
 
 # Caché de TypeScript
 *.tsbuildinfo
+
+# Bases reales de Gestión de Activos (datos personales: no subir)
+docs/gestion-activos/*.xlsx

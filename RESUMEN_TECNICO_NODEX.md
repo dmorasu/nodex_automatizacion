@@ -942,6 +942,14 @@ Reemplaza la búsqueda "de cualquier usuario" del 2026-10-15 (commit `c6f1bee8`)
 - **Sin cambios de código ni de base.**
 - **Probado:** `tsc` del Backend; script aislado con login (correo inexistente → 401 pasando por `bcrypt`), JSON inválido → 400, subida de PDF y PNG por `recibirDocumentos` (multer) → 200, tipo no permitido → 400, consulta con parámetros; `bcrypt` nativo carga. Apps: `tsc` y lint (0 errores, los avisos de siempre) y `next build` de las tres. **Falta** verlas en el navegador después del despliegue.
 
+### Gestión de Activos: pruebas en el servidor sobre `nodex_do` (2026-11-30, rama `activos/base`)
+
+- **Qué:** instalación aparte en el servidor, `/home/desarrolloti/nodex_activos_pruebas` (rama `activos/base`), contra la base `nodex_do`, Redis base 3 y `MODO_ENSAYO=si`. Procesos PM2 `pruebas-*` (API 9100, API del portal 9101, app 9104, portal 9105). Guía: `deploy/GUIA_PRUEBAS_ACTIVOS.md`; archivos `deploy/ecosystem.activos-pruebas.config.js` y `deploy/nginx-activos-pruebas.conf`.
+- **Decisiones del usuario:** dominios definitivos desde las pruebas, `gestionactivos.nodexgpa.com` (antes se pensaba `activos.`) y `finalizaciones.nodexgpa.com`; al pasar a producción solo cambia el puerto en Nginx. Accesos a Trámites y Gastos del menú **apagados** por ahora (la app no tiene `URL_NODEX_TRAMITES` ni `URL_NODEX_GASTOS`: sin ellas no salen; no hubo cambio de código).
+- **Git:** commit de los cambios del 2026-11-23 (`a0dd8865`), merge de `desarrollo` (conflicto solo en «Variables por versión»: se dejaron las dos entradas) y push de `activos/base` a GitHub. `tsc` de Backend, Gestión de Activos y portal sin errores.
+- **Sin cambios de base nuevos.** Ojo: el backend del Mac (4100) también usa `nodex_do` con el módulo encendido; con los dos prendidos los recordatorios correrían dos veces.
+- **Falta:** que el usuario cree el DNS y corra la guía en el servidor.
+
 ### Gestión de Activos: cambios del 2026-11-23 (rama `activos/base`, sin commit)
 
 Pedidos del usuario en el mismo día (puntos 1 a 7 en la mañana; 8 a 10 en la tarde: tabla de casos desplegable, cabecera de la ficha, fuera los textos de ayuda y lo mismo en el portal del locatario). Todo en el worktree `nodex_activos`, contra la base de desarrollo `nodex_do` (10.0.4.4) y el backend del usuario en el puerto 4100 (se reinicia solo con cada cambio de `.ts` y aplicó los ajustes de esquema). Sin commit.
@@ -1490,6 +1498,7 @@ Ensayo en el **mismo servidor Ubuntu** donde corre la producción actual (PM2, p
 **Pendiente del servidor (2026-11-23):** 87 actualizaciones de Ubuntu (48 de seguridad), fuera de horario y con respaldo; revisar por qué `nodex-api` (17) y `nodex-gastos` (12) llevan tantos reinicios; avisar al equipo de Tutelas de la caída de `tutelas-web` hacia las 13:32. Sin acceso SSH desde el Mac: el usuario corre los comandos y pega la salida.
 
 ## Estado del código y del despliegue (2026-10-23)
+- **2026-11-30, rama `activos/base` (no va a `desarrollo` todavía): pruebas de Gestión de Activos en el servidor sobre `nodex_do`** (ver su sección y `deploy/GUIA_PRUEBAS_ACTIVOS.md`). Pendiente que el usuario las instale.
 - **2026-11-23. Desplegado y confirmado por el usuario el 2026-11-23** (merge `46d5a6bc` en `produccion`; servidor antes en `44f7e9fe`; respaldo `/var/backups/nodex/nodex_antes_<fecha>.dump`; compilados Backend y Nodex Gastos y reiniciados `nodex-api` y `nodex-gastos`; monitor actualizado con el `rsync` de su guía): Gastos: legalizar en caja menor gastos con varias placas y Nodex Monitor con ocultar alertas, puertos e IPs desde el panel (ver sus secciones). **Con cambio de base** (`gastos_legalizaciones_caja.placa` a 100, la hizo el arranque). La primera consulta después del despliegue aún mostraba 20; el usuario lo revisó y confirmó que quedó bien.
 - **2026-11-22, en `desarrollo`: Nodex Monitor** (ver "Servidor: Nodex Monitor, salud y avisos"). No toca Backend ni las apps; se instala aparte con `deploy/monitor/INSTALACION.md`. Sin cambios de base.
 - **2026-11-19. Desplegado y confirmado por el usuario el 2026-11-19** (merge `380e0d1b` en `produccion`; servidor antes en `4b38386e`; respaldo `/var/backups/nodex/nodex_antes_<fecha>.dump`; compilados Backend y Nodex Gastos y reiniciados `nodex-api`, `nodex-worker` y `nodex-gastos`): Gastos: anular un gasto pagado devuelve lo pagado a la bolsa y "Seleccionar los N" sin "Invalid value" (ver su sección). Sin cambios de base. GAS-2026-000518 repuesto a mano en la bolsa 1301.

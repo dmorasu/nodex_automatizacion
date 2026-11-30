@@ -42,7 +42,7 @@ Las líneas son **filas de un catálogo**: agregar una no exige código para que
 ```
 tramites.nodexgpa.com      Nodex Trámites
 gastos.nodexgpa.com        Nodex Gastos
-activos.nodexgpa.com       Nodex Gestión de Activos  ← nuevo (login, portada con las líneas, accesos a Trámites y Gastos)
+gestionactivos.nodexgpa.com Nodex Gestión de Activos  ← nuevo (login, portada con las líneas, accesos a Trámites y Gastos)
 tramitadores.nodexgpa.com  App de tramitadores (corresponsales)
 finalizaciones.nodexgpa.com       Portal del locatario (público)  ← nuevo, etapa 5
 

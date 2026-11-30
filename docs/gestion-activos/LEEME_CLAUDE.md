@@ -168,7 +168,7 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
 
 Para verlo aquí: `cd Backend && TS_NODE_TRANSPILE_ONLY=1 npx ts-node src/portalLocatario.ts` (sin la variable, ts-node falla por tipos de otros módulos) y `cd Frontend/portal-locatario && npm run dev`; entrar con un contrato 9788… y su documento (800 + los 6 dígitos del caso, ej. 97880001 / 800880001). Prueba de servidor: `prueba_portal.ts` (devuelve los casos como estaban).
 
-Lo que sigue: etapa 6 (ensayo y producción).
+Lo que sigue: etapa 6 (ensayo y producción). **Pruebas en el servidor sobre `nodex_do` preparadas el 2026-11-30:** `deploy/GUIA_PRUEBAS_ACTIVOS.md` (dominios definitivos `gestionactivos.nodexgpa.com` y `finalizaciones.nodexgpa.com`; accesos a Trámites y Gastos apagados por decisión del usuario).
 
 Prueba de servidor: `prueba_vinculos.ts` en la raíz (borra por id todo lo que crea). `limpiar_vista.ts` también borra lo creado desde los casos de prueba.
 

@@ -10,7 +10,7 @@ Responder siempre en español. El detalle de cada módulo, decisiones y pendient
 | Nodex Gastos | `Frontend/gastos` | 3001 / 9002 | Next 14, color emerald; `fetchApi`, zod en `src/schemas/gastos.ts`, acciones que devuelven `{ok, datos \| errores}` |
 | Nodex Tramitadores | `Frontend/tramitadores` | 3002 / 9003 | PWA para celular, color indigo; cookie `TOKEN_TRAMITADOR`, API `/api/app-tramitadores` |
 
-Producción desde el 2026-10-23: https://{tramites,gastos,tramitadores}.nodexgpa.com (`/home/desarrolloti/nodex5.0`, PM2 `nodex-api`, `nodex-worker`, `nodex-tramites`, `nodex-gastos`, `nodex-tramitadores`, base `nodex`). Ya no hay ensayo.
+Producción desde el 2026-10-23: https://{tramites,gastos,tramitadores}.nodexgpa.com (`/home/desarrolloti/nodex5.0`, PM2 `nodex-api`, `nodex-worker`, `nodex-tramites`, `nodex-gastos`, `nodex-tramitadores`, base `nodex`). Ya no hay ensayo. Puertos, bases de Redis y de Postgres de todo el servidor (Nodex, Tutelas, pruebas de Activos): resumen, sección «Mapa del servidor».
 Ramas: `desarrollo` (se trabaja aquí) → `produccion` (lo que corre en el servidor; solo recibe por merge lo ya probado, cuando el usuario lo pida) · `main` es la 4.5 y no se toca.
 
 ## ESTA CARPETA ES GESTIÓN DE ACTIVOS

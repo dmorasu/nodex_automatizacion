@@ -944,11 +944,12 @@ Reemplaza la búsqueda "de cualquier usuario" del 2026-10-15 (commit `c6f1bee8`)
 
 ### Gestión de Activos: pruebas en el servidor sobre `nodex_do` (2026-11-30, rama `activos/base`)
 
-- **Qué:** instalación aparte en el servidor, `/home/desarrolloti/nodex_activos_pruebas` (rama `activos/base`), contra la base `nodex_do`, Redis base 7 y `MODO_ENSAYO=si`. Procesos PM2 `pruebas-*` (API 9200, API del portal 9201, app 9204, portal 9205; los 9100-9101 son de Tutelas). Guía: `deploy/GUIA_PRUEBAS_ACTIVOS.md`; archivos `deploy/ecosystem.activos-pruebas.config.js` y `deploy/nginx-activos-pruebas.conf`.
+- **Qué:** instalación aparte en el servidor, `/home/desarrolloti/nodex_activos_pruebas` (rama `activos/base`), contra la base `nodex_do`, Redis base 7 (la 5 es de Tutelas) y `MODO_ENSAYO=si`. Procesos PM2 `pruebas-*` (API 9200, API del portal 9201, app 9204, portal 9205; los 9100-9101 son de Tutelas). Guía: `deploy/GUIA_PRUEBAS_ACTIVOS.md`; archivos `deploy/ecosystem.activos-pruebas.config.js` y `deploy/nginx-activos-pruebas.conf`.
 - **Decisiones del usuario:** dominios definitivos desde las pruebas, `gestionactivos.nodexgpa.com` (antes se pensaba `activos.`) y `finalizaciones.nodexgpa.com`; al pasar a producción solo cambia el puerto en Nginx. Accesos a Trámites y Gastos del menú **apagados** por ahora (la app no tiene `URL_NODEX_TRAMITES` ni `URL_NODEX_GASTOS`: sin ellas no salen; no hubo cambio de código).
 - **Git:** commit de los cambios del 2026-11-23 (`a0dd8865`), merge de `desarrollo` (conflicto solo en «Variables por versión»: se dejaron las dos entradas) y push de `activos/base` a GitHub. `tsc` de Backend, Gestión de Activos y portal sin errores.
 - **Sin cambios de base nuevos.** Ojo: el backend del Mac (4100) también usa `nodex_do` con el módulo encendido; con los dos prendidos los recordatorios correrían dos veces.
-- **Falta:** que el usuario cree el DNS y corra la guía en el servidor.
+- **Puertos y Redis:** ver «Mapa del servidor». DNS de los dos dominios creado por el usuario el 2026-11-30.
+- **Falta:** correr la guía en el servidor.
 
 ### Gestión de Activos: cambios del 2026-11-23 (rama `activos/base`, sin commit)
 
@@ -1391,6 +1392,42 @@ Pedidos del usuario en el mismo día (puntos 1 a 7 en la mañana; 8 a 10 en la t
 - **Usuarios `/usuarios`:** módulo aparte (antes en admin).
 - **Inicio:** rediseñado con tarjetas animadas y pendientes en vivo por rol. Las clases `aparecer` y `latido` están en `globals.css`.
 - **Pestañas:** `components/ui/Pestanas.tsx` sin scroll; los títulos se parten en líneas centradas; se corrigió que se marcaran dos pestañas a la vez.
+
+## Mapa del servidor: puertos, Redis y bases (actualizado el 2026-11-30)
+
+Servidor `SRVWEBNOX02` (pública `20.186.19.92`, privada `10.0.4.4`). PM2 corre como **root**. Todos los puertos de abajo escuchan solo en `127.0.0.1`; al público se llega por Nginx con HTTPS (80/443). **Antes de usar un puerto o una base de Redis nueva, revisar esta tabla y el servidor** (`ss -tlnp`, `redis-cli info keyspace`).
+
+| Puerto | Proceso PM2 | Qué | Dirección pública |
+|---|---|---|---|
+| 9000 | `nodex-api` | Backend Nodex (producción, `/home/desarrolloti/nodex5.0`) | api.nodexgpa.com (solo `/api/externa`) |
+| 9001 | `nodex-tramites` | Nodex Trámites | tramites.nodexgpa.com |
+| 9002 | `nodex-gastos` | Nodex Gastos | gastos.nodexgpa.com |
+| 9003 | `nodex-tramitadores` | Nodex Tramitadores | tramitadores.nodexgpa.com |
+| — | `nodex-worker` | Worker de notificaciones (producción) | — |
+| 9005 / 9006 | (reservados) | Gestión de Activos y portal del locatario en producción, cuando se pasen | gestionactivos. / finalizaciones. |
+| 9100 | `tutelas-api` | Tutelas (`/home/desarrolloti/tutelas`), con `tutelas-worker` | — |
+| 9101 | `tutelas-web` | Tutelas, app web | — |
+| 9200 | `pruebas-api` | Backend de las pruebas de Gestión de Activos (`/home/desarrolloti/nodex_activos_pruebas`) | `/api/activos-eventos/` por gestionactivos.nodexgpa.com |
+| 9201 | `pruebas-portal-api` | API del portal del locatario (pruebas) | no se publica |
+| 9204 | `pruebas-gestionactivos` | Nodex Gestión de Activos (pruebas) | gestionactivos.nodexgpa.com |
+| 9205 | `pruebas-portal-app` | Portal del locatario (pruebas) | finalizaciones.nodexgpa.com |
+| — | `pruebas-worker`, `pruebas-worker-activos` | Workers de las pruebas (correos solo a `CORREO_ENSAYO`) | — |
+| 3001, 3002, 5000, 5001, 6001 | `NodexInmuebles`, `apiInmuebles`, `NodexVehiculos`, `ApiVehiculos` | Apps viejas de Inmuebles y Vehículos (se apagan en la etapa 6 de Activos) | — |
+| — | systemd `nodex-monitor` | Nodex Monitor (ver `deploy/monitor/INSTALACION.md`) | monitor.nodexgpa.com |
+
+**Redis** (`127.0.0.1:6379`, un worker solo debe ver su base):
+
+| Base | Quién |
+|---|---|
+| 0 | Producción Nodex (`nodex-api`, `nodex-worker`) |
+| 1 | El ensayo de la 5.0 (ya no corre; quedan sus llaves) |
+| 5 | Tutelas |
+| 7 | Pruebas de Gestión de Activos |
+| 2 | (solo en el Mac: backend de `nodex_activos`; no se usa en el servidor) |
+
+**Postgres** (local, `10.0.4.4:5432`): `nodex` (producción), `nodex_do` (desarrollo y pruebas de Activos), `nodex_pruebas` (copia del ensayo de la 5.0).
+
+**Nginx:** `/etc/nginx/sites-available/nodexgpa` (las cuatro de Nodex), `nodex-activos` (gestionactivos y finalizaciones) y los de Tutelas y del Monitor.
 
 ## Despliegue de ensayo en nodexgpa.com (2026-10-06)
 Ensayo en el **mismo servidor Ubuntu** donde corre la producción actual (PM2, puertos 4000 y 3000), con una **copia de la base de producción**. Comandos completos en `deploy/GUIA_DESPLIEGUE_ENSAYO.md`; archivos listos en `deploy/` (`ecosystem.ensayo.config.js` para PM2 y `nginx-nodexgpa.conf`).

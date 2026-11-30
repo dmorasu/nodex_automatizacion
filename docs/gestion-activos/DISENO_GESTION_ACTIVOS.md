@@ -44,7 +44,7 @@ tramites.nodexgpa.com      Nodex Trámites
 gastos.nodexgpa.com        Nodex Gastos
 gestionactivos.nodexgpa.com Nodex Gestión de Activos  ← nuevo (login, portada con las líneas, accesos a Trámites y Gastos)
 tramitadores.nodexgpa.com  App de tramitadores (corresponsales)
-finalizaciones.nodexgpa.com       Portal del locatario (público)  ← nuevo, etapa 5
+portalinmuebles.nodexgpa.com Portal de Inmuebles (público, todas las líneas de Inmuebles; finalizaciones. redirige) ← etapa 5, ampliado el 2026-11-30
 
 Procesos (mismo código del Backend):
    nodex-api              API interna (127.0.0.1), ahora con /api/activos/*

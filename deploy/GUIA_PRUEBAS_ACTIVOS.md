@@ -11,7 +11,7 @@ Instalación **aparte** de la producción, en el mismo servidor (`SRVWEBNOX02`).
 | API | 9200 (solo 127.0.0.1; los 9100-9101 son de Tutelas) |
 | API del portal | 9201 (solo 127.0.0.1, no se publica) |
 | Nodex Gestión de Activos | 9204 → https://gestionactivos.nodexgpa.com |
-| Portal del locatario | 9205 → https://finalizaciones.nodexgpa.com |
+| Portal de Inmuebles (clientes de todas las líneas de Inmuebles) | 9205 → https://portalinmuebles.nodexgpa.com (finalizaciones.nodexgpa.com redirige aquí) |
 | Documentos (Azure) | recurso `gestionactivos-pruebas` (lo crea el backend en la primera subida) |
 
 Los dominios son los **definitivos**: al pasar a producción solo cambia a dónde apunta Nginx (ver el final).
@@ -25,6 +25,7 @@ En el proveedor de nodexgpa.com, dos registros **A** a `20.186.19.92`: `gestiona
 ```bash
 dig +short gestionactivos.nodexgpa.com
 dig +short finalizaciones.nodexgpa.com
+dig +short portalinmuebles.nodexgpa.com
 ```
 
 ## 2. Revisar el servidor y respaldar la base
@@ -133,7 +134,7 @@ pm2 save
 cp /home/desarrolloti/nodex_activos_pruebas/deploy/nginx-activos-pruebas.conf /etc/nginx/sites-available/nodex-activos
 ln -s /etc/nginx/sites-available/nodex-activos /etc/nginx/sites-enabled/nodex-activos
 nginx -t && systemctl reload nginx
-certbot --nginx -d gestionactivos.nodexgpa.com -d finalizaciones.nodexgpa.com
+certbot --nginx -d gestionactivos.nodexgpa.com -d portalinmuebles.nodexgpa.com -d finalizaciones.nodexgpa.com
 ```
 
 ## 8. Pruebas
@@ -143,7 +144,7 @@ La base `nodex_do` ya tiene los catálogos, las líneas y los perfiles creados e
 2. Administración → Líneas → Finalizaciones Leasing Inmuebles: elegir la operación y el cliente empresarial.
 3. Cargue inicial, gestiones, documentos (deben quedar en el recurso `gestionactivos-pruebas`), correos (solo a `CORREO_ENSAYO`, con `[ENSAYO · para …]`; `pm2 logs pruebas-worker-activos`).
 4. Crear trámite, gasto y anticipo desde un caso.
-5. https://finalizaciones.nodexgpa.com desde un celular, con un contrato y su documento.
+5. https://portalinmuebles.nodexgpa.com desde un celular, con un contrato y su documento.
 
 Ojo: el backend del Mac (puerto 4100) también usa `nodex_do` con el módulo encendido. Si los dos están prendidos, cada uno corre los recordatorios: apagar el del Mac o ponerle `MODO_ENSAYO=si` mientras duren las pruebas.
 

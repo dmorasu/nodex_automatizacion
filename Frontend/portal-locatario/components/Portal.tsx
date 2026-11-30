@@ -56,7 +56,7 @@ export function Portal({ vista }: { vista: Vista }) {
           <div className="flex items-start gap-4 p-5 sm:p-6">
             <span className="hidden h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#5eead4] via-[#06b6d4] to-[#0e7490] text-white shadow-lg shadow-cyan-200/60 sm:grid"><Icon n="building" className="h-6 w-6" /></span>
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-primario">Finalización Leasing Inmuebles</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-primario">{vista.linea ?? 'Portal Inmuebles'}</div>
               <h1 className="text-2xl font-bold tracking-tight">Hola, {vista.saludo}</h1>
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="inline-flex items-center gap-1 rounded-md bg-primario-suave px-2 py-1 text-primario-oscuro ring-1 ring-primario-borde"><span className="text-primario">Contrato</span><b className="font-semibold tabular-nums">{vista.resumen.contratos}</b></span>

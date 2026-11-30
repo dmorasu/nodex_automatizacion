@@ -56,21 +56,38 @@ export type SesionPortal = { contrato: string, documento: string }
 
 // ── Entrar ──
 
+// Portal de Inmuebles (decisión del usuario, 2026-11-30): sirve a los clientes de todas las líneas de
+// Inmuebles activas (flujo INMUEBLES o AMBOS), no solo a Finalizaciones. Vehículos tendrá su propio portal.
+const LINEAS_DEL_PORTAL = `SELECT id FROM activos_lineas WHERE flujo IN ('INMUEBLES', 'AMBOS') AND estado = 'ACTIVA'`
+
+// Solo el contrato con el que entró (decisión del usuario): si el mismo contrato y documento aparecieran
+// en dos líneas, se muestra la primera según el orden de las líneas
 const casosDe = async (contrato: string, documento: string) => {
-  const linea = await lineaInmuebles()
-  const filas = await db.query<{ id: number }>(`
-    SELECT id FROM activos_casos
-    WHERE linea_id = :linea AND datos->'contratos'->>0 = :contrato AND regexp_replace(COALESCE(documento, ''), '\\D', '', 'g') = :documento`,
-  { replacements: { linea: linea.id, contrato, documento }, type: QueryTypes.SELECT })
-  return filas.length ? leerCasosPorId(filas.map(f => f.id)) : []
+  const filas = await db.query<{ id: number, linea_id: number }>(`
+    SELECT c.id, c.linea_id FROM activos_casos c JOIN activos_lineas l ON l.id = c.linea_id
+    WHERE c.linea_id IN (${LINEAS_DEL_PORTAL}) AND c.datos->'contratos'->>0 = :contrato
+      AND regexp_replace(COALESCE(c.documento, ''), '\\D', '', 'g') = :documento
+    ORDER BY l.orden, c.id`,
+  { replacements: { contrato, documento }, type: QueryTypes.SELECT })
+  const linea = filas[0]?.linea_id
+  return filas.length ? leerCasosPorId(filas.filter(f => f.linea_id === linea).map(f => f.id)) : []
+}
+
+// Línea de los casos de la sesión (nombre para la pantalla y normas para el tiempo estimado)
+// (el código se repite entre líneas: se busca con el contrato de la sesión)
+const lineaDeCaso = async (codigo: string, contrato: string) => {
+  const [f] = await db.query<{ id: number, nombre: string }>(`
+    SELECT l.id, l.nombre FROM activos_casos c JOIN activos_lineas l ON l.id = c.linea_id
+    WHERE c.codigo = :codigo AND c.datos->'contratos'->>0 = :contrato AND c.linea_id IN (${LINEAS_DEL_PORTAL})
+    ORDER BY l.orden LIMIT 1`, { replacements: { codigo, contrato }, type: QueryTypes.SELECT })
+  return f ?? null
 }
 
 const esDerivado = async (contrato: string, documento: string) => {
-  const linea = await lineaInmuebles()
   const [f] = await db.query<{ n: number }>(`
     SELECT count(*)::int n FROM activos_casos
-    WHERE linea_id = :linea AND datos->'contratos' ? :contrato AND regexp_replace(COALESCE(documento, ''), '\\D', '', 'g') = :documento`,
-  { replacements: { linea: linea.id, contrato, documento }, type: QueryTypes.SELECT })
+    WHERE linea_id IN (${LINEAS_DEL_PORTAL}) AND datos->'contratos' ? :contrato AND regexp_replace(COALESCE(documento, ''), '\\D', '', 'g') = :documento`,
+  { replacements: { contrato, documento }, type: QueryTypes.SELECT })
   return (f?.n ?? 0) > 0
 }
 
@@ -218,6 +235,7 @@ const diasEntre = (desde: string, n: number, cumple: (iso: string) => boolean) =
 export const vistaPortal = async (s: SesionPortal) => {
   const casos = await casosDeSesion(s)
   const c = casoGuia(casos)
+  const linea = await lineaDeCaso(c.codigo, s.contrato)
   const paso = pasoDe(c)
   const interna = vistaInternaPortal(c.actividadId)
   const verbatim = TB_VERBATIM.find(x => x.actividadId === c.actividadId)
@@ -229,7 +247,7 @@ export const vistaPortal = async (s: SesionPortal) => {
   // Tiempo estimado para radicar la mutación (mediana real de cada actividad o su ANS)
   let estimado: { dias: number, fecha: string } | null = null
   if (!c.hitos.solicitudMutacion && c.estado === 'EN TRÁMITE') {
-    const normas = await normasDeLinea((await lineaInmuebles()).id)
+    const normas = await normasDeLinea(linea?.id ?? (await lineaInmuebles()).id)
     const orden = ACT[c.actividadId].orden
     const tipico = (id: string) => { const n = normas[id]; return n && n.n >= 5 ? n.mediana : ACT[id].ansDias ?? 1 }
     const actual = Math.max(1, tipico(c.actividadId) - diasEstacionado(c))
@@ -261,6 +279,7 @@ export const vistaPortal = async (s: SesionPortal) => {
 
   return {
     saludo: c.locatario.split(' ').slice(0, 3).join(' '),
+    linea: linea?.nombre ?? null,
     sincronizacion: ultimaSincronizacion(),
     resumen: {
       contratos: c.contratos.join(', '),

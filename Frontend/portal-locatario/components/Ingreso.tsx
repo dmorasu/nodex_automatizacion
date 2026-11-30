@@ -25,7 +25,7 @@ export function Ingreso({ aviso }: { aviso?: string | null }) {
     <div className="cascada mx-auto max-w-md px-4 py-10">
       <div className="flex justify-center"><Marca /></div>
       <h1 className="mt-10 text-center text-3xl font-extrabold tracking-tight text-tinta">Consulta tu trámite</h1>
-      <p className="mt-2 text-center text-sm text-tinta-suave">Finalización Leasing Inmuebles</p>
+      <p className="mt-2 text-center text-sm text-tinta-suave">Portal Inmuebles</p>
       <form onSubmit={enviar} className="mt-6 rounded-2xl border border-borde bg-white p-6 shadow-[0_8px_30px_rgba(16,24,40,0.06)]">
         <label className="block text-sm font-semibold">Número de contrato
           <input value={contrato} onChange={(e) => setContrato(e.target.value.replace(/\D/g, '').slice(0, 20))} inputMode="numeric" autoComplete="off" placeholder="El que aparece en nuestro correo" className={`${campo} mt-1.5 py-3`} />

@@ -5,8 +5,8 @@ import "./globals.css"
 const manrope = Manrope({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Consulta tu trámite · Finalización Leasing Inmuebles",
-  description: "Portal de seguimiento de trámites de Finalización Leasing Inmuebles",
+  title: "Consulta tu trámite · Portal Inmuebles",
+  description: "Portal de seguimiento de los procesos de inmuebles de Gómez Pineda Abogados",
   robots: { index: false, follow: false }
 }
 

@@ -2,6 +2,8 @@
 export type EstadoDoc = { t: string, tono: "neutro" | "rojo" | "ambar" | "verde", s: string }
 export type Vista = {
   saludo: string
+  // Línea de Gestión de Activos del caso (el portal sirve a todas las de Inmuebles)
+  linea: string | null
   sincronizacion: { fecha: string, hora: string, ayer: boolean }
   resumen: { contratos: string, tipoDocumento: string, documento: string, matriculas: string, varias: boolean, fechaAsignacion: string, estado: string }
   inmuebles: { prg: string, matricula: string }[]

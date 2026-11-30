@@ -89,6 +89,18 @@ export const casosCompletos = async (ctx: Contexto, codigosPedidos?: string[]) =
   return { hoy: ix.hoy, casos }
 }
 
+// La lista completa ya convertida a texto. Coordinación y banco ven todos los casos con el mismo nivel,
+// así que la respuesta es igual para todos ellos: se arma una vez por cambio del índice (con la base
+// real, revisar el acceso de 2.660 casos y convertirlos a JSON eran ~0,7 s en cada entrada)
+let listaArmada: { clave: string, json: string } | null = null
+export const casosCompletosJson = async (ctx: Contexto): Promise<string> => {
+  if (!coordina(ctx) && !esBanco(ctx)) return JSON.stringify(await casosCompletos(ctx))
+  const ix = await indiceDe(ctx.lineaId)
+  const clave = `${ctx.lineaId}|${ix.revision}|${ix.hoy}|${esBanco(ctx) ? 'banco' : 'coordinacion'}`
+  if (listaArmada?.clave !== clave) listaArmada = { clave, json: JSON.stringify(await casosCompletos(ctx)) }
+  return listaArmada.json
+}
+
 // Normas y modelo de todos los casos de la línea. Se recalculan si cambió el día o algún caso
 // (la huella es el número de casos y su última modificación)
 let cache: { clave: string, valor: unknown } | null = null

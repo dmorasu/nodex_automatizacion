@@ -50,6 +50,8 @@ interface Indice {
   normas: Record<string, NormaActividad>
   normasEtapa: Record<Etapa, NormaEtapa>
   modelo: ModeloTiempos
+  // Sube con cualquier cambio (casos, día): sirve de llave para respuestas ya armadas
+  revision: number
 }
 
 const indices = new Map<number, Indice>()
@@ -131,7 +133,7 @@ const sincronizar = async (lineaId: number): Promise<Indice> => {
   let ix = indices.get(lineaId)
   const nuevo = !ix
   if (!ix) {
-    ix = { lineaId, hoy: hoyIso, entradas: new Map(), porCodigo: new Map(), normas: {}, normasEtapa: {} as Indice['normasEtapa'], modelo: entrenarModelo([]) }
+    ix = { lineaId, hoy: hoyIso, entradas: new Map(), porCodigo: new Map(), normas: {}, normasEtapa: {} as Indice['normasEtapa'], modelo: entrenarModelo([]), revision: 0 }
   }
   const vigentes = new Set(versiones.map(v => v.id))
   const borrados = [...ix.entradas.keys()].filter(id => !vigentes.has(id))
@@ -158,6 +160,7 @@ const sincronizar = async (lineaId: number): Promise<Indice> => {
   if (nuevo || ix.hoy !== hoyIso) {
     // Primera vez o cambio de día: normas, modelo y todos los indicadores (dependen de la fecha)
     recalcularTodo(ix, hoyIso)
+    ix.revision++
   } else if (cambiados.length || borrados.length) {
     // Solo los cambiados y los que comparten contrato con ellos (su diagnóstico mira a los hermanos)
     const pc = indicePorContrato(ix)
@@ -166,6 +169,7 @@ const sincronizar = async (lineaId: number): Promise<Indice> => {
     for (const k of tocados) for (const e of pc.get(k) ?? []) afectados.add(e)
     for (const e of afectados) if (cambiados.includes(e.id)) e.derivados = calcularDerivadosCaso(e.caso, ix.modelo, hoyIso)
     for (const e of afectados) e.diag = diagnosticar(e.caso, e.derivados, ix.normas, hermanosDe(ix, e.caso, pc).map(x => x.caso), hoyIso, ix.normasEtapa)
+    ix.revision++
   }
   indices.set(lineaId, ix)
   return ix

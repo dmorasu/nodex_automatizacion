@@ -93,7 +93,18 @@ export const InmueblesController = {
   crearGastos: atender((ctx, req) => Vinculos.crearGastos(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
   crearAnticipo: atender((ctx, req) => Vinculos.crearAnticipoCaso(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
   // Pantallas (store por API): casos completos visibles (o unos códigos y sus hermanos) y referencias
-  completos: atender((ctx, req) => Completos.casosCompletos(ctx, typeof req.query.codigos === 'string' ? req.query.codigos.split(',') : undefined)),
+  completos: async (req: Request, res: Response) => {
+    // Con códigos (ficha, refresco después de una acción): los casos completos. Sin códigos: la lista,
+    // que para coordinación y banco ya viene armada en texto
+    if (typeof req.query.codigos === 'string') return atender((ctx, r) => Completos.casosCompletos(ctx, String(r.query.codigos).split(',')))(req, res)
+    try {
+      const ctx = await contextoDe(req)
+      if (!ctx.general && !ctx.usuario) throw new ErrorGastos('No tiene perfil en Finalizaciones Leasing Inmuebles', 403)
+      res.type('application/json').send(await Completos.casosCompletosJson(ctx))
+    } catch (error) {
+      responderError(res, error)
+    }
+  },
   referencias: atender(ctx => Completos.referencias(ctx)),
   crear: atender((ctx, req) => S.crearCaso(ctx, usuarioId(req), cuerpo(req)), 201),
   crearVarios: atender((ctx, req) => S.crearVarios(ctx, usuarioId(req), cuerpo(req).casos), 201),

@@ -214,13 +214,22 @@ const SIN_CONSULTAS: Ctx["consultas"] = []
 export type AppsNodex = { tramites: string | null, gastos: string | null }
 const SIN_APPS: AppsNodex = { tramites: null, gastos: null }
 
+// Lo último cargado, en memoria de la pestaña: al volver a Inmuebles (desde Inicio o Administración)
+// se muestra al instante y se actualiza por detrás. Se pierde al recargar la página
+type Guardado = { yo: string, sesion: Sesion, refs: Referencias, casos: Caso[], calculos: Map<string, { derivados?: Derivados, diag?: Diagnostico }>, completos: Set<string> }
+let GUARDADO: Guardado | null = null
+
 export function ProveedorDatos({ yo, apps = SIN_APPS, children }: { yo: Yo, apps?: AppsNodex, children: React.ReactNode }) {
   const HOY = useMemo(() => hoyFn(), [])
-  const [sesion, setSesion] = useState<Sesion | null>(null)
-  const [refs, setRefs] = useState<Referencias | null>(null)
-  const [casos, setCasos] = useState<Caso[]>([])
-  const [calculos, setCalculos] = useState<Map<string, { derivados?: Derivados, diag?: Diagnostico }>>(new Map())
-  const [completos, setCompletos] = useState<Set<string>>(new Set())
+  const previo = GUARDADO?.yo === yo.id ? GUARDADO : null
+  const [sesion, setSesion] = useState<Sesion | null>(previo?.sesion ?? null)
+  const [refs, setRefs] = useState<Referencias | null>(previo?.refs ?? null)
+  const [casos, setCasos] = useState<Caso[]>(previo?.casos ?? [])
+  const [calculos, setCalculos] = useState<Map<string, { derivados?: Derivados, diag?: Diagnostico }>>(previo?.calculos ?? new Map())
+  const [completos, setCompletos] = useState<Set<string>>(previo?.completos ?? new Set())
+  useEffect(() => {
+    if (sesion && refs) GUARDADO = { yo: yo.id, sesion, refs, casos, calculos, completos }
+  }, [yo.id, sesion, refs, casos, calculos, completos])
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
 

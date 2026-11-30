@@ -282,6 +282,14 @@ Todo como `root` (`sudo -i`). La producción 4.5 no se toca.
 
 ### Variables por versión
 
+**Gastos: legalizar en caja menor gastos con varias placas (2026-11-23)** — cambian el backend y Nodex Gastos: compilar los dos y reiniciar `nodex-api` y `nodex-gastos`.
+- **Sin variables.** **Cambio de base (lo hace el arranque, idempotente, solo amplía):** `ajustarEsquemaGastos` → `placaConVariasPlacas` amplía `gastos_legalizaciones_caja.placa` de `VARCHAR(20)` a `VARCHAR(100)` (ampliar no reescribe la tabla).
+- **Revisar después de arrancar:** `SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'gastos_legalizaciones_caja' AND column_name = 'placa';` (100) y legalizar en Caja menor un gasto con varias placas.
+
+**Nodex Monitor (2026-11-22)**: servicio aparte (systemd, usuario `nodexmon`, `/opt/nodex-monitor`). No se compila ni se reinicia nada de Nodex. Instalación y actualización en `deploy/monitor/INSTALACION.md`.
+- **Variables solo en `/opt/nodex-monitor/.env`** (plantilla en `Monitor/.env.example`); el `.env` del backend no cambia. **Sin cambios de base.**
+- **Revisar después:** `systemctl status nodex-monitor`, entrar a `https://monitor.nodexgpa.com` y usar **Probar avisos** (debe llegar el correo y el WhatsApp).
+
 **Gestión de Activos: 21 líneas por flujo, documentos en su propio recurso de Azure y documentos del trámite sin copia (2026-11-23, rama `activos/base`)** — cambian el backend y Nodex Gestión de Activos (solo con `MODULO_ACTIVOS=si`): compilar los dos y reiniciar `nodex-api` y la app de Activos.
 - **Variable nueva:** `ACTIVOS_AZURE_SHARE=gestionactivos` en `Backend/.env` (en desarrollo, `gestionactivos-dev`). Recurso compartido propio para los documentos de los casos, en la misma cuenta de Azure (`AZURE_STORAGE_CONNECTION_STRING`); el backend lo crea en la primera subida. Sin la variable los documentos siguen en `AZURE_FILE_SHARE_NAME`, dentro de `activos/`, como antes. Carpetas: `<flujo>/<código de la línea>/<contrato>/` (ej. `inmuebles/finalizaciones-leasing-inmuebles/123456/`). Los documentos cargados antes siguen donde están y se abren igual.
 - **Cambio de base (lo hace el arranque, idempotente, solo agrega):** antes de `sync()`, `activos_lineas.flujo VARCHAR(20)`; después, `sembrarLineas` crea las 13 líneas que faltan (21 en total) y, una sola vez, renombra y reordena las 8 anteriores si conservan nombre y orden de entonces (FINALIZACIONES_LEASING_INMUEBLES → «Finalizaciones Leasing Día a Día»; los códigos no cambian).

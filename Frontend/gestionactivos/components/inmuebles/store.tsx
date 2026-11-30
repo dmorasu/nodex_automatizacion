@@ -45,6 +45,9 @@ export interface Derivados {
 }
 
 type Nivel = "gestion" | "consulta"
+// Lo que entrega el servidor por caso: el caso (ligero o completo) con sus indicadores y diagnóstico
+// ya calculados con las mismas reglas (índice en memoria del backend)
+type FilaServidor = { caso: Caso, completo?: boolean, derivados?: Derivados, diag?: Diagnostico }
 type ResultadoGestion = { ok: string[], errores: { codigo: string, error: string }[] }
 
 export interface Ctx {
@@ -94,6 +97,10 @@ export interface Ctx {
   recargar: () => Promise<void>
   // Vuelve a pedir unos casos al servidor (después de crear trámites o gastos desde el caso)
   refrescar: (codigos: string[]) => Promise<void>
+  // La carga inicial trae los casos sin la trazabilidad de la base (salvo la última): la ficha y la
+  // revisión de fechas piden el caso completo con esto
+  asegurarCompleto: (codigo: string) => Promise<void>
+  esCompleto: (codigo: string) => boolean
   // Direcciones de Nodex Trámites y Nodex Gastos para abrir lo creado desde el caso
   apps: AppsNodex
   crearComercial: (nombre: string, correo: string) => Promise<string>
@@ -212,6 +219,8 @@ export function ProveedorDatos({ yo, apps = SIN_APPS, children }: { yo: Yo, apps
   const [sesion, setSesion] = useState<Sesion | null>(null)
   const [refs, setRefs] = useState<Referencias | null>(null)
   const [casos, setCasos] = useState<Caso[]>([])
+  const [calculos, setCalculos] = useState<Map<string, { derivados?: Derivados, diag?: Diagnostico }>>(new Map())
+  const [completos, setCompletos] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
 
@@ -221,12 +230,14 @@ export function ProveedorDatos({ yo, apps = SIN_APPS, children }: { yo: Yo, apps
       const [s, r, c] = await Promise.all([
         api<Sesion>("/sesion"),
         api<Referencias>("/referencias"),
-        api<{ casos: { caso: Caso }[] }>("/casos/completos")
+        api<{ casos: FilaServidor[] }>("/casos/completos")
       ])
       prepararReglas(r)
       setSesion(s)
       setRefs(r)
       setCasos(c.casos.map(x => x.caso))
+      setCalculos(new Map(c.casos.map(x => [x.caso.codigo, { derivados: x.derivados, diag: x.diag }])))
+      setCompletos(new Set(c.casos.filter(x => x.completo).map(x => x.caso.codigo)))
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudieron cargar los casos")
     }
@@ -244,8 +255,14 @@ export function ProveedorDatos({ yo, apps = SIN_APPS, children }: { yo: Yo, apps
   // Después de una acción: los casos tocados y sus hermanos de contrato, como los ve ahora el servidor
   const refrescar = useCallback(async (codigos: string[]) => {
     if (!codigos.length) return
-    const r = await api<{ casos: { caso: Caso }[] }>(`/casos/completos?codigos=${encodeURIComponent(codigos.join(","))}`)
+    const r = await api<{ casos: FilaServidor[] }>(`/casos/completos?codigos=${encodeURIComponent(codigos.join(","))}`)
     const nuevos = new Map(r.casos.map(x => [x.caso.codigo, x.caso]))
+    setCalculos(prev => {
+      const m = new Map(prev)
+      for (const x of r.casos) m.set(x.caso.codigo, { derivados: x.derivados, diag: x.diag })
+      return m
+    })
+    setCompletos(prev => new Set([...prev, ...r.casos.filter(x => x.completo).map(x => x.caso.codigo)]))
     setCasos(prev => {
       const pedidos = new Set(codigos)
       // Los pedidos que ya no vuelven dejaron de ser visibles (ej: reasignados a otra persona)
@@ -253,6 +270,11 @@ export function ProveedorDatos({ yo, apps = SIN_APPS, children }: { yo: Yo, apps
       return [...quedan, ...nuevos.values()].sort((a, b) => a.codigo.localeCompare(b.codigo, "es", { numeric: true }))
     })
   }, [])
+
+  const esCompleto = useCallback((codigo: string) => completos.has(codigo), [completos])
+  const asegurarCompleto = useCallback(async (codigo: string) => {
+    if (!completos.has(codigo)) await refrescar([codigo])
+  }, [completos, refrescar])
 
   const conEspera = useCallback(async <T,>(f: () => Promise<T>): Promise<T> => {
     setOcupado(true)
@@ -292,13 +314,17 @@ export function ProveedorDatos({ yo, apps = SIN_APPS, children }: { yo: Yo, apps
   const normasEtapa = useMemo(() => refs?.normasEtapa ?? calcularNormasEtapa(casos), [refs, casos])
   const derivados = useMemo(() => {
     const m = new Map<string, Derivados>()
-    for (const c of casos) m.set(c.codigo, {
+    for (const c of casos) {
+      const delServidor = calculos.get(c.codigo)?.derivados
+      if (delServidor) { m.set(c.codigo, delServidor); continue }
+      m.set(c.codigo, {
       alerta: alertaActualizacion(c, HOY), alertaContacto: alertaContacto(c, HOY), proxima: proximaGestion(c),
       diasSinGestion: diasSinGestion(c, HOY), estacionado: diasEstacionado(c, HOY), tiempos: tiemposActor(c, HOY), ans: resumenANS(c, HOY),
       pronostico: pronosticar(c, modelo, HOY)
-    })
+      })
+    }
     return m
-  }, [casos, HOY, modelo])
+  }, [casos, HOY, modelo, calculos])
 
   const ausencias = useMemo(() => refs?.ausencias ?? [], [refs])
   const ausenciasVigentes = useMemo(() => ausencias.filter(a => !a.terminadaEl && a.desde <= HOY && HOY <= a.hasta), [ausencias, HOY])
@@ -319,11 +345,13 @@ export function ProveedorDatos({ yo, apps = SIN_APPS, children }: { yo: Yo, apps
     for (const c of casos) for (const k of c.contratos) { const l = porContrato.get(k) ?? []; l.push(c); porContrato.set(k, l) }
     const m = new Map<string, Diagnostico>()
     for (const c of casos) {
+      const delServidor = calculos.get(c.codigo)?.diag
+      if (delServidor) { m.set(c.codigo, delServidor); continue }
       const rel = [...new Set(c.contratos.flatMap(k => porContrato.get(k) ?? []))].filter(r => r.codigo !== c.codigo)
       m.set(c.codigo, diagnosticar(c, derivados.get(c.codigo)!, normas, rel, HOY, normasEtapa))
     }
     return m
-  }, [casos, derivados, normas, HOY, normasEtapa])
+  }, [casos, derivados, normas, HOY, normasEtapa, calculos])
   const diag = useMemo(() => {
     if (!usuario || usuario.rol === "COORDINADOR" || usuario.rol === "BANCO") return diagBase
     const m = new Map<string, Diagnostico>()
@@ -477,7 +505,7 @@ export function ProveedorDatos({ yo, apps = SIN_APPS, children }: { yo: Yo, apps
     asignaciones, listo: !!sesion && !!refs,
     metas: refs?.metas ?? [], fijarMeta, movimientosEquipo: refs?.movimientosEquipo ?? [], agregarAEquipo, retirarDeEquipo, fijarHorario,
     registrarAusencia, terminarAusencia, cambiosConfig, guardarConfig, metasFactura, cortesFactura: refs?.cortesFactura ?? {}, fijarCorteFactura,
-    resolverFechas, consultas: SIN_CONSULTAS, error, ocupado, recargar, refrescar, apps,
+    resolverFechas, consultas: SIN_CONSULTAS, error, ocupado, recargar, refrescar, asegurarCompleto, esCompleto, apps,
     crearComercial, crear, crearVarios, gestionar, actualizarDatos, reasignar, subirDocumento, revisarDocumento
   }
   return <C.Provider value={ctx}>{children}</C.Provider>

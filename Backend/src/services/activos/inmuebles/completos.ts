@@ -11,6 +11,8 @@ import { entrenarModelo } from './lib/dominio/prediccion'
 import { hoy } from './lib/dominio/calendario'
 import type { Caso } from './lib/dominio/tipos'
 import { leerCasosPorId } from './persistencia'
+import { indiceDe, type DerivadosCaso } from './indice'
+import type { Diagnostico } from './lib/dominio/prioridad'
 import { acceso, coordina, esBanco, paraQuienPide, type Contexto } from './acceso'
 import { datosCoordinacion } from './coordinacion'
 
@@ -48,43 +50,55 @@ export const condicionVisibles = (ctx: Contexto): { sql: string, r: Record<strin
 
 const LOTE = 500
 
-// Casos completos que la persona puede ver. Con `codigos`, solo esos y los que comparten contrato
+// Casos que la persona puede ver, con sus indicadores y diagnóstico ya calculados en el servidor.
+// Sin `codigos`: todos los visibles, en versión ligera (sin la trazabilidad de la base salvo la última
+// gestión), desde el índice en memoria. Con `codigos`: solo esos y los que comparten contrato, completos
+// (para la ficha y para refrescar después de cada acción)
 export const casosCompletos = async (ctx: Contexto, codigosPedidos?: string[]) => {
   const vis = condicionVisibles(ctx)
-  if (!vis) return { hoy: hoy(), casos: [] as { caso: Caso, acceso: 'gestion' | 'consulta' }[] }
-  let filtro = ''
-  const r = { ...vis.r }
-  if (codigosPedidos) {
-    const codigos = [...new Set(codigosPedidos.map(c => c.trim().toUpperCase()).filter(Boolean))].slice(0, 500)
-    if (!codigos.length) return { hoy: hoy(), casos: [] }
-    r.codigos = codigos
-    filtro = ` AND c.id IN (
+  type Fila = { caso: Caso, acceso: 'gestion' | 'consulta', completo: boolean, derivados?: DerivadosCaso, diag?: Diagnostico }
+  if (!vis) return { hoy: hoy(), casos: [] as Fila[] }
+  const ix = await indiceDe(ctx.lineaId)
+  const casos: Fila[] = []
+  if (!codigosPedidos) {
+    for (const e of ix.entradas.values()) {
+      const nivel = acceso(ctx, e.caso)
+      if (nivel) casos.push({ caso: paraQuienPide(ctx, e.caso), acceso: nivel, completo: false, derivados: e.derivados, diag: e.diag })
+    }
+    casos.sort((a, b) => a.caso.codigo.localeCompare(b.caso.codigo, 'es', { numeric: true }))
+    return { hoy: ix.hoy, casos }
+  }
+  const codigos = [...new Set(codigosPedidos.map(c => c.trim().toUpperCase()).filter(Boolean))].slice(0, 500)
+  if (!codigos.length) return { hoy: hoy(), casos }
+  const r = { ...vis.r, codigos }
+  const ids = (await db.query<{ id: number }>(`
+    SELECT c.id FROM activos_casos c LEFT JOIN activos_actividades a ON a.id = c.actividad_id
+    WHERE ${vis.sql} AND c.id IN (
       SELECT k2.caso_id FROM activos_inm_contratos k2 WHERE k2.contrato_digitos IN (
         SELECT k.contrato_digitos FROM activos_inm_contratos k JOIN activos_casos x ON x.id = k.caso_id
         WHERE x.linea_id = :lineaId AND x.codigo IN (:codigos))
-      UNION SELECT x.id FROM activos_casos x WHERE x.linea_id = :lineaId AND x.codigo IN (:codigos))`
-  }
-  const ids = (await db.query<{ id: number }>(`
-    SELECT c.id FROM activos_casos c LEFT JOIN activos_actividades a ON a.id = c.actividad_id
-    WHERE ${vis.sql}${filtro} ORDER BY c.id`, { replacements: r, type: QueryTypes.SELECT })).map(x => x.id)
-  const casos: { caso: Caso, acceso: 'gestion' | 'consulta' }[] = []
+      UNION SELECT x.id FROM activos_casos x WHERE x.linea_id = :lineaId AND x.codigo IN (:codigos))
+    ORDER BY c.id`, { replacements: r, type: QueryTypes.SELECT })).map(x => x.id)
   for (let i = 0; i < ids.length; i += LOTE) {
     for (const caso of await leerCasosPorId(ids.slice(i, i + LOTE))) {
       const nivel = acceso(ctx, caso)
-      if (nivel) casos.push({ caso: paraQuienPide(ctx, caso), acceso: nivel })
+      const e = ix.porCodigo.get(caso.codigo)
+      if (nivel) casos.push({ caso: paraQuienPide(ctx, caso), acceso: nivel, completo: true, derivados: e?.derivados, diag: e?.diag })
     }
   }
-  return { hoy: hoy(), casos }
+  return { hoy: ix.hoy, casos }
 }
 
 // Normas y modelo de todos los casos de la línea. Se recalculan si cambió el día o algún caso
 // (la huella es el número de casos y su última modificación)
 let cache: { clave: string, valor: unknown } | null = null
 const aprendizaje = async (lineaId: number) => {
-  const [h] = await db.query<{ n: number, ultima: string | null }>(
-    `SELECT count(*)::int AS n, max(updated_at)::text AS ultima FROM activos_casos WHERE linea_id = :lineaId`,
+  const [h] = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM activos_casos WHERE linea_id = :lineaId`,
     { replacements: { lineaId }, type: QueryTypes.SELECT })
-  const clave = `${lineaId}|${hoy()}|${h?.n}|${h?.ultima}`
+  // Normas de duración y modelo cambian poco en el día: se recalculan al cambiar el día o el número de
+  // casos (antes también con cada gestión, y con la base real eran ~17 s cada vez)
+  const clave = `${lineaId}|${hoy()}|${h?.n}`
   if (cache?.clave === clave) return cache.valor
   // Solo el caso (recorrido, hitos, estado): gestiones y documentos no entran en estos cálculos
   const filas = await db.query<{ codigo: string, datos: Caso }>(
@@ -105,7 +119,8 @@ export const referencias = async (ctx: Contexto) => {
     ActivosInmAsignacionContrato.findAll({ attributes: ['contrato', 'analistaId', 'origen', 'regla', 'posicion', 'fecha', 'usuarioId', 'motivo'] }),
     coordina(ctx) ? ActivosInmAsignacionHistorial.findAll({ attributes: ['contrato', 'analistaId', 'origen', 'regla', 'posicion', 'fecha', 'usuarioId', 'motivo'], order: [['id', 'ASC']] }) : [],
     ActivosAusencias.findAll({ where: { lineaId: ctx.lineaId }, order: [['desde', 'DESC']], limit: 500 }),
-    aprendizaje(ctx.lineaId),
+    // Del índice en memoria (calculado una vez al día con todos los casos)
+    indiceDe(ctx.lineaId).then(ix => ({ normas: ix.normas, normasEtapa: ix.normasEtapa, modelo: ix.modelo })),
     datosCoordinacion(ctx.lineaId)
   ])
   return {

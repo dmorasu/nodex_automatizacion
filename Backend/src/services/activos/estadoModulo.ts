@@ -2,6 +2,8 @@ import colors from 'colors'
 import type { Request, Response, NextFunction } from 'express'
 import { moduloActivosEncendido } from './constantes'
 import { prepararModuloActivos } from '../../seeds/ajustesEsquemaActivos'
+import { lineaInmuebles } from './inmuebles/actividades'
+import { precalentarIndice } from './inmuebles/indice'
 
 // APAGADO: MODULO_ACTIVOS no es «si» · PREPARANDO: aún no termina el arranque (o falló un paso
 // anterior de connectDB) · LISTO · FALLO: falló su propia preparación (el motivo queda en `detalle`)
@@ -20,6 +22,8 @@ export const iniciarModuloActivos = async () => {
     await prepararModuloActivos()
     estado = 'LISTO'
     console.log(colors.magenta.bold('🏢 Gestión de Activos: módulo listo'))
+    // Índice de casos de Inmuebles en segundo plano: la primera persona que entra no espera a que se arme
+    lineaInmuebles().then(l => precalentarIndice(l.id)).catch(() => { /* el índice se arma en la primera consulta */ })
   } catch (error) {
     estado = 'FALLO'
     detalle = error instanceof Error ? error.message : String(error)

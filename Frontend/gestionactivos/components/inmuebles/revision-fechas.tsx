@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { descargarXlsx } from '@/lib/inmuebles/datos/excel';
 import { dudasPendientes, ORDEN_HITOS, type DecisionFecha } from '@/lib/inmuebles/datos/coherencia-fechas';
 import { ACT } from '@/lib/inmuebles/dominio/actividades';
@@ -84,6 +84,9 @@ export function RevisionFechas() {
 
 function FilaDuda({ fila, abierta, onAbrir, manual, onManual, onDecidir }: { fila: Fila; abierta: boolean; onAbrir: () => void; manual: string; onManual: (v: string) => void; onDecidir: (a: DecisionFecha['accion'], f?: string) => void }) {
   const { caso, duda: d } = fila;
+  // La trazabilidad completa del caso se pide al desplegarlo (la lista la trae sin ella)
+  const { asegurarCompleto } = useDatos();
+  useEffect(() => { if (abierta) void asegurarCompleto(caso.codigo); }, [abierta, caso.codigo, asegurarCompleto]);
   const linea = useMemo(() => {
     if (!abierta) return [];
     const hitos = ORDEN_HITOS.filter((h) => caso.hitos[h]).map((h) => ({ f: caso.hitos[h]!, t: caso.revisionFechas?.find((x) => x.hito === h)?.etiqueta ?? h, marcada: h === d.hito }));

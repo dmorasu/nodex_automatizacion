@@ -81,11 +81,16 @@ export const leerCasosPorId = async (ids: number[], transaction?: Transaction): 
     ActivosGestiones.findAll({ where: { casoId: { [Sq.in]: ids } }, attributes: ['casoId', 'datos'], order: [['id', 'ASC']], transaction }),
     ActivosDocumentos.findAll({ where: { casoId: { [Sq.in]: ids } }, attributes: ['casoId', 'datos'], order: [['id', 'ASC']], transaction })
   ])
+  // Agrupadas una sola vez (con filter por caso eran casos × gestiones vueltas: lento con la base real)
+  const gPor = new Map<number, Gestion[]>()
+  for (const g of gestiones) { const l = gPor.get(g.casoId) ?? []; l.push(g.datos as unknown as Gestion); gPor.set(g.casoId, l) }
+  const dPor = new Map<number, Documento[]>()
+  for (const d of documentos) { const l = dPor.get(d.casoId) ?? []; l.push(d.datos as unknown as Documento); dPor.set(d.casoId, l) }
   return filas.map(f => ({
     ...(f.datos as unknown as Caso),
     codigo: f.codigo,
-    gestiones: gestiones.filter(g => g.casoId === f.id).map(g => g.datos as unknown as Gestion),
-    documentos: documentos.filter(d => d.casoId === f.id).map(d => d.datos as unknown as Documento)
+    gestiones: gPor.get(f.id) ?? [],
+    documentos: dPor.get(f.id) ?? []
   }))
 }
 

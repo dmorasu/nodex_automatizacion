@@ -49,8 +49,10 @@ const conGestion = (abrir: boolean) => {
 const tituloGestion = (act: string) => (act === LLAMADA ? 'Registrar la llamada agendada' : act === LLAMAR ? 'Registrar llamada' : act === AGENDAR ? 'Agendar llamada' : act ? `Pasar a ${ACT[act]?.nombre ?? act}` : 'Registrar gestión');
 
 export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }: { codigo: string; modo?: Modo; modoCola?: boolean; tabInicial?: string | null }) {
-  const { porCodigo, derivados, casos, usuario, diag, cola, acceso, esContingencia, modo: modoApp, tieneCoordinacion } = useDatos();
+  const { porCodigo, derivados, casos, usuario, diag, cola, acceso, esContingencia, modo: modoApp, tieneCoordinacion, asegurarCompleto } = useDatos();
   const caso = porCodigo.get(codigo);
+  // La lista trae el caso sin la trazabilidad de la base: al abrir la ficha se pide completo
+  useEffect(() => { if (codigo) void asegurarCompleto(codigo); }, [codigo, asegurarCompleto]);
   type TabFicha = 'resumen' | 'historial' | 'docs' | 'tg' | 'rel';
   // Enlaces viejos: «traza» y «notif» quedaron en Historial; «datos» se edita desde Resumen
   const inicial = (tabInicial === 'traza' || tabInicial === 'notif' ? 'historial' : ['historial', 'docs', 'tg', 'rel'].includes(tabInicial ?? '') ? tabInicial : 'resumen') as TabFicha;

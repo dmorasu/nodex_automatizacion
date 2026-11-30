@@ -950,6 +950,7 @@ Reemplaza la búsqueda "de cualquier usuario" del 2026-10-15 (commit `c6f1bee8`)
 - **Sin cambios de base nuevos.** Ojo: el backend del Mac (4100) también usa `nodex_do` con el módulo encendido; con los dos prendidos los recordatorios correrían dos veces.
 - **Puertos y Redis:** ver «Mapa del servidor». DNS de los dos dominios creado por el usuario el 2026-11-30.
 - **Instalado el 2026-11-30** (commit `ad6e164f`; respaldo `/tmp/nodex_do_antes_20261130_0919.dump`): los seis `pruebas-*` en línea, log con «Conexion Exitosa», «Gestión de Activos: módulo listo» y «MODO ENSAYO»; Nginx `nodex-activos` y certificado de Let's Encrypt para los dos dominios (vence 2027-02-28, se renueva solo). `pm2 save` hecho.
+- **Casos de prueba borrados de `nodex_do` (2026-11-30, pedido del usuario):** los 60 casos sintéticos (COD880001–COD880060, contratos 9788…, cargues 11, 12 y 15) con sus gestiones, documentos, correos, contratos, PRG, reparto y consultas del portal. Se conservan perfiles, líneas, configuración, catálogos y auditoría. Los 3 archivos de esos documentos siguen en Azure (recursos de desarrollo), sin registro que los use.
 - **Falta:** que el usuario pruebe por perfil en https://gestionactivos.nodexgpa.com (guía, paso 8).
 
 ### Gestión de Activos: cambios del 2026-11-23 (rama `activos/base`, sin commit)

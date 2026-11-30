@@ -1,10 +1,6 @@
-import Link from "next/link"
-import { ArrowUpRight, Clock3 } from "lucide-react"
 import { requiereAcceso } from "@/src/auth/dal"
-import { NOMBRES_PERFIL_GENERAL, NOMBRES_PERFIL_LINEA } from "@/src/auth/permisos"
-import { aspectoDeLinea } from "@/components/ui/iconosLinea"
-import IconoLinea from "@/components/ui/IconoLinea"
-import type { PerfilLinea } from "@/src/schemas"
+import { NOMBRES_PERFIL_GENERAL } from "@/src/auth/permisos"
+import PortadaLineas from "@/components/inicio/PortadaLineas"
 
 // Componente de servidor: aquí sí se puede usar toLocale (no hay hidratación)
 const saludo = () => {
@@ -16,6 +12,12 @@ export default async function InicioPage() {
   const sesion = await requiereAcceso()
   const hoy = new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", weekday: "long", day: "numeric", month: "long" })
   const primerNombre = sesion.nombreUsuario.split(" ")[0]
+  const { lineas } = sesion
+  const cifras = [
+    { nombre: "Activas", valor: lineas.filter(l => l.estado === "ACTIVA").length },
+    { nombre: "Inmuebles", valor: lineas.filter(l => l.flujo !== "VEHICULOS").length },
+    { nombre: "Vehículos", valor: lineas.filter(l => l.flujo !== "INMUEBLES").length }
+  ]
 
   return (
     <div className="space-y-8">
@@ -25,7 +27,8 @@ export default async function InicioPage() {
         <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-teal-200/20 blur-3xl" aria-hidden="true" />
 
-        <div className="relative">
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div>
           <p className="text-xs font-medium capitalize text-cyan-50/80">{hoy}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{saludo()}, {primerNombre}</h1>
 
@@ -39,61 +42,21 @@ export default async function InicioPage() {
             </div>
           )}
         </div>
-      </section>
 
-      {/* LÍNEAS DE NEGOCIO */}
-      <section>
-        <h2 className="mb-4 text-sm font-semibold text-slate-700">Líneas de negocio</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {sesion.lineas.map((linea, i) => {
-            const { fondo, sombra, borde, halo } = aspectoDeLinea(linea.orden)
-            const activa = linea.estado === "ACTIVA"
-            const retraso = { animationDelay: `${80 + i * 60}ms` }
-
-            const contenido = (
-              <>
-                {activa && <span className={`pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-0 blur-2xl transition duration-500 group-hover:opacity-30 ${halo}`} aria-hidden="true" />}
-
-                <div className="relative flex items-start justify-between">
-                  <span className={`flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg transition duration-300 ${activa ? `group-hover:-rotate-6 group-hover:scale-110 ${fondo} ${sombra}` : "from-slate-300 to-slate-400 shadow-slate-300/30"}`}>
-                    <IconoLinea icono={linea.icono} size={22} />
-                  </span>
-                  {activa
-                    ? <ArrowUpRight size={18} className="text-slate-300 transition duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-slate-600" />
-                    : <span className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500"><Clock3 size={11} />Próximamente</span>}
-                </div>
-
-                <h3 className={`relative mt-4 text-base font-semibold ${activa ? "text-slate-800" : "text-slate-400"}`}>{linea.nombre}</h3>
-
-                {linea.perfiles.length > 0 && (
-                  <div className="relative mt-3 flex flex-wrap gap-1.5">
-                    {linea.perfiles.map(perfil => (
-                      <span key={perfil} className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activa ? "border-cyan-100 bg-cyan-50 text-cyan-700" : "border-slate-200 bg-slate-50 text-slate-400"}`}>
-                        {NOMBRES_PERFIL_LINEA[perfil as PerfilLinea] ?? perfil}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </>
-            )
-
-            return activa ? (
-              <Link
-                key={linea.id}
-                href={`/lineas/${linea.codigo.toLowerCase()}`}
-                style={retraso}
-                className={`aparecer group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${borde}`}
-              >
-                {contenido}
-              </Link>
-            ) : (
-              <div key={linea.id} style={retraso} aria-disabled="true" className="aparecer relative overflow-hidden rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-5">
-                {contenido}
-              </div>
-            )
-          })}
+        {/* Cifras de las líneas que ve la persona */}
+        <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+          {cifras.map(c => (
+            <div key={c.nombre} className="rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 backdrop-blur sm:min-w-[104px] sm:px-4">
+              <dt className="text-[10px] font-medium uppercase tracking-wide text-cyan-50/80">{c.nombre}</dt>
+              <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{c.valor}</dd>
+            </div>
+          ))}
+        </dl>
         </div>
       </section>
+
+      {/* LÍNEAS DE NEGOCIO: separadas en Inmuebles y Vehículos (componente de cliente por el filtro) */}
+      <PortadaLineas lineas={sesion.lineas} />
 
     </div>
   )

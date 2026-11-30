@@ -17,7 +17,8 @@ const quien = (q: string) => (q === 'LOCATARIO' ? 'Locatario (portal)' : EQUIPO_
 // quién lo descargó. Los documentos de la base o sin archivo no tienen enlace
 export const urlArchivo = (codigo: string, doc: Documento, descargar = false) => `/api/backend/activos/inmuebles/casos/${encodeURIComponent(codigo)}/documentos/${encodeURIComponent(doc.id)}/archivo${descargar ? '?descargar=1' : ''}`;
 export function EnlacesArchivo({ doc, codigo }: { doc: Documento; codigo: string }) {
-  if (!doc.archivoKey?.startsWith('azure:')) return <span className="text-[11px] text-tinta-tenue">Sin archivo</span>;
+  // «activos:» = recurso compartido de Activos; «azure:» = el de Trámites (documentos anteriores al 2026-11-23)
+  if (!/^(activos|azure):/.test(doc.archivoKey ?? '')) return <span className="text-[11px] text-tinta-tenue">Sin archivo</span>;
   return <span className="inline-flex items-center gap-2"><a href={urlArchivo(codigo, doc)} target="_blank" rel="noreferrer" className="font-medium text-primario hover:underline">Previsualizar</a><a href={urlArchivo(codigo, doc, true)} className="font-medium text-primario hover:underline">Descargar</a></span>;
 }
 
@@ -101,7 +102,7 @@ function CargarMercurio({ caso, editable }: { caso: Caso; editable: boolean }) {
     } finally { setOcupado(false); }
   };
   return <div className="rounded-lg border border-primario/30 bg-primario-suave/30 p-4">
-    <div className="flex flex-wrap items-center gap-3"><div className="min-w-0 flex-1"><div className="font-semibold">1. Documentos aportados por Banco</div><p className="mt-0.5 text-xs text-tinta-suave">Anexa de una vez lo que descargaste de Mercurio, clasifica cada archivo y guarda al final. No bloquea la llamada al locatario.</p></div>
+    <div className="flex flex-wrap items-center gap-3"><div className="min-w-0 flex-1"><div className="font-semibold">1. Documentos aportados por Banco</div></div>
       {editable && <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primario px-3 py-2 text-sm font-semibold text-white"><Icon n="upload" className="h-4 w-4" />Anexar archivos<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="hidden" disabled={ocupado} onChange={(e) => { agregar(Array.from(e.target.files ?? [])); e.target.value = ''; }} /></label>}
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs"><span className="font-medium">¿Aplica cesión?</span><select disabled={!editable} value={cesion} onChange={(e) => setCesion(e.target.value as 'PENDIENTE' | 'NO' | 'SI')} className="rounded-md border border-borde bg-white px-2 py-1"><option value="PENDIENTE">Por confirmar</option><option value="NO">No aplica</option><option value="SI">Sí, aplica</option></select></div>
@@ -150,7 +151,6 @@ export function ResultadoPre({ p, compacto }: { p: Prerevision; compacto?: boole
     <div className={cx('rounded-lg border p-2.5 text-xs', p.resultado === 'PRE-APROBADO' ? 'border-green-200 bg-green-50/50' : p.resultado === 'DEVUELTO' ? 'border-red-200 bg-red-50/50' : 'border-amber-200 bg-amber-50/50')}>
       <div className="flex flex-wrap items-center gap-2"><PildoraPre p={p} /><span className="text-tinta-suave">{p.motivo}</span></div>
       {lista.length > 0 && <ul className="mt-1.5 space-y-0.5">{lista.map((h) => <li key={h.criterio} className={h.ok ? 'text-green-800' : h.tipo === 'objetivo' ? 'text-red-700' : 'text-amber-800'}>{h.ok ? '✓' : '✗'} <b className="font-medium">{h.criterio}:</b> {h.detalle}</li>)}</ul>}
-      {p.lectura === 'SIMULADA' && <div className="mt-1 text-[10.5px] text-tinta-tenue">Versión de pruebas: la lectura del documento es simulada. En producción la hace el servicio de lectura de documentos en el servidor.</div>}
     </div>
   );
 }
@@ -261,7 +261,6 @@ export function RepositorioCaso({ caso, editable }: { caso: Caso; editable: bool
           <div className="bg-fondo px-4 py-2 text-sm font-semibold">Documentos aportados por locatario <span className="font-normal text-tinta-tenue">· {delCliente.filter((t) => ultimoDoc(caso, t.id)).length} de {delCliente.length} recibidos</span></div>
           <div className="divide-y divide-borde-suave">{delCliente.map((t) => <FilaDocumento key={t.id} caso={caso} t={t} editable={editable} />)}</div>
         </div>
-        <p className="text-xs text-tinta-tenue">PDF, JPG o PNG hasta 10 MB. Cada carga queda como una versión y pasa por la pre-revisión automática.</p>
       </div>
     );
   }
@@ -295,7 +294,6 @@ export function RepositorioCaso({ caso, editable }: { caso: Caso; editable: bool
           </div>
         );
       })}
-      <p className="text-xs text-tinta-tenue">PDF, JPG o PNG hasta 10 MB. Cada carga queda como una versión; en producción el archivo se guarda en SharePoint y solo se descarga desde la plataforma.</p>
     </div>
   );
 }

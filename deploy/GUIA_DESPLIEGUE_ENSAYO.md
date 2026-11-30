@@ -282,6 +282,11 @@ Todo como `root` (`sudo -i`). La producción 4.5 no se toca.
 
 ### Variables por versión
 
+**Gestión de Activos: 21 líneas por flujo, documentos en su propio recurso de Azure y documentos del trámite sin copia (2026-11-23, rama `activos/base`)** — cambian el backend y Nodex Gestión de Activos (solo con `MODULO_ACTIVOS=si`): compilar los dos y reiniciar `nodex-api` y la app de Activos.
+- **Variable nueva:** `ACTIVOS_AZURE_SHARE=gestionactivos` en `Backend/.env` (en desarrollo, `gestionactivos-dev`). Recurso compartido propio para los documentos de los casos, en la misma cuenta de Azure (`AZURE_STORAGE_CONNECTION_STRING`); el backend lo crea en la primera subida. Sin la variable los documentos siguen en `AZURE_FILE_SHARE_NAME`, dentro de `activos/`, como antes. Carpetas: `<flujo>/<código de la línea>/<contrato>/` (ej. `inmuebles/finalizaciones-leasing-inmuebles/123456/`). Los documentos cargados antes siguen donde están y se abren igual.
+- **Cambio de base (lo hace el arranque, idempotente, solo agrega):** antes de `sync()`, `activos_lineas.flujo VARCHAR(20)`; después, `sembrarLineas` crea las 13 líneas que faltan (21 en total) y, una sola vez, renombra y reordena las 8 anteriores si conservan nombre y orden de entonces (FINALIZACIONES_LEASING_INMUEBLES → «Finalizaciones Leasing Día a Día»; los códigos no cambian).
+- **Revisar después de arrancar:** `SELECT codigo, nombre, flujo, orden FROM activos_lineas ORDER BY orden;` (21 filas, ninguna sin flujo) y subir un documento a un caso: debe quedar en el recurso `gestionactivos`.
+
 **Trámites: desactivar tipos de trámite en Catálogos (2026-11-18)** — cambian el backend y Nodex Trámites: compilar los dos y reiniciar `nodex-api` y `nodex-tramites`.
 - **Sin variables.** **Cambio de base (lo hace el arranque, idempotente, solo agrega):** antes de `sync()`, `ajustarEsquemaTramites` → `tiposDeTramiteActivos` agrega `"Tramites"."activo" BOOLEAN NOT NULL DEFAULT true` (todos los tipos quedan activos).
 - **Revisar después de arrancar:** `SELECT COUNT(*) FILTER (WHERE activo) AS activos, COUNT(*) AS total FROM "Tramites";` (los dos iguales).

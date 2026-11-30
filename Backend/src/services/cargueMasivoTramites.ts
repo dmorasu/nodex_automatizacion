@@ -14,7 +14,7 @@ import Terceros from '../models/gastos/terceros'
 import { crearGastoEnTransaccion, validarGasto, type DatosGasto } from './gastos/solicitudesGasto'
 import { ErrorGastos } from './gastos/errores'
 import { TIPOS_BOLSA } from './gastos/constantes'
-import { ubicarEnSegundoPlano } from './mensajeria/ubicacion'
+import { ubicarEnSegundoPlano, ubicarManual } from './mensajeria/ubicacion'
 import { anotarDependenciaAlCrear, enviosRelacionables, type EnvioRelacionable } from './dependenciaEnvio'
 import { MAXIMO_PLACAS, separarPlacas, textoDePlacas } from './placasTramite'
 
@@ -59,6 +59,9 @@ export type FilaCargue = {
   dependeEnvio?: boolean | string | null
   envioTramiteId?: number | string | null
   gasto?: GastoDeFila | null
+  // Lugar exacto elegido en Google al escribir la dirección (Gestión de Activos, como el formulario de
+  // Trámites): se guarda tal cual en vez de ubicar la dirección en segundo plano
+  ubicacion?: { latitud: number, longitud: number } | null
 }
 
 export type ResultadoFila = {
@@ -336,7 +339,7 @@ export const crearCargue = async (filas: FilaCargue[], usuarioId: number, transa
   }
 
   const guardar = async (transaction: Transaction) => {
-    const lista: { fila: number, tramiteId: number, gastoId: number | null, gastoCodigo: string | null, dependeEnvio: boolean, envioTramiteId: number | null }[] = []
+    const lista: { fila: number, tramiteId: number, gastoId: number | null, gastoCodigo: string | null, dependeEnvio: boolean, envioTramiteId: number | null, ubicacion: FilaCargue['ubicacion'] }[] = []
     for (const [i, fila] of filas.entries()) {
       const cliente = validacion.filas[i].cliente!
       const dependeEnvio = dependeDeEnvio(fila)
@@ -362,7 +365,7 @@ export const crearCargue = async (filas: FilaCargue[], usuarioId: number, transa
 
       let gasto = null
       if (fila.gasto) gasto = await crearGastoEnTransaccion(datosGasto(fila, tramite.operacionesId, tramite.id), usuarioId, transaction)
-      lista.push({ fila: i + 1, tramiteId: tramite.id, gastoId: gasto?.id ?? null, gastoCodigo: gasto?.codigo ?? null, dependeEnvio, envioTramiteId })
+      lista.push({ fila: i + 1, tramiteId: tramite.id, gastoId: gasto?.id ?? null, gastoCodigo: gasto?.codigo ?? null, dependeEnvio, envioTramiteId, ubicacion: fila.ubicacion ?? null })
     }
     return lista
   }
@@ -374,7 +377,13 @@ export const crearCargue = async (filas: FilaCargue[], usuarioId: number, transa
       if (c.dependeEnvio) await anotarDependenciaAlCrear(c.tramiteId, c.envioTramiteId)
     }
     // Después de guardar: ubicar las direcciones para las rutas de mensajeros (en segundo plano)
-    creados.forEach(c => ubicarEnSegundoPlano(c.tramiteId))
+    // (si se eligió el lugar en Google, ese punto; si falla, se ubica la dirección como siempre)
+    for (const c of creados) {
+      const u = c.ubicacion
+      if (u && Number.isFinite(u.latitud) && Number.isFinite(u.longitud)) {
+        await ubicarManual(c.tramiteId, u, 'GOOGLE').catch(() => ubicarEnSegundoPlano(c.tramiteId))
+      } else ubicarEnSegundoPlano(c.tramiteId)
+    }
   }
 
   if (transaccionExterna) {

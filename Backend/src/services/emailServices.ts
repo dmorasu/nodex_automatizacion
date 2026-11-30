@@ -1,11 +1,12 @@
 import sgMail from '@sendgrid/mail'
 import { correoEnsayo, modoEnsayo } from '../utils/modoEnsayo'
-import { obtenerArchivo } from './azureFileStorage'
+import { obtenerArchivo, type Almacen } from './azureFileStorage'
 
 sgMail.setApiKey(process.env.SENDGRID_API_KEY!)
 
-// Archivo de Azure File Share que va adjunto al correo (en la cola solo viaja la ruta)
-export type AdjuntoCorreo = { rutaDirectorio: string, nombreArchivo: string, nombre: string, tipo: string }
+// Archivo de Azure File Share que va adjunto al correo (en la cola solo viaja la ruta).
+// almacen: de qué recurso compartido sale (los documentos de los casos de Activos van en el suyo)
+export type AdjuntoCorreo = { rutaDirectorio: string, nombreArchivo: string, nombre: string, tipo: string, almacen?: Almacen }
 
 // Los XML de la DIAN suelen llegar sin tipo o como text/xml: se adjuntan como application/xml
 const tipoAdjunto = (adjunto: AdjuntoCorreo) =>
@@ -15,7 +16,7 @@ const tipoAdjunto = (adjunto: AdjuntoCorreo) =>
 export const descargarAdjuntos = async (adjuntos?: AdjuntoCorreo[]) => {
   if (!adjuntos?.length) return undefined
   return Promise.all(adjuntos.map(async adjunto => ({
-    content: (await obtenerArchivo(adjunto.rutaDirectorio, adjunto.nombreArchivo)).toString('base64'),
+    content: (await obtenerArchivo(adjunto.rutaDirectorio, adjunto.nombreArchivo, adjunto.almacen)).toString('base64'),
     filename: adjunto.nombre,
     type: tipoAdjunto(adjunto),
     disposition: 'attachment'

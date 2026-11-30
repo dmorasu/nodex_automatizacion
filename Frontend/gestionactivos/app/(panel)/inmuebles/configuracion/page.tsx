@@ -6,8 +6,8 @@ import { CargueInicial } from '@/components/inmuebles/cargue-inicial';
 import { Encabezado } from '@/components/inmuebles/shell';
 import { avisar, Boton, Campo, cx, Entrada, Icon, Modal, Pestanas, Pildora, Selector, Tarjeta, Vacio } from '@/components/inmuebles/ui';
 import { Asignaciones, Catalogos, Parametros, Plantillas } from '@/components/inmuebles/config-editores';
-import { ACT, ACTIVIDADES, ETAPA_CORTA } from '@/lib/inmuebles/dominio/actividades';
-import { esElegible, REGLA_REPARTO } from '@/lib/inmuebles/dominio/asignacion';
+import { ACT, ETAPA_CORTA } from '@/lib/inmuebles/dominio/actividades';
+import { esElegible } from '@/lib/inmuebles/dominio/asignacion';
 import { logroDe, metaDe, METRICA, sugerirMeta } from '@/lib/inmuebles/dominio/metas';
 import { fmt } from '@/lib/inmuebles/dominio/calendario';
 import type { Grupo, Horario, Usuario } from '@/lib/inmuebles/dominio/tipos';
@@ -263,7 +263,7 @@ function Equipos() {
       </Modal>
       <Modal abierto={!!retirar} onCerrar={() => setRetirar(null)} titulo={`Retirar a ${nombreUsuario(retirar)}`} pie={<><Boton v="secundario" onClick={() => setRetirar(null)}>Cancelar</Boton><Boton v="peligro" disabled={!motivoR.trim()} onClick={async () => { if (!(await retirarDeEquipo(retirar!, motivoR.trim()))) return; avisar(`${nombreUsuario(retirar)} sale del equipo. Su historial se conserva.`); setRetirar(null); }}>Retirar</Boton></>}>
         <div className="space-y-3">
-          <p className="text-xs text-tinta-suave">Deja de recibir casos nuevos. Sus <b>{retirar ? activos(retirar) : 0} casos activos</b> siguen a su nombre hasta que los reasignes (con «Reasignar» en la ficha del caso); su trazabilidad no se borra.</p>
+          <p className="text-xs text-tinta-suave">Sus <b>{retirar ? activos(retirar) : 0} casos activos</b> siguen a su nombre hasta que los reasignes.</p>
           <Campo etiqueta="Motivo" req><Entrada value={motivoR} onChange={(e) => setMotivoR(e.target.value)} placeholder="Ej.: cambio de proceso" /></Campo>
         </div>
       </Modal>
@@ -347,15 +347,12 @@ function AsignacionContratos() {
   const lista = (t ? asignaciones.historial.filter((r) => r.contrato.includes(t)) : asignaciones.historial).slice().reverse().slice(0, 200);
   return (
     <div className="space-y-5">
-      <Tarjeta titulo="Reparto por contrato · etapa de contacto" sub={`Cada contrato queda con una sola analista. Se conserva la distribución anterior (corte ${fmt(REGLA_REPARTO.corteHistorico)}); los contratos nuevos se alternan por posición; los ajustes manuales quedan con quién, cuándo y por qué.`}>
+      <Tarjeta titulo="Reparto por contrato · etapa de contacto">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {equipo.map((u) => {
             const r = actuales.filter((x) => x.analistaId === u.id);
             return <div key={u.id} className="rounded-lg bg-fondo p-3"><div className="text-xs font-medium">{u.nombre}{!u.activo && <span className="ml-1 text-xs text-tinta-tenue">(retirada)</span>}</div><div className="text-2xl font-semibold tabular-nums">{r.length}</div><div className="text-xs text-tinta-suave">contratos · {(['HISTORICO', 'AUTOMATICA', 'MANUAL'] as const).map((o) => `${r.filter((x) => x.origen === o).length} ${ORIGEN[o].toLowerCase()}`).join(' · ')}</div></div>;
           })}
-        </div>
-        <div className="mt-4 rounded-lg border border-borde p-3 text-xs leading-relaxed text-tinta-suave">
-          <b className="text-tinta">Alcance de la regla:</b> estados {REGLA_REPARTO.estados.join(', ')}; actividades {REGLA_REPARTO.actividades.map((a) => ACTIVIDADES.find((x) => x.id === a)?.nombre).join(', ')}; y en Escrituración, «Seguimiento entrega minuta - Actualización Docs y/o Paz y Salvos». Sin actividad o con Mutación catastral finalizada no se asigna por esta regla.
         </div>
       </Tarjeta>
       <Tarjeta titulo="Historial de asignaciones" acciones={<div className="relative w-56"><Icon n="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-tenue" /><Entrada value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar contrato" className="pl-9" inputMode="numeric" /></div>} cuerpo="p-0">
@@ -370,7 +367,7 @@ function AsignacionContratos() {
       {cambiar && (
         <Modal abierto onCerrar={() => setCambiar(null)} titulo={`Cambiar analista · contrato ${cambiar.contrato}`} pie={<><Boton v="secundario" onClick={() => setCambiar(null)}>Cancelar</Boton><Boton icono="check" onClick={guardarCambio}>Guardar</Boton></>}>
           <div className="space-y-3">
-            <p className="text-xs text-tinta-suave">Hoy lo tiene <b>{nombreUsuario(cambiar.analistaId)}</b>. Pasan todos los PRG del contrato que estén dentro de la regla de reparto; lo gestionado antes queda a nombre de quien lo hizo.</p>
+            <p className="text-xs text-tinta-suave">Hoy lo tiene <b>{nombreUsuario(cambiar.analistaId)}</b>.</p>
             <Campo etiqueta="Nueva analista" req><Selector value={cambiar.nuevoId} onChange={(e) => setCambiar({ ...cambiar, nuevoId: e.target.value })}><option value="">Elegir…</option>{usuarios.filter((u) => u.activo && u.grupo === 'CONTACTO' && u.id !== cambiar.analistaId).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}</Selector></Campo>
             <Campo etiqueta="Motivo" req><Entrada value={cambiar.motivo} onChange={(e) => setCambiar({ ...cambiar, motivo: e.target.value })} placeholder="Ej.: redistribución de carga" /></Campo>
           </div>

@@ -50,7 +50,7 @@ const anexoDelCaso = (caso: Caso, nombre: string): AdjuntoNotificacion | null =>
     doc = tipo ? ultimoDoc(caso, tipo) : undefined
   }
   const archivo = doc ? archivoDeDocumento(doc) : null
-  return archivo ? { rutaDirectorio: archivo.rutaDirectorio, nombreArchivo: archivo.nombreAzure, nombre: doc!.nombreArchivo, tipo: archivo.tipoMime } : null
+  return archivo ? { rutaDirectorio: archivo.rutaDirectorio, nombreArchivo: archivo.nombreAzure, nombre: doc!.nombreArchivo, tipo: archivo.tipoMime, almacen: archivo.almacen } : null
 }
 
 type Correo = { para: string[], cc: string[], asunto: string, cuerpo: string, plantilla: string | null, adjuntos: AdjuntoNotificacion[], faltan: string[] }

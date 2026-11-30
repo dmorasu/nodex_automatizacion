@@ -1,4 +1,4 @@
-import { Building2, Car, FileSignature, HandCoins, Home, Landmark, Store, Truck, type LucideIcon } from "lucide-react"
+import { BadgeDollarSign, Briefcase, Building2, Car, ClipboardCheck, FileSignature, Gavel, HandCoins, Home, KeyRound, Landmark, Layers, Receipt, Scale, ShieldCheck, Sparkles, Store, Truck, Users, Wrench, type LucideIcon } from "lucide-react"
 
 // Ícono de cada línea: la línea guarda el nombre (activos_lineas.icono), aquí se traduce
 export const ICONOS_LINEA: Record<string, LucideIcon> = {
@@ -9,8 +9,29 @@ export const ICONOS_LINEA: Record<string, LucideIcon> = {
   home: Home,
   truck: Truck,
   "file-signature": FileSignature,
-  landmark: Landmark
+  landmark: Landmark,
+  // 2026-11-23 · Catálogo de 21 líneas
+  "shield-check": ShieldCheck,
+  layers: Layers,
+  wrench: Wrench,
+  sparkles: Sparkles,
+  "badge-dollar": BadgeDollarSign,
+  "clipboard-check": ClipboardCheck,
+  scale: Scale,
+  key: KeyRound,
+  briefcase: Briefcase,
+  gavel: Gavel,
+  receipt: Receipt,
+  users: Users
 }
+
+// Aspecto por flujo (portada, 2026-11-23): Inmuebles en el turquesa de la app, Vehículos en índigo y las
+// que atienden los dos en ámbar. Clases completas para que Tailwind las genere
+export const ASPECTO_FLUJO = {
+  INMUEBLES: { fondo: "from-teal-400 to-cyan-600", sombra: "shadow-cyan-500/30", borde: "hover:border-cyan-300", halo: "bg-cyan-400", suave: "bg-cyan-50 text-cyan-700", punto: "bg-cyan-500" },
+  VEHICULOS: { fondo: "from-indigo-400 to-violet-600", sombra: "shadow-indigo-500/30", borde: "hover:border-indigo-300", halo: "bg-indigo-400", suave: "bg-indigo-50 text-indigo-700", punto: "bg-indigo-500" },
+  AMBOS: { fondo: "from-amber-400 to-orange-500", sombra: "shadow-orange-500/30", borde: "hover:border-amber-300", halo: "bg-amber-400", suave: "bg-amber-50 text-amber-700", punto: "bg-amber-500" }
+} as const
 
 // Colores de las tarjetas, en orden de la línea. Las clases van completas (Tailwind solo genera
 // las que lee literalmente); la primera es el turquesa de la app

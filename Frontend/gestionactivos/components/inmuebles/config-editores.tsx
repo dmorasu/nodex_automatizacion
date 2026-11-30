@@ -91,7 +91,6 @@ function ModalActividad({ id, onCerrar }: { id: string | null; onCerrar: () => v
           <Campo etiqueta="Ubicarla después de"><Selector value={f.despuesDe} onChange={(e) => set('despuesDe', e.target.value)}>{ordenadas.map((x) => <option key={x.id} value={x.id}>{x.nombre} ({x.etapa})</option>)}</Selector></Campo>
           <Campo etiqueta="Lo que ve el locatario en el portal" ayuda="Vacío: «Nuestro equipo está revisando tu trámite». Se puede cambiar en Catálogos."><Area value={f.portal} onChange={(e) => set('portal', e.target.value)} /></Campo>
         </>}
-        <p className="rounded-lg bg-fondo p-2.5 text-xs text-tinta-suave">Esto cambia la plataforma y sus informes. En Bizagi el cambio se hace aparte, en Bizagi.</p>
       </div>
     </Modal>
   );
@@ -139,7 +138,6 @@ export function Asignaciones() {
           </tbody>
         </table>
       </div>
-      <p className="border-t border-borde-suave px-4 py-3 text-xs text-tinta-suave">Contacto: cada contrato queda con una sola analista (se conserva la distribución anterior; los contratos nuevos se alternan por posición). Ver «Asignación por contrato». Jurídico: se reparte entre las abogadas según la carga. La coordinación puede reasignar en cualquier momento.</p>
       <HistorialConfig area="asignaciones" />
       {editar && <ModalActividad id={editar === 'nueva' ? null : editar} onCerrar={() => setEditar(null)} />}
     </Tarjeta>
@@ -340,7 +338,6 @@ function EditorPlantilla({ id, onCerrar }: { id: IdPlantilla; onCerrar: () => vo
         </div>
         <div>
           <div className="mb-1 text-xs font-medium text-tinta-suave">Datos que se llenan solos</div>
-          <p className="mb-2 text-[11px] text-tinta-tenue">Ubica el cursor en el correo y elige el dato. Se llena con la información de cada caso; no lo escribas a mano.</p>
           <ul className="max-h-[470px] space-y-1 overflow-auto">{CAMPOS_PLANTILLA.map((c) => <li key={c.campo}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insertar(c.campo)} className="w-full rounded-md border border-borde px-2 py-1 text-left text-xs hover:border-primario hover:bg-primario-suave/40"><b className="block">{c.nombre}</b><span className="text-[11px] text-tinta-tenue">{c.origen}</span></button></li>)}</ul>
         </div>
       </div>
@@ -373,7 +370,6 @@ export function Plantillas() {
       <div className="min-w-0 space-y-5">
         <Tarjeta titulo={`${id.replace('P', 'Plantilla ')} · ${PLANTILLAS[id].nombre}`} sub={cuando(id).join(' · ') || PLANTILLAS[id].cuando} acciones={!editando && <div className="flex flex-wrap items-center gap-2">{caso && <Selector value={caso.codigo} onChange={(e) => setCod(e.target.value)} className="w-64" aria-label="Caso de ejemplo">{ejemplos.map((c) => <option key={c.codigo} value={c.codigo}>Ejemplo: contrato {c.contratos[0]} · {c.locatario}</option>)}</Selector>}<Boton icono="edit" onClick={() => setEditando(true)}>Editar plantilla</Boton></div>}>
           {editando ? <EditorPlantilla key={id} id={id} onCerrar={() => setEditando(false)} /> : caso ? <VistaCorreo correo={correoDe(id, caso)} caso={caso} /> : <p className="text-xs text-tinta-suave">Cuando haya casos cargados con correo verás aquí la vista previa. Ya puedes editar la plantilla.</p>}
-          {!editando && <p className="mt-3 text-xs text-tinta-tenue">Notaría, protocolista, teléfono y correo de la notaría se toman de la base (columnas Y, AD, AC y AB) o de la ficha del caso. Cada envío queda en la línea de tiempo y en la pestaña Notificaciones del caso.</p>}
         </Tarjeta>
         <div className="overflow-hidden rounded-xl border border-borde bg-white empty:hidden"><HistorialConfig area="plantillas" /></div>
       </div>

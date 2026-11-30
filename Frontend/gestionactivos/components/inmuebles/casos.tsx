@@ -2,7 +2,7 @@
 import { tiempoEnMutacion } from '@/lib/inmuebles/dominio/parametros';
 import { flujoDe, FLUJOS_ASIGNACION } from '@/lib/inmuebles/dominio/actividades';
 import Link from 'next/link';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ACT, ACTIVIDADES, ETAPAS, ETAPA_CORTA, RESPONSABLES, RESPONSABLE_NOMBRE, etapaBizagi } from '@/lib/inmuebles/dominio/actividades';
 import { aDia, fmt } from '@/lib/inmuebles/dominio/calendario';
 import { prgActual } from '@/lib/inmuebles/dominio/motor';
@@ -187,6 +187,19 @@ export function TablaCasos({ casos, columnas, seleccion, onSeleccion, porPagina 
   const porContrato = useMemo(() => { const m = new Map<string, Caso[]>(); for (const c of todos) if (requiereSeguimiento(c) && c.contratos[0]) m.set(c.contratos[0], [...(m.get(c.contratos[0]) ?? []), c]); return m; }, [todos]);
   const [orden, setOrden] = useState<{ id: ColId; asc: boolean }>({ id: ordenInicial, asc: true });
   const [pag, setPag] = useState(0);
+  const [abierto, setAbierto] = useState<string | null>(null);
+  // La tabla suele ser más ancha que la pantalla (desplazamiento horizontal): el detalle abierto se queda
+  // pegado a la izquierda con el ancho visible para que no se corte.
+  const refScroll = useRef<HTMLDivElement>(null);
+  const [anchoVisible, setAnchoVisible] = useState<number | null>(null);
+  const sinCasos = casos.length === 0;
+  useEffect(() => {
+    const el = refScroll.current;
+    if (!el) return;
+    const obs = new ResizeObserver(() => setAnchoVisible(el.clientWidth));
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [sinCasos]); // sin casos la tabla no existe: se vuelve a medir cuando aparece
   const ordenados = useMemo(() => {
     const col = COLS.find((c) => c.id === orden.id);
     if (orden.id === 'venc') { const o = ordenGestion(casos, diag).flatMap((g) => g.casos); return orden.asc ? o : [...o].reverse(); }
@@ -257,44 +270,155 @@ export function TablaCasos({ casos, columnas, seleccion, onSeleccion, porPagina 
     }
   };
   if (!casos.length) return <>{vacio ?? <div className="py-10 text-center text-xs text-tinta-tenue">No hay casos con estos filtros.</div>}</>;
+  // Fila que se abre con el detalle, como las tablas de Nodex Gastos: clic en cualquier parte de la fila
+  // (menos enlaces, botones y casillas, que hacen lo suyo).
+  const alClicFila = (e: React.MouseEvent, cod: string) => {
+    if ((e.target as HTMLElement).closest('a, button, input, label')) return;
+    setAbierto((x) => (x === cod ? null : cod));
+  };
+  const nCols = cols.length + (seleccion ? 1 : 0);
   return (
     <div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr className="border-b border-borde bg-fondo/60 text-left text-[11px] tracking-wide text-tinta-suave">
-              {seleccion && <th className="w-9 px-3 py-2"><input type="checkbox" aria-label="Seleccionar página" checked={!!todosSel} onChange={() => { const s = new Set(seleccion); vis.forEach((c) => (todosSel ? s.delete(c.codigo) : s.add(c.codigo))); onSeleccion!(s); }} /></th>}
-              {cols.map((c) => (
-                <th key={c.id} className="whitespace-nowrap px-3 py-2 font-semibold">
-                  {c.orden ? <button className="inline-flex items-center gap-1 hover:text-tinta" onClick={() => setOrden({ id: c.id, asc: orden.id === c.id ? !orden.asc : true })}>{c.t}{orden.id === c.id && <Icon n={orden.asc ? 'up' : 'down'} className="h-3 w-3" />}</button> : c.t}
+      <div ref={refScroll} className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+            <tr className="border-b border-borde">
+              {seleccion && <th className="w-9 px-4 py-3"><input type="checkbox" aria-label="Seleccionar página" checked={!!todosSel} onChange={() => { const s = new Set(seleccion); vis.forEach((c) => (todosSel ? s.delete(c.codigo) : s.add(c.codigo))); onSeleccion!(s); }} /></th>}
+              {cols.map((c, i) => (
+                <th key={c.id} className={cx('whitespace-nowrap px-3 py-3 font-semibold', i === 0 && !seleccion && 'pl-4')}>
+                  {c.orden ? <button className={cx('inline-flex items-center gap-1 uppercase tracking-wide hover:text-slate-700', orden.id === c.id && 'text-cyan-700')} onClick={() => setOrden({ id: c.id, asc: orden.id === c.id ? !orden.asc : true })}>{c.t}{orden.id === c.id && <Icon n={orden.asc ? 'up' : 'down'} className="h-3 w-3" />}</button> : c.t}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100">
             {vis.map((c) => {
               const d = derivados.get(c.codigo)!;
-              const contrato = c.contratos[0] ?? '';
-              const hermanos = porContrato.get(contrato) ?? [];
+              const expandido = abierto === c.codigo;
               return (
                 <React.Fragment key={c.codigo}>
-                <tr className={cx('border-b border-borde-suave hover:bg-primario-suave/40', seleccion?.has(c.codigo) && 'bg-primario-suave/60')}>
-                  {seleccion && <td className="px-3 py-2"><input type="checkbox" aria-label={`Seleccionar ${c.codigo}`} checked={seleccion.has(c.codigo)} onChange={() => toggle(c.codigo)} /></td>}
-                  {cols.map((col) => <td key={col.id} className="px-3 py-2 align-middle">{celda(col.id, c, d)}</td>)}
-                </tr>
+                  <tr onClick={(e) => alClicFila(e, c.codigo)} aria-expanded={expandido}
+                    className={cx('cursor-pointer transition-colors', expandido ? 'bg-cyan-50/50' : seleccion?.has(c.codigo) ? 'bg-primario-suave/60' : 'hover:bg-slate-50')}>
+                    {seleccion && <td className="px-4 py-3.5"><input type="checkbox" aria-label={`Seleccionar ${c.codigo}`} checked={seleccion.has(c.codigo)} onChange={() => toggle(c.codigo)} /></td>}
+                    {cols.map((col, i) => (
+                      <td key={col.id} className={cx('px-3 py-3.5 align-middle text-slate-600', i === 0 && !seleccion && 'pl-4')}>
+                        {i === 0 ? (
+                          <div className="flex items-center gap-2">
+                            <Icon n="right" className={cx('h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200', expandido && 'rotate-90 text-cyan-600')} />
+                            {celda(col.id, c, d)}
+                          </div>
+                        ) : celda(col.id, c, d)}
+                      </td>
+                    ))}
+                  </tr>
+                  {expandido && (
+                    <tr className="bg-cyan-50/30">
+                      <td colSpan={nCols} className="p-0">
+                        <div className="sticky left-0 px-4 pb-4 pt-1" style={anchoVisible ? { width: anchoVisible } : undefined}>
+                          <DetalleFila c={c} d={d} href={hrefCaso ? hrefCaso(c) : null} internos={verInternos} />
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                 </React.Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between px-3 py-2.5 text-xs text-tinta-suave">
-        <span>{miles(p * porPagina + 1)}–{miles(Math.min(ordenados.length, (p + 1) * porPagina))} de {miles(ordenados.length)} casos</span>
-        <div className="flex items-center gap-1">
-          <button disabled={p === 0} onClick={() => setPag(p - 1)} className="rounded-md border border-borde bg-white px-2 py-1 disabled:opacity-40" aria-label="Anterior"><Icon n="left" className="h-3.5 w-3.5" /></button>
-          <span className="px-2">Página {p + 1} de {paginas}</span>
-          <button disabled={p >= paginas - 1} onClick={() => setPag(p + 1)} className="rounded-md border border-borde bg-white px-2 py-1 disabled:opacity-40" aria-label="Siguiente"><Icon n="right" className="h-3.5 w-3.5" /></button>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borde-suave px-4 py-3 text-xs text-slate-500">
+        <span><b className="font-semibold text-slate-700">{miles(p * porPagina + 1)}–{miles(Math.min(ordenados.length, (p + 1) * porPagina))}</b> de {miles(ordenados.length)} casos</span>
+        <div className="flex items-center gap-2">
+          <span>Página {p + 1} de {paginas}</span>
+          <button disabled={p === 0} onClick={() => setPag(p - 1)} className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white px-2 text-slate-600 transition hover:bg-slate-50 disabled:opacity-40" aria-label="Anterior"><Icon n="left" className="h-3.5 w-3.5" /></button>
+          <button disabled={p >= paginas - 1} onClick={() => setPag(p + 1)} className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white px-2 text-slate-600 transition hover:bg-slate-50 disabled:opacity-40" aria-label="Siguiente"><Icon n="right" className="h-3.5 w-3.5" /></button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Detalle que se abre debajo de la fila: lo que se necesita para decidir sin entrar al caso (locatario y
+ * contacto, inmueble, en qué va con sus etapas y tiempos, y las últimas gestiones). Al banco no se le muestran
+ * contactos, persona a cargo ni comentarios internos.
+ */
+function DetalleFila({ c, d, href, internos }: { c: Caso; d: Derivados; href: string | null; internos: boolean }) {
+  const { usuario, diag } = useDatos();
+  const banco = usuario?.rol === 'BANCO';
+  const a = ACT[c.actividadId];
+  const iActual = ETAPAS.indexOf(a.etapa);
+  const fin = c.actividadId === 'mutacion-finalizada';
+  const k = c.contactos[0];
+  const dg = diag.get(c.codigo);
+  const ans = c.estado === 'DESISTIDO' ? null : d.ans.diasCalendario;
+  const gestiones = [...c.gestiones].filter((g) => (internos || !g.interno) && g.comentario).sort((x, y) => y.fecha.localeCompare(x.fecha)).slice(0, 3);
+  const bloque = (icono: string, titulo: string, contenido: React.ReactNode) => (
+    <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3.5">
+      <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Icon n={icono} className="h-3.5 w-3.5" />{titulo}</div>
+      {contenido}
+    </div>
+  );
+  const dato = (t: string, v: React.ReactNode) => (
+    <div className="flex items-baseline justify-between gap-3 py-0.5"><span className="shrink-0 text-slate-400">{t}</span><span className="min-w-0 truncate text-right font-medium text-slate-700">{v || '—'}</span></div>
+  );
+  return (
+    <div className="ml-5 space-y-3 rounded-xl border border-cyan-100 bg-white/70 p-3 shadow-sm">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {bloque('user', 'Locatario', <>
+          <div className="truncate text-sm font-semibold text-slate-800" title={c.locatario}>{c.locatario}</div>
+          <div className="text-slate-500">{c.tipoDocumento} {c.documento}</div>
+          {!banco && k && (
+            <div className="mt-2 space-y-0.5 border-t border-slate-100 pt-2 text-slate-600">
+              {k.telefono && <div className="flex items-center gap-1.5"><Icon n="phone" className="h-3.5 w-3.5 text-slate-400" /><span className="tabular-nums">{k.telefono}</span></div>}
+              {k.correo && <div className="flex items-center gap-1.5"><Icon n="mail" className="h-3.5 w-3.5 text-slate-400" /><span className="truncate">{k.correo}</span></div>}
+            </div>
+          )}
+        </>)}
+        {bloque('building', 'Inmueble', <div className="text-slate-600">
+          {dato('Matrícula', <span className="tabular-nums">{c.matricula}</span>)}
+          {dato('Tipo', c.tipoInmueble)}
+          {dato('Ciudad', c.municipio.split(',')[0])}
+          {dato('Regional', c.regional)}
+        </div>)}
+        {bloque('layers', 'En qué va', <>
+          <div className="flex gap-1">{ETAPAS.map((e, i) => <span key={e} title={ETAPA_CORTA[e]} className={cx('h-1.5 flex-1 rounded-full', i < iActual || fin ? 'bg-emerald-500' : i === iActual ? 'bg-cyan-500' : 'bg-slate-200')} />)}</div>
+          <div className="mt-2 text-[11px] font-semibold text-cyan-700">{ETAPA_CORTA[a.etapa]}</div>
+          <div className="truncate text-sm font-semibold text-slate-800" title={a.nombre}>{a.nombre}</div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5"><EtiquetaResponsable r={a.responsable} />{c.estado !== 'EN TRÁMITE' && <EtiquetaEstado e={c.estado} />}</div>
+          {!banco && <div className="mt-1.5 text-slate-500">A cargo de <b className="font-semibold text-slate-700">{nombreUsuario(c.analistaId)}</b></div>}
+        </>)}
+        {bloque('clock', 'Tiempos', <div className="text-slate-600">
+          {!banco && dato('Próxima gestión', <span className={cx('tabular-nums', dg?.nivel === 'vencido' && 'text-rojo', dg?.nivel === 'hoy' && 'text-amber-700')}>{fmt(d.proxima)}</span>)}
+          {dato('Asignación', <span className="tabular-nums">{fmt(c.fechaAsignacion)}</span>)}
+          {dato('Días hábiles', <span className="tabular-nums">{d.tiempos.total}</span>)}
+          {ans != null && (
+            <div className="mt-1.5">
+              <div className="flex justify-between text-[11px]"><span className="text-slate-400">ANS {META_CONTRACTUAL} días</span><span className={cx('font-semibold tabular-nums', ans > META_CONTRACTUAL ? 'text-rojo' : 'text-slate-700')}>Día {ans}</span></div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={cx('h-full rounded-full', ans > META_CONTRACTUAL ? 'bg-red-500' : ans >= META_CONTRACTUAL * 0.75 ? 'bg-amber-500' : 'bg-cyan-500')} style={{ width: `${Math.min(100, (ans / META_CONTRACTUAL) * 100)}%` }} /></div>
+            </div>
+          )}
+        </div>)}
+      </div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+        <div className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white p-3.5">
+          <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Icon n="edit" className="h-3.5 w-3.5" />Últimas gestiones</div>
+          {gestiones.length ? (
+            <ul className="space-y-1.5">
+              {gestiones.map((g) => (
+                <li key={g.id} className="flex gap-2.5">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400" />
+                  <span className="min-w-0 text-slate-600"><b className="font-medium tabular-nums text-slate-700">{fmt(g.fecha.slice(0, 10))}</b><span className="text-slate-400"> · {nombreTraza(g.usuarioId)}</span>{g.interno && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] text-slate-500">interno</span>}<span className="block">{g.comentario}</span></span>
+                </li>
+              ))}
+            </ul>
+          ) : <span className="text-slate-400">—</span>}
+        </div>
+        {href && (
+          <Link href={href} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-cyan-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-cyan-700">
+            Abrir caso<Icon n="arrow" className="h-3.5 w-3.5" />
+          </Link>
+        )}
       </div>
     </div>
   );

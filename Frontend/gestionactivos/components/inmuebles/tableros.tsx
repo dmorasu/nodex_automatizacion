@@ -250,7 +250,7 @@ function Regional({ casos, modo }: { casos: Caso[]; modo: Modo }) {
       </div>
       <Lectura>Aquí se miden los casos que <b>requieren gestión</b>: en trámite (incluye los que ya radicaron la mutación y siguen en seguimiento) y suspendidos. «ANS vencido» y «en riesgo» se calculan sobre los que aún no radican la mutación (más de {META_CONTRACTUAL} o entre {TIEMPOS.riesgoAns} y {META_CONTRACTUAL} días calendario desde la asignación). Haz clic en un número o en un municipio del mapa para ver esos casos.</Lectura>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <Tarjeta titulo="Mapa de casos por municipio" sub={`Rueda del mouse o botones para acercar; arrastra para moverte.${sinMapa ? ` ${sinMapa} casos de municipios sin coordenadas están en la tabla.` : ''}`}>
+        <Tarjeta titulo="Mapa de casos por municipio" sub={sinMapa ? `${sinMapa} casos sin coordenadas` : undefined}>
           <MapaInteractivo puntos={puntos} contorno={CONTORNO_COLOMBIA} onClick={(k) => abrir(`Municipio ${k}`, porMun.get(k) ?? [])} />
         </Tarjeta>
         <Tarjeta titulo="Por regional" cuerpo="p-0">
@@ -310,7 +310,7 @@ function Estadisticas({ casos }: { casos: Caso[] }) {
           const m = contarPorMes(casos, s.f);
           const con = s.doble ? contratosPorMes(casos, s.f) : null;
           return (
-            <Tarjeta key={s.t} titulo={`${s.t} por mes`} sub={con ? 'Últimos 12 meses, por PRG y por contrato solo para visualizar: la medición sigue por PRG. Gris: mismo mes del año anterior, por PRG.' : 'Barras: últimos 12 meses · gris: mismo mes del año anterior.'}>
+            <Tarjeta key={s.t} titulo={`${s.t} por mes`}>
               <Barras categorias={meses} etiquetasX={meses.map(etiquetaMes)} series={[{ id: 'ant', nombre: 'Año anterior', color: '#c5ccd8' }, { id: 'act', nombre: con ? 'Por PRG' : 'Este periodo', color: s.color }, ...(con ? [{ id: 'con', nombre: 'Por contrato', color: SERIE[2] }] : [])]} valores={{ ant: meses.map((k) => m[menosUnAnio(k)] ?? 0), act: meses.map((k) => m[k] ?? 0), ...(con ? { con: meses.map((k) => con[k] ?? 0) } : {}) }} alto={190} />
             </Tarjeta>
           );
@@ -341,7 +341,7 @@ function ProyeccionFacturacion({ casos }: { casos: Caso[] }) {
   const presionar = conF.filter((x) => x.f.startsWith(meses[iObj + 1]) && x.faltan <= habilesMes + 5).sort((a, b) => a.faltan - b.faltan);
   const pendientesFacturar = casos.filter((c) => c.hitos.ingresoRegistro && !c.facturado && c.estado !== 'DESISTIDO');
   return (
-    <Tarjeta titulo="Proyección de facturación" sub={`Se factura al llegar a «Seguimiento registro EP» (${pesos(tarifaPara(hoy))} antes de IVA por caso). Estimado con la duración real de cada actividad; se recalcula cada día.`}>
+    <Tarjeta titulo="Proyección de facturación" sub={`${pesos(tarifaPara(hoy))} antes de IVA por caso`}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Kpi etiqueta="Ya causados sin facturar" valor={num(pendientesFacturar.length)} tono="verde" icono="check" sub={pesos(pendientesFacturar.reduce((s, c) => s + (c.honorarios ?? tarifaPara(c.hitos.ingresoRegistro!)), 0))} />
         {porMes.map((p, i) => <Kpi key={p.mm} etiqueta={`${i === 0 ? 'Este mes' : 'Proyectado'} · ${MES_CORTO[Number(p.mm.slice(5)) - 1]} ${p.mm.slice(0, 4)}`} valor={num(p.n)} tono={i === 0 ? 'azul' : 'neutro'} icono="calendar" sub={pesos(p.valor)} />)}
@@ -354,7 +354,6 @@ function ProyeccionFacturacion({ casos }: { casos: Caso[] }) {
       </div>
       <div className="mt-4">
         <div className="mb-1.5 text-sm font-semibold">Dónde presionar para facturar más en {nombreObj} ({presionar.length})</div>
-        <p className="mb-2 text-xs text-tinta-suave">Casos que llegarían a registro un mes después pero les falta poco: si se aceleran (firmas, notaría, rentas), se facturan en {nombreObj}. Hay {habilesMes} días hábiles hasta el cierre de {nombreObj}.</p>
         {presionar.length ? (
           <div className="max-h-[280px] overflow-auto rounded-lg border border-borde-suave">
             <table className="w-full text-xs">

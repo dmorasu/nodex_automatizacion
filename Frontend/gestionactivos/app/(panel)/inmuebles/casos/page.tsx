@@ -93,7 +93,6 @@ function Bandeja() {
       </div>
       <Tarjeta cuerpo="p-0">
         <div className="border-b border-borde-suave p-4"><BarraFiltros f={f} setF={setF} mostrarColaborador={esCoord} universo={universo} /></div>
-        <p className="border-b border-borde-suave px-4 py-2 text-xs text-tinta-tenue">Cada fila es un caso: un PRG con su matrícula. Si un contrato tiene varios PRG, se repite en cada fila. Haz clic en el contrato para abrir ese caso.</p>
         {esCoord && vista === 'graficos' ? <GraficosAsignacion casos={lista} onColaborador={(id) => { setF({ ...f, analista: id }); setVista('lista'); }} /> : <TablaCasos casos={lista} />}
       </Tarjeta>
     </>

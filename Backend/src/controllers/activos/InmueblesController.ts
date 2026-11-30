@@ -1,7 +1,9 @@
 import type { Request, Response } from 'express'
 import { responderError } from '../gastos/utilidades'
 import { ErrorGastos } from '../../services/gastos/errores'
-import { contextoDe, type Contexto } from '../../services/activos/inmuebles/acceso'
+import { contextoDe, exigirOperativa, type Contexto } from '../../services/activos/inmuebles/acceso'
+import { ErrorUbicacion, googleDisponible } from '../../services/mensajeria/ubicacion'
+import { detalleLugar, lugarDesdeEnlace, sugerirLugares } from '../../services/mensajeria/lugares'
 import * as S from '../../services/activos/inmuebles/servicio'
 import * as Cargue from '../../services/activos/inmuebles/cargue'
 import * as Completos from '../../services/activos/inmuebles/completos'
@@ -10,6 +12,7 @@ import * as Archivos from '../../services/activos/inmuebles/archivos'
 import * as Notificaciones from '../../services/activos/inmuebles/envios'
 import * as Novedades from '../../services/activos/inmuebles/novedades'
 import * as Vinculos from '../../services/activos/inmuebles/vinculos'
+import * as DocumentosTramites from '../../services/activos/inmuebles/documentosTramites'
 
 // =====================================
 // API DE FINALIZACIONES LEASING INMUEBLES (/api/activos/inmuebles)
@@ -18,6 +21,35 @@ import * as Vinculos from '../../services/activos/inmuebles/vinculos'
 // =====================================
 
 type Accion = (ctx: Contexto, req: Request) => Promise<unknown> | unknown
+
+// Archivo que sale por la API (no hay enlaces públicos a Azure); el servicio registra quién lo descargó
+const enviarArchivo = async (req: Request, res: Response, leer: (ctx: Contexto) => Promise<{ contenido: Buffer, nombre: string, tipo: string }>) => {
+  try {
+    const ctx = await contextoDe(req)
+    if (!ctx.general && !ctx.usuario) throw new ErrorGastos('No tiene perfil en Finalizaciones Leasing Inmuebles', 403)
+    const a = await leer(ctx)
+    const modo = req.query.descargar ? 'attachment' : 'inline'
+    res.setHeader('Content-Type', a.tipo)
+    res.setHeader('Content-Disposition', `${modo}; filename*=UTF-8''${encodeURIComponent(a.nombre)}`)
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.send(a.contenido)
+  } catch (error) {
+    responderError(res, error)
+  }
+}
+
+// Dirección del trámite con Google (2026-11-23): los mismos servicios de /api/direcciones de Trámites, pero
+// con el permiso de la línea (quien crea trámites desde el caso no necesita perfil en Trámites)
+const sesionGoogle = (valor: unknown) => (/^[A-Za-z0-9-]{8,64}$/.test(String(valor ?? '')) ? String(valor) : undefined)
+const conUbicacion = (accion: Accion): Accion => async (ctx, req) => {
+  exigirOperativa(ctx)
+  try {
+    return await accion(ctx, req)
+  } catch (error) {
+    if (error instanceof ErrorUbicacion) throw new ErrorGastos(error.message, error.status)
+    throw error
+  }
+}
 
 const atender = (accion: Accion, estado = 200) => async (req: Request, res: Response) => {
   try {
@@ -46,6 +78,17 @@ export const InmueblesController = {
   vinculos: atender((ctx, req) => Vinculos.vinculosCaso(ctx, codigo(req))),
   opcionesVinculos: atender((ctx, req) => Vinculos.opcionesCaso(ctx, codigo(req))),
   beneficiarios: atender((ctx, req) => Vinculos.buscarBeneficiarios(ctx, req.query.busqueda)),
+  direccionDisponible: atender(conUbicacion(() => ({ disponible: googleDisponible() }))),
+  direccionSugerencias: atender(conUbicacion((_ctx, req) => {
+    const texto = String(req.query.q ?? '').trim()
+    return texto.length < 3 ? [] : sugerirLugares(texto.slice(0, 150), sesionGoogle(req.query.sesion))
+  })),
+  direccionLugar: atender(conUbicacion((_ctx, req) => detalleLugar(String(req.params.placeId).slice(0, 300), sesionGoogle(req.query.sesion)))),
+  direccionEnlace: atender(conUbicacion((_ctx, req) => {
+    const url = String(cuerpo(req).url ?? '')
+    if (!url || url.length > 2000) throw new ErrorGastos('Pegue un enlace de Google Maps')
+    return lugarDesdeEnlace(url)
+  })),
   crearTramite: atender((ctx, req) => Vinculos.crearTramite(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
   crearGastos: atender((ctx, req) => Vinculos.crearGastos(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
   crearAnticipo: atender((ctx, req) => Vinculos.crearAnticipoCaso(ctx, usuarioId(req), codigo(req), cuerpo(req)), 201),
@@ -67,20 +110,11 @@ export const InmueblesController = {
   documento: atender((ctx, req) => Archivos.subirDocumentoCaso(ctx, usuarioId(req), codigo(req), cuerpo(req).tipo,
     req.file ? { buffer: req.file.buffer, nombre: Buffer.from(req.file.originalname, 'latin1').toString('utf8') } : undefined), 201),
   // El archivo sale por la API (no hay enlaces públicos a Azure) y queda registrado quién lo descargó
-  archivoDocumento: async (req: Request, res: Response) => {
-    try {
-      const ctx = await contextoDe(req)
-      if (!ctx.general && !ctx.usuario) throw new ErrorGastos('No tiene perfil en Finalizaciones Leasing Inmuebles', 403)
-      const a = await Archivos.descargarDocumentoCaso(ctx, req.usuario.id, codigo(req), String(req.params.docId).slice(0, 120), req.ip ?? null)
-      const modo = req.query.descargar ? 'attachment' : 'inline'
-      res.setHeader('Content-Type', a.tipo)
-      res.setHeader('Content-Disposition', `${modo}; filename*=UTF-8''${encodeURIComponent(a.nombre)}`)
-      res.setHeader('Cache-Control', 'private, no-store')
-      res.send(a.contenido)
-    } catch (error) {
-      responderError(res, error)
-    }
-  },
+  archivoDocumento: (req: Request, res: Response) => enviarArchivo(req, res, ctx =>
+    Archivos.descargarDocumentoCaso(ctx, req.usuario.id, codigo(req), String(req.params.docId).slice(0, 120), req.ip ?? null)),
+  // Documento de un trámite del caso: se lee del trámite (no hay copia en el caso)
+  archivoDocumentoTramite: (req: Request, res: Response) => enviarArchivo(req, res, ctx =>
+    DocumentosTramites.descargarDocumentoTramite(ctx, req.usuario.id, codigo(req), Number(req.params.tramiteId), Number(req.params.docId), req.ip ?? null)),
   notificaciones: atender((ctx, req) => Notificaciones.estadoCorreosCaso(ctx, codigo(req))),
   // Campana: correos con problema y hasta cuándo vio la persona las novedades
   novedades: atender((ctx, req) => Novedades.novedades(ctx, req.usuario.id)),

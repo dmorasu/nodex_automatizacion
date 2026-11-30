@@ -22,6 +22,7 @@ import { exigirAcceso, exigirOperativa, esBanco, type Contexto } from './acceso'
 import { ejecutar } from './ejecutar'
 import { lineaInmuebles } from './actividades'
 import { leerCasosPorId } from './persistencia'
+import { documentosDeTramites } from './documentosTramites'
 
 // =====================================
 // TRÁMITES, GASTOS Y ANTICIPOS DESDE EL CASO (etapa 4, sección 6 del diseño)
@@ -44,6 +45,10 @@ const numero = (v: unknown) => (v === null || v === undefined || v === '' ? null
 const entero = (v: unknown) => {
   const n = numero(v)
   return n !== null && Number.isInteger(n) && n > 0 ? n : null
+}
+const ubicacionDe = (cuerpo: Record<string, unknown>) => {
+  const latitud = Number(cuerpo.latitud), longitud = Number(cuerpo.longitud)
+  return cuerpo.latitud != null && cuerpo.longitud != null && Math.abs(latitud) <= 90 && Math.abs(longitud) <= 180 ? { latitud, longitud } : null
 }
 const comoObjeto = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
 
@@ -162,7 +167,7 @@ export const vinculosCaso = async (ctx: Contexto, codigo: string) => {
   const vinculos = await ActivosVinculos.findAll({ where: { casoId: fila.id }, order: [['createdAt', 'DESC']] })
   const ids = (tipo: string) => vinculos.filter(v => v.tipo === tipo).map(v => v.registroId)
 
-  const [tramites, gastos, anticipos] = await Promise.all([
+  const [tramites, gastos, anticipos, docsTramites] = await Promise.all([
     ids(TIPOS_VINCULO.TRAMITE).length
       ? db.query<{ id: number, tipo: string | null, estado: string | null }>(`
           SELECT t.id, tr."nombreTramite" AS tipo, e."nombreEstado" AS estado
@@ -180,14 +185,16 @@ export const vinculosCaso = async (ctx: Contexto, codigo: string) => {
       : [],
     ids(TIPOS_VINCULO.ANTICIPO).length
       ? Anticipos.findAll({ where: { id: ids(TIPOS_VINCULO.ANTICIPO) }, attributes: ['id', 'codigo', 'concepto', 'valorConsignado', 'estado'] })
-      : []
+      : [],
+    // Los documentos del trámite se leen del trámite, no se copian al caso (documentosTramites.ts)
+    documentosDeTramites(ids(TIPOS_VINCULO.TRAMITE))
   ])
 
   return vinculos.map(v => {
     const base = { tipo: v.tipo, id: v.registroId, creado: v.createdAt, creadoPor: v.creadoPor }
     if (v.tipo === TIPOS_VINCULO.TRAMITE) {
       const t = tramites.find(x => Number(x.id) === v.registroId)
-      return { ...base, numero: `#${v.registroId}`, descripcion: t?.tipo ?? '', estado: t?.estado ?? 'Solicitado', valor: null }
+      return { ...base, numero: `#${v.registroId}`, descripcion: t?.tipo ?? '', estado: t?.estado ?? 'Solicitado', valor: null, documentos: docsTramites.get(v.registroId) ?? [] }
     }
     if (v.tipo === TIPOS_VINCULO.GASTO) {
       const g = gastos.find(x => x.id === v.registroId)
@@ -278,7 +285,9 @@ export const crearTramite = async (ctx: Contexto, usuarioId: string, codigo: str
     matricula: caso.matricula,
     fechaEntregaResultado: texto(cuerpo.fechaEntregaResultado),
     documentosAportados: cuerpo.documentosAportados === true || /^s[ií]$/i.test(texto(cuerpo.documentosAportados)) ? 'Si' : 'No',
-    gasto: conGasto ? comoObjeto(cuerpo.gasto) as GastoDeFila : null
+    gasto: conGasto ? comoObjeto(cuerpo.gasto) as GastoDeFila : null,
+    // Lugar elegido en Google al escribir la dirección: se guarda ese punto (como el formulario de Trámites)
+    ubicacion: ubicacionDe(cuerpo)
   }
 
   const creado = await conGestion(ctx, codigo, async (transaction, casoId) => {

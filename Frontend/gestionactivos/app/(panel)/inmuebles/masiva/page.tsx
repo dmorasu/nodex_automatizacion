@@ -226,7 +226,7 @@ function Masiva() {
                 {check(cEstado, setCEstado, 'Estado del caso', 'Suspender, reactivar o desistir')}
               </div>
               {loteContacto && <section className="space-y-3 rounded-xl border border-borde bg-fondo/60 p-3">
-                <div><h3 className="text-sm font-semibold">Llamadas para los casos seleccionados</h3><p className="mt-0.5 text-[11px] text-tinta-tenue">Las mismas opciones de la ficha individual. Cada caso conserva su propio número de intento y agenda.</p></div>
+                <div><h3 className="text-sm font-semibold">Llamadas para los casos seleccionados</h3></div>
                 {check(registrarLlamada, setRegistrarLlamada, 'Registrar llamada realizada', 'Cierra la llamada pendiente y guarda el resultado en cada caso')}
                 {registrarLlamada && <>
                   <Campo etiqueta="Tipificación de la llamada" req ayuda="Elige el resultado observable. Los detalles van en el comentario."><Selector value={resultadoLlamada} onChange={(e) => alCambiarResultado(e.target.value as ResultadoContacto | '')}><option value="">Selecciona el resultado</option>{['Contacto logrado', 'Sin contacto', 'Dato por actualizar'].map((grupo) => <optgroup key={grupo} label={grupo}>{RESULTADOS_LLAMADA.filter((r) => r.grupo === grupo).map((r) => <option key={r.id} value={r.id}>{r.etiqueta}</option>)}</optgroup>)}</Selector></Campo>

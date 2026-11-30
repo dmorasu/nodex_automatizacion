@@ -29,7 +29,8 @@ const P: Record<string, string> = {
   x: 'M18 6 6 18M6 6l12 12',
   chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
-  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01'
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01',
+  building: 'M3 21h18M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M16 9h3a2 2 0 0 1 2 2v10M9 7h3M9 11h3M9 15h3'
 }
 
 export const Icon = ({ n, className = 'h-4 w-4' }: { n: string, className?: string }) => (
@@ -127,13 +128,19 @@ export function Panel({ abierto, onCerrar, titulo, children }: { abierto: boolea
 export function Plegable({ titulo, icono, resumen, children, abierto: inicial = false }: { titulo: string, icono: string, resumen?: React.ReactNode, children: React.ReactNode, abierto?: boolean }) {
   const [abierto, setAbierto] = useState(inicial)
   return (
-    <section className="rounded-2xl border border-borde bg-white">
-      <button type="button" onClick={() => setAbierto((x) => !x)} aria-expanded={abierto} className="flex w-full items-center gap-3 px-5 py-4 text-left">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primario-suave text-primario"><Icon n={icono} /></span>
+    // Como las filas que se abren en Nodex Gastos y en la tabla de casos de Gestión de Activos: flecha que
+    // gira, encabezado resaltado y el contenido en una tarjeta interna
+    <section className={cx('overflow-hidden rounded-2xl border bg-white transition-colors', abierto ? 'border-primario-borde shadow-sm' : 'border-borde')}>
+      <button type="button" onClick={() => setAbierto((x) => !x)} aria-expanded={abierto} className={cx('flex w-full items-center gap-3 px-5 py-4 text-left transition-colors', abierto ? 'bg-primario-suave/60' : 'hover:bg-slate-50')}>
+        <span className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors', abierto ? 'bg-primario text-white' : 'bg-primario-suave text-primario')}><Icon n={icono} /></span>
         <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{titulo}</span>{resumen && <span className="block truncate text-xs text-tinta-suave">{resumen}</span>}</span>
-        <Icon n="right" className={cx('h-4 w-4 shrink-0 text-tinta-tenue transition-transform', abierto && 'rotate-90')} />
+        <Icon n="right" className={cx('h-4 w-4 shrink-0 transition-transform duration-200', abierto ? 'rotate-90 text-primario' : 'text-tinta-tenue')} />
       </button>
-      {abierto && <div className="border-t border-borde-suave px-5 py-4">{children}</div>}
+      {abierto && (
+        <div className="border-t border-primario-borde/60 bg-primario-suave/30 p-3 sm:p-4">
+          <div className="aparecer rounded-xl border border-borde bg-white p-4">{children}</div>
+        </div>
+      )}
     </section>
   )
 }

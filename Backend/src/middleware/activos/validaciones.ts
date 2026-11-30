@@ -1,5 +1,5 @@
 import { body, param } from 'express-validator'
-import { ESTADOS_LINEA, LISTA_PERFILES_LINEA } from '../../services/activos/constantes'
+import { ESTADOS_LINEA, FLUJOS_LINEA, LISTA_PERFILES_LINEA } from '../../services/activos/constantes'
 import { ROLES_GESTION_ACTIVOS } from '../../services/gastos/constantes'
 
 const idOpcional = (campo: string, nombre: string) =>
@@ -11,6 +11,7 @@ const camposLinea = [
   body('icono').optional({ values: 'null' }).isString().trim().isLength({ max: 50 }).withMessage('Ícono no válido'),
   body('color').optional({ values: 'null' }).isString().trim().isLength({ max: 30 }).withMessage('Color no válido'),
   body('estado').optional().isIn(Object.values(ESTADOS_LINEA)).withMessage('Estado no válido'),
+  body('flujo').optional({ values: 'null' }).isIn(Object.values(FLUJOS_LINEA)).withMessage('Flujo no válido'),
   body('orden').optional().isInt({ min: 0, max: 999 }).withMessage('El orden debe ser un número entre 0 y 999').toInt(),
   idOpcional('operacionId', 'Operación'),
   idOpcional('clienteEmpresarialId', 'Cliente empresarial')

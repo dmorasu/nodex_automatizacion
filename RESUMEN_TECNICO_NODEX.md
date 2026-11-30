@@ -942,6 +942,160 @@ Reemplaza la búsqueda "de cualquier usuario" del 2026-10-15 (commit `c6f1bee8`)
 - **Sin cambios de código ni de base.**
 - **Probado:** `tsc` del Backend; script aislado con login (correo inexistente → 401 pasando por `bcrypt`), JSON inválido → 400, subida de PDF y PNG por `recibirDocumentos` (multer) → 200, tipo no permitido → 400, consulta con parámetros; `bcrypt` nativo carga. Apps: `tsc` y lint (0 errores, los avisos de siempre) y `next build` de las tres. **Falta** verlas en el navegador después del despliegue.
 
+### Gestión de Activos: cambios del 2026-11-23 (rama `activos/base`, sin commit)
+
+Pedidos del usuario en el mismo día (puntos 1 a 7 en la mañana; 8 a 10 en la tarde: tabla de casos desplegable, cabecera de la ficha, fuera los textos de ayuda y lo mismo en el portal del locatario). Todo en el worktree `nodex_activos`, contra la base de desarrollo `nodex_do` (10.0.4.4) y el backend del usuario en el puerto 4100 (se reinicia solo con cada cambio de `.ts` y aplicó los ajustes de esquema). Sin commit.
+
+#### 1. Entrar a la app desde otro computador de la red
+- **Síntoma:** desde otro computador, `http://192.168.4.196:3004` se quedaba cargando. El servidor respondía (307 en 0,06 s), pero **Next 16 en `next dev` bloquea por defecto los scripts y la recarga en caliente** cuando el host no es `localhost`, así que la página nunca se hidrataba.
+- **Arreglo:** `Frontend/gestionactivos/next.config.mjs` → `allowedDevOrigins: ['192.168.4.196', '*.local']`. Solo afecta a `next dev`; producción no cambia. Si el router le da otra IP al Mac, hay que actualizarla ahí. El portal del locatario (3005) tenía el mismo problema: se agregó lo mismo en `Frontend/portal-locatario/next.config.mjs` (probado entrando por `192.168.4.196:3005`).
+
+#### 2. Formularios de trabajo en modal (no en panel lateral)
+- **Decisión del usuario:** el panel a la derecha no le gusta; un modal centrado es mejor experiencia y más fácil. Reemplaza, para estos formularios, la decisión del 2026-11-17 («panel lateral para trabajar»).
+- **Componente nuevo `ModalTrabajo`** en `components/inmuebles/ui.tsx`: mismas propiedades que `PanelLateral` (`abierto`, `onCerrar`, `titulo`, `sub`, `children`, `pie`, `ancho`), así que el cambio en cada pantalla fue solo de nombre. Centrado con `max-h-[90vh]` y cuerpo con desplazamiento propio (el pie con los botones siempre a la vista), pantalla completa en el celular, cierra con Esc, con la X o tocando fuera, y bloquea el desplazamiento de la página de atrás.
+- **Usan el modal:** registrar llamada o seguimiento desde la ficha (`ficha.tsx`), gestionar desde la cola / Mi día (`GestionRapida` en `ficha.tsx`, ancho 600 px) y crear trámite (560 px), crear gastos (720 px) y solicitar anticipo (560 px) en `tramites-gastos.tsx`.
+- **Sigue en panel lateral:** solo la campana de notificaciones (`campana.tsx`), porque es una lista de consulta y no un formulario. `PanelLateral` se conserva en `ui.tsx`.
+
+#### 3. Las 21 líneas de negocio separadas en Inmuebles y Vehículos
+- **Decisiones del usuario:**
+  - Catálogo de 21 líneas (reemplaza las 8 del 2026-11-16) con su **flujo**: Inmuebles, Vehículos o Ambos.
+  - La línea que ya funcionaba («Finalizaciones Leasing Inmuebles») es **«Finalizaciones Leasing Día a Día»**: se renombró y conserva casos, perfiles y configuración. «Finalizaciones Leasing Saneamientos» es una línea nueva.
+  - Las líneas viejas sin equivalente exacto **se renombraron** (no se ocultaron): Leasing Vehículos → «Finalizaciones Leasing Traspasos Masivos», Vehículos Davivienda → «Davivienda Comercialización», Daciones en Pago → «Daciones Pymes».
+- **Catálogo** (`LINEAS_INICIALES` en `Backend/src/services/activos/constantes.ts`, en orden; todas en Próximamente salvo la 1):
+
+  | # | Código | Nombre | Flujo |
+  |---|---|---|---|
+  | 1 | FINALIZACIONES_LEASING_INMUEBLES | Finalizaciones Leasing Día a Día (ACTIVA) | Inmuebles |
+  | 2 | FINALIZACIONES_LEASING_SANEAMIENTOS | Finalizaciones Leasing Saneamientos | Inmuebles |
+  | 3 | FINALIZACIONES_LEASING_VEHICULOS | Finalizaciones Leasing Traspasos Masivos | Vehículos |
+  | 4 | FINALIZACIONES_SANEAMIENTOS_VEHICULOS | Finalizaciones Saneamientos | Vehículos |
+  | 5 | FINALIZACIONES_CASOS_ESPECIALES | Finalizaciones Casos Especiales | Vehículos |
+  | 6 | POSTOBON | Postobón | Vehículos |
+  | 7 | VEHICULOS_DAVIVIENDA | Davivienda Comercialización | Vehículos |
+  | 8 | DAVIVIENDA_SANEAMIENTOS | Davivienda Saneamientos | Vehículos |
+  | 9 | SUFI_JURIDICO | Sufi Jurídico | Vehículos |
+  | 10 | SUFI_TRAMITES | Sufi Trámites | Vehículos |
+  | 11 | LEASING_FINANCIERO | Leasing Financiero | Inmuebles |
+  | 12 | LEASING_HABITACIONAL | Leasing Habitacional | Inmuebles |
+  | 13 | HIPOTECARIO | Crédito Hipotecario | Inmuebles |
+  | 14 | DIFERENTE_VIVIENDA | Crédito Diferente de Vivienda | Inmuebles |
+  | 15 | DACIONES_EN_PAGO | Daciones Pymes | Inmuebles |
+  | 16 | DACIONES_EMPRESAS | Daciones Empresas | Inmuebles |
+  | 17 | ESCRITURACION | Escrituración | Inmuebles |
+  | 18 | PROCESOS_EJECUTIVOS_LEASING | Procesos Ejecutivos Leasing | Inmuebles |
+  | 19 | PROCESOS_JURIDICOS_LH_IR | Procesos Jurídicos Admón. LH e IR | Inmuebles |
+  | 20 | COBROS_COACTIVOS | Cobros Coactivos | Inmuebles |
+  | 21 | CLIENTES_PARTICULARES | Clientes Particulares | Ambos |
+- **Los códigos que ya existían no cambian:** la lógica (`lineaInmuebles()`, la redirección de `/lineas/[codigo]` a `/inmuebles`, `EQUIPOS_POR_LINEA`) y las carpetas de Azure dependen de ellos. Por eso «Día a Día» sigue siendo `FINALIZACIONES_LEASING_INMUEBLES`.
+- **Backend:**
+  - `FLUJOS_LINEA` / `FlujoLinea` en `constantes.ts`; columna `flujo` en el modelo `models/activos/lineas.ts`.
+  - `seeds/ajustesEsquemaActivos.ts`: `columnasNuevasActivos` agrega `activos_lineas.flujo VARCHAR(20)` (antes de `sync()`). `sembrarLineas` crea las que faltan (`findOrCreate`, como antes) y, para las 8 anteriores, aplica nombre, orden e ícono nuevos **una sola vez**: solo si la línea conserva el nombre **y** el orden del catálogo de 2026-11-16 (`LINEAS_ANTERIORES`) y algo de eso cambia. Así no se pisa lo que alguien cambie después en Administración y es idempotente (la segunda vez ya no coincide). El flujo solo se pone si la línea no tiene.
+  - Ojo, corregido el mismo día: la primera versión comparaba solo el nombre y dejó sin reordenar «Escrituración» y «Leasing Financiero» (su nombre no cambia); la versión final compara nombre y orden.
+  - `administracion.ts`: `datosDeSesion` devuelve `flujo`; `DatosLinea` acepta `flujo`. `middleware/activos/validaciones.ts`: `flujo` opcional, uno de `FLUJOS_LINEA`.
+- **Frontend:**
+  - `src/schemas/index.ts`: `FLUJOS_LINEA` y `flujo` en `LineaUsuarioSchema` y `LineaSchema` (si viene vacío o raro cuenta como INMUEBLES). `src/auth/permisos.ts`: `NOMBRES_FLUJO_LINEA` (Inmuebles, Vehículos, «Inmuebles y vehículos»).
+  - Administración (`components/administracion/TablaLineas.tsx`, `actions/administracion.ts`): campo **Flujo** al crear y editar; la tabla muestra el flujo bajo el código.
+  - `components/ui/iconosLinea.ts`: 12 íconos nuevos (shield-check, layers, wrench, sparkles, badge-dollar, clipboard-check, scale, key, briefcase, gavel, receipt, users) y `ASPECTO_FLUJO` (colores por flujo: Inmuebles turquesa, Vehículos índigo, Ambos ámbar). `aspectoDeLinea` (color por orden) queda sin uso en el inicio; `/lineas/[codigo]` también usa ya el color del flujo.
+- **Inicio rediseñado** (`app/(panel)/inicio/page.tsx` + componente de cliente nuevo `components/inicio/PortadaLineas.tsx`):
+  - Saludo con tres cifras a la derecha (Activas, Inmuebles, Vehículos; las de Ambos cuentan en los dos).
+  - Pestañas **Todas / Inmuebles / Vehículos** con su conteo y **buscador** que ignora tildes y mayúsculas.
+  - Grupos por flujo con encabezado (ícono, nombre, total y cuántas activas). En «Todas» salen tres grupos: Inmuebles, Vehículos e «Inmuebles y vehículos»; con un filtro, el flujo elegido más el de Ambos.
+  - Las **activas** van en tarjeta grande (degradado del flujo, «Activa» con punto que late, perfiles de la persona, enlace a la línea); las **Próximamente**, en fichas compactas (4 columnas en escritorio, 2 en el celular, nombre en dos renglones).
+  - Animación de entrada en cascada (`.aparecer`), respetando «reducir movimiento». Sin `toLocale*` en el componente de cliente.
+- **Base `nodex_do`:** el arranque del backend del usuario agregó la columna y dejó las 21 líneas con su flujo y orden (verificado con un script).
+
+#### 4. Documentos de los casos en su propio espacio de Azure
+- **Pedido del usuario:** «todo en Azure, estructurado y limpio»; los documentos de los casos guardados de forma independiente. Antes iban al mismo recurso compartido que Trámites (`documentostramites`), dentro de `activos/inmuebles/<contrato>/`.
+- **Recurso compartido propio** con la variable **`ACTIVOS_AZURE_SHARE`**: `gestionactivos` en producción y `gestionactivos-dev` en desarrollo (ya puesta en `Backend/.env` de esta carpeta). Misma cuenta de Azure (`AZURE_STORAGE_CONNECTION_STRING`). **El backend lo crea solo** en la primera subida (`createIfNotExists`; si falla por red o permisos, lo reintenta en la siguiente). Sin la variable todo sigue como antes (recurso de Trámites, carpeta `activos/`).
+- **`Backend/src/services/azureFileStorage.ts`** (archivo compartido con Trámites y Gastos): tipo `Almacen = 'tramites' | 'activos'`, `shareActivos()` y un parámetro **opcional** `almacen` (por defecto `'tramites'`) en `crearDirectorio`, `subirArchivo`, `obtenerArchivo` y `eliminarArchivo`. Ninguna llamada existente cambia.
+- **Carpetas:** `<flujo>/<código de la línea en minúsculas con guiones>/<contrato>/` y, para el soporte de radicación de la mutación, `…/<contrato>/<PRG>/`. Ejemplo: `inmuebles/finalizaciones-leasing-inmuebles/97880001/rut_v1_<marca de tiempo>.pdf`. Se usa el código de la línea (fijo) y no el nombre (se cambia en la app), para que un renombre no mueva carpetas. La carpeta de cada línea se guarda en memoria (`carpetaDeLinea` en `archivos.ts`).
+- **Dónde está cada archivo (`archivoKey` del documento, `rutaArchivo.ts`):**
+  - `activos:<carpeta>/<nombre>` → recurso de Activos (todo lo nuevo con la variable puesta);
+  - `azure:<carpeta>/<nombre>` → recurso de Trámites (todo lo cargado antes, o si no hay variable).
+  - `archivoDeDocumento()` devuelve ahora también `almacen`; `claveArchivo()` y `raizActivos()` son nuevos. Los documentos viejos se siguen abriendo igual.
+- **Archivos que usan esto:** `archivos.ts` (subida de GPA y del portal: suben, guardan la clave y, si las reglas rechazan el documento, borran del mismo almacén; descarga desde el almacén de la clave), `envios.ts` (adjuntos de correos con `almacen`), `models/activos/notificaciones.ts` y `services/emailServices.ts` (`AdjuntoCorreo.almacen` opcional; `descargarAdjuntos` lo pasa a `obtenerArchivo`; los correos de Trámites y Gastos no lo llevan y siguen igual). Frontend: `documentos.tsx` reconoce las dos claves para mostrar Previsualizar/Descargar.
+
+#### 5. Documentos del trámite: referencia, sin copia
+- **Decisión del usuario (entre «referencia» y «copia independiente»): referencia.** Cada archivo vive una sola vez: los del caso en el recurso de Activos y los de un trámite en el de Trámites (`DocumentosSolicitud`). Antes (etapa 4c) lo que subía el tramitador se **copiaba** a la carpeta del caso como «Otro documento» (doble almacenamiento y desactualizado si se borraba en Trámites).
+- **Servicio nuevo `Backend/src/services/activos/inmuebles/documentosTramites.ts`:**
+  - `documentosDeTramites(ids)`: lee de `DocumentosSolicitud` los documentos de varios trámites a la vez (id, nombre, tipo, tamaño en KB, fecha), del más nuevo al más viejo.
+  - `descargarDocumentoTramite(ctx, usuarioId, codigo, tramiteId, docId, ip)`: exige que el caso exista y se pueda consultar, que el trámite esté **vinculado a ese caso** (`activos_vinculos`) y que el documento **sea de ese trámite**; el banco no (404, igual que la lista de vínculos). Lee el archivo del recurso de Trámites y deja la descarga en `activos_auditoria` (entidad `DocumentosSolicitud`).
+- **Lista y descarga:** `vinculosCaso` (`vinculos.ts`) trae `documentos` en cada trámite. Ruta nueva `GET /api/activos/inmuebles/casos/:codigo/tramites/:tramiteId/documentos/:docId/archivo` (`?descargar=1` para descargar). En el controlador, `archivoDocumento` y la ruta nueva comparten `enviarArchivo` (cabeceras de tipo, nombre y `no-store`).
+- **Pantalla:** en la pestaña «Trámites y gastos», debajo de la tabla, «Documentos de los trámites»: un bloque por trámite con sus archivos, fecha, tamaño, Previsualizar y Descargar. Se ve también lo que se sube desde la pantalla de Trámites, no solo lo del tramitador.
+- **Lo que sube el tramitador:** `services/tramitadores/documentosTramite.ts` (compartido con Trámites) ya no manda los archivos al módulo; `alSubirDocumentosTramite(tramiteId, tipo, nombres)` en `eventosTramites.ts` solo deja una **gestión del sistema** en la bitácora del caso («El trámite #N recibió 2 documentos (Factura): a.pdf, b.jpg. Se ven en la pestaña de trámites del caso.»). Sigue en segundo plano y nunca frena la subida.
+- **Lo anterior:** las copias que la etapa 4c ya hizo siguen en el caso como «Otro documento» (en `documentostramites/activos/inmuebles/…`); no se borraron.
+
+#### 6. Crear trámite: aviso de la línea sin configurar y dirección con Google
+- **Síntoma (caso 97880048):** no dejaba crear trámite y el modal decía «Falta la operación de la línea en Administración». **Causa:** la línea no tiene **operación** (centro de costos con el que se crean trámites y gastos) ni **cliente empresarial** (lo pide el anticipo). No es un error del código: es configuración en Administración → Líneas → Editar. **Pendiente del usuario** elegirlas (en `nodex_do` la operación que parece corresponder es la id 8 «Finalizaciones Leasing Inmuebles»).
+- **Aviso antes de abrir (pedido del usuario):** la pestaña «Trámites y gastos» pide las opciones (`/vinculos/opciones`) al abrirse, no al pulsar el botón. Si falta configuración muestra arriba un aviso ámbar que dice qué falta y dónde se asigna, con enlace «Ir a Administración», y deshabilita los botones: sin operación, Crear trámite, Crear gastos y Solicitar anticipo; sin cliente empresarial, solo Solicitar anticipo. El aviso dentro de cada formulario se dejó como respaldo.
+- **Dirección con Google, «tal cual lo hace Trámites»:**
+  - Componente nuevo `components/inmuebles/campo-direccion.tsx`, copia de `CampoDireccion` de Nodex Trámites (rama `desarrollo`): sugerencias de Google mientras se escribe (dirección o lugar, espera 350 ms, token de sesión para el cobro de Google), enlace de Google Maps pegado, «Ubicación tomada de Google Maps · <lugar>» al elegir y **municipio propuesto** (si está en el catálogo, cambia el campo Municipio). Si se edita el texto después de elegir, el punto se descarta. Sin Google configurado funciona como un campo normal. Aspecto de Activos (turquesa) y controlado por el formulario.
+  - **Rutas nuevas de la línea** (el proxy de Activos solo deja pasar `/activos/*` y `/api/direcciones` exige perfil Gestión de activos o Torre de control de Trámites): `GET /api/activos/inmuebles/direcciones/disponible`, `GET …/direcciones/sugerencias?q=&sesion=`, `GET …/direcciones/lugares/:placeId?sesion=`, `POST …/direcciones/enlace`. Usan los mismos servicios (`mensajeria/ubicacion.googleDisponible`, `mensajeria/lugares.sugerirLugares | detalleLugar | lugarDesdeEnlace`, clave de Google del backend). Permiso: perfil operativo en la línea (no el banco); `ErrorUbicacion` se devuelve con su mensaje y estado.
+  - **Punto exacto en el trámite:** el formulario manda `latitud` y `longitud`; `crearTramite` (`vinculos.ts`) las valida y las pasa como `ubicacion` a `crearCargue`. En `services/cargueMasivoTramites.ts` (compartido con Trámites) `FilaCargue.ubicacion` es **opcional y aditivo**: después del commit, las filas con ubicación se guardan con `ubicarManual(id, punto, 'GOOGLE')` (como el formulario de Trámites, `guardarUbicacionDelFormulario`) en vez de `ubicarEnSegundoPlano`; si falla, se geocodifica como siempre. El Excel y el cargue de Trámites no la mandan: para ellos nada cambia.
+
+#### 7. Copias « 2» (iCloud)
+- **Causa:** `~/Documents` se sincroniza con iCloud Drive; iCloud crea copias «nombre 2.ext» al chocar archivos que cambian mucho. Aparecían en `.next/types` (hacían fallar `tsc`: «Duplicate identifier») y en `node_modules`. El código fuente estaba limpio. Nodex no guarda nada en iCloud: los documentos van a Azure.
+- **Limpieza:** se borraron ≈19.800 archivos y 11 carpetas « 2/3» en `node_modules` y `.next` de `nodex_activos` y `nodex_automatizacion`, **solo** los que tenían su original al lado (ninguno quedó sin original). `nodex_tutelas` no se tocó.
+- **Solución definitiva (recomendada, pendiente del usuario):** mover `~/Documents/desarrollos` a `~/desarrollos` (fuera de iCloud), con los servidores apagados y VS Code cerrado, y luego `git worktree repair` desde el repo principal. Mientras tanto las copias pueden volver.
+
+#### 8. Tabla de casos con detalle desplegable y nueva cabecera de la ficha
+- **Pedido:** tablas de casos más espaciadas, con el estilo de las de Nodex Gastos (fila que se abre con el detalle), y un título de la ficha más visual.
+- **Tabla** (`components/inmuebles/casos.tsx`, `TablaCasos`; aplica en Casos, Gestión masiva, tableros y Relacionados): encabezados en mayúscula pequeña sobre `bg-slate-50`, filas `py-3.5` con `divide-y`, flecha que gira en la primera columna y clic en la fila para abrir (los enlaces, botones y casillas siguen haciendo lo suyo). El detalle (`DetalleFila`) trae cuatro bloques (locatario con contacto, inmueble, en qué va con las cinco etapas y quién lo tiene, tiempos con la barra del ANS) y las tres últimas gestiones, con botón «Abrir caso». Se queda pegado a la izquierda con el ancho visible (`ResizeObserver`), porque la tabla suele desplazarse en horizontal. Al banco no se le muestran contacto, persona a cargo, próxima gestión ni comentarios internos. Paginación con el estilo de Gastos.
+- **Cabecera de la ficha** (`ficha.tsx`, `Cabecera`): franja con el degradado turquesa, ícono del edificio, «Contrato» como rótulo y el número grande, locatario y documento debajo, chips de PRG (con el «+» para agregar), matrícula y ciudad, y a la derecha una tarjeta «Actividad actual» con las iniciales de la persona a cargo y «Reasignar».
+- **Probado:** `tsc` y lint sin errores nuevos; capturas con Chrome sin ventana en el ambiente de prueba (`.prueba_vista`, usuario 3) de Casos con una fila abierta y de la ficha. Falta que el usuario lo vea y en celular.
+
+#### 9. Fuera los textos de ayuda que venían del prototipo
+- **Decisión del usuario:** quitar todos los textos de ayuda, no solo no agregar nuevos. Se quitaron párrafos y subtítulos explicativos en Casos, Nuevo caso (incluye «Esta versión no transmite correos reales»), Gestión masiva, Documentos (formatos y «en producción… SharePoint», lectura simulada), Gestión guiada, Configuración (reparto por contrato, «Alcance de la regla», plantillas de correo), tableros (mapa, series por mes, proyección de facturación), Mi día (plazos del Anexo), tipificaciones y ficha (reasignar, suspendido, mutación, agendar). En los modales de confirmación queda solo el dato (ej. «Hoy lo tiene X.»).
+- **Se dejan:** avisos que salen solo en una situación concreta (firma en domingo, banco rechazó, desiste, caso sin dato escalado), mensajes de vacío, la pantalla de caso de otra persona y el aviso de «estás cubriendo». Los `ayuda=` de `Campo` ya no se mostraban.
+- **Probado:** `tsc` sin errores y lint sin avisos nuevos (se quitaron las importaciones que quedaron sin uso).
+
+#### 10. El mismo diseño en el portal del locatario
+- **Cabecera** (`Frontend/portal-locatario/components/Portal.tsx`): tarjeta con la franja del degradado turquesa, ícono del edificio (nuevo `building` en `ui.tsx`), «Finalización Leasing Inmuebles» como rótulo, «Hola, …» grande y chips de contrato, matrícula y hora de actualización.
+- **Secciones plegables** (`Plegable` en `ui.tsx`): como las filas que se abren en Gastos y en la tabla de casos: flecha que gira, encabezado resaltado y el contenido en una tarjeta interna. «Datos del contrato» en bloques con rótulo en mayúscula; los inmuebles del contrato en una tabla con encabezado.
+- **Cargar documentos:** lista en columnas (documento, estado, botón) con encabezado en mayúscula pequeña y filas más espaciadas; en el celular sigue apilada.
+- **Textos de ayuda quitados:** formatos y tamaño al cargar, «solo si es a un tercero…», quién llama según el motivo, «Nodi no ve tu caso…», nota de los pasos de catastro, «lo que hagas aquí aplica a todos», «¿Qué significa esta etapa?» y dos frases del bloque de canales (sin uso). **Se dejan** la autorización de la Ley 1581, «Solo para titulares…» del ingreso, la declaración al enviar documentos, el pie legal y lo que escribe el servidor sobre el trámite (qué ocurre, lo que necesitamos de ti). `queSignifica` sigue llegando del servidor pero ya no se muestra.
+- **Entrada desde otro computador:** el usuario no podía abrir el portal desde otra máquina (`http://192.168.4.196:3005` se quedaba cargando). Mismo caso del punto 1: se agregó `allowedDevOrigins: ['192.168.4.196', '*.local']` en `Frontend/portal-locatario/next.config.mjs` (solo `next dev`; producción no cambia). Probado entrando por la IP con Chrome sin ventana: ingreso y trámite completos.
+- **Probado:** `tsc` y lint (solo los 3 avisos que ya había); capturas a 1280 y 390 px con el contrato de prueba 97880001: trámite, secciones abiertas y carga de documentos. API del portal encendida con `TS_NODE_TRANSPILE_ONLY=1` (sin eso ts-node falla por tipos de otros módulos).
+
+#### Variables, base y despliegue
+- **Variable nueva:** `ACTIVOS_AZURE_SHARE` (producción `gestionactivos`; desarrollo `gestionactivos-dev`, ya en `Backend/.env`). Hay que **reiniciar el backend** para que la tome (el reinicio automático no lee el `.env`).
+- **Cambio de base (idempotente, solo agrega, lo hace el arranque):** `activos_lineas.flujo VARCHAR(20)` antes de `sync()`; 13 líneas nuevas y nombre/orden/ícono nuevos de las 8 anteriores (una sola vez). Aplicado en `nodex_do`.
+- **Anotado en `deploy/GUIA_DESPLIEGUE_ENSAYO.md` → «Variables por versión»** (variable, cambio de base y qué revisar después de arrancar).
+- **Archivos compartidos con Trámites tocados** (todos con cambios opcionales y compatibles): `azureFileStorage.ts`, `emailServices.ts`, `tramitadores/documentosTramite.ts`, `cargueMasivoTramites.ts`. Al llevar `activos/base` a `desarrollo` hay que revisarlos con cuidado si allá cambiaron.
+
+#### Archivos
+- **Backend nuevos:** `services/activos/inmuebles/documentosTramites.ts`.
+- **Backend modificados:** `controllers/activos/InmueblesController.ts` (rutas de archivo y de direcciones), `routes/activos/inmuebles.ts`, `middleware/activos/validaciones.ts`, `models/activos/lineas.ts`, `models/activos/notificaciones.ts`, `seeds/ajustesEsquemaActivos.ts`, `services/activos/{administracion,constantes}.ts`, `services/activos/inmuebles/{archivos,envios,eventosTramites,rutaArchivo,vinculos}.ts`, `services/{azureFileStorage,emailServices,cargueMasivoTramites}.ts`, `services/tramitadores/documentosTramite.ts`.
+- **Frontend nuevos:** `components/inicio/PortadaLineas.tsx`, `components/inmuebles/campo-direccion.tsx`.
+- **Frontend modificados:** `next.config.mjs`, `app/(panel)/inicio/page.tsx`, `app/(panel)/lineas/[codigo]/page.tsx`, `actions/administracion.ts`, `components/administracion/TablaLineas.tsx`, `components/inmuebles/{documentos,ficha,tramites-gastos,ui}.tsx`, `components/ui/iconosLinea.ts`, `src/auth/permisos.ts`, `src/schemas/index.ts`.
+- **Frontend, tarde (puntos 8 y 9):** `components/inmuebles/casos.tsx` (`TablaCasos` y `DetalleFila`), `ficha.tsx` (`Cabecera`, `iniciales`), y sin textos de ayuda: `app/(panel)/inmuebles/{casos,nuevo,masiva,configuracion}/page.tsx`, `components/inmuebles/{documentos,gestion-guiada,config-editores,operacion,tipificaciones,tableros,ficha}.tsx` (se quitaron las importaciones que quedaron sin uso).
+- **Portal del locatario (punto 10):** `Frontend/portal-locatario/components/{Portal,ui,Ingreso}.tsx` y `next.config.mjs`.
+- **Documentación:** este resumen, la guía de ensayo y `docs/gestion-activos/LEEME_CLAUDE.md` (modal en vez de panel; cómo levantar el portal). El manual de usuario no cubre aún Gestión de Activos.
+
+#### Qué se probó
+- **Scripts aislados** contra `nodex_do`, fuera de `Backend/`, con Azure simulado (borrados al terminar):
+  - claves `activos:` y `azure:`, raíz con y sin variable;
+  - carpeta `inmuebles/finalizaciones-leasing-inmuebles/<contrato>` en el almacén de Activos, y borrado del archivo si el documento no se guarda;
+  - lectura de los documentos de un trámite real (#3587, 3 documentos);
+  - descarga con un **vínculo temporal** al caso COD880001: archivo leído del recurso de Trámites y descarga en la auditoría; 404 para un documento de otro trámite, un trámite no vinculado y el banco; la lista de vínculos trae los documentos. Vínculo y auditoría borrados (0 vínculos).
+- `npm run test:activos` 211/211, `verificar:activos` 37 idénticos, `tsc` del Backend y de la app y lint (0 errores).
+- **Chrome sin ventana** contra la app del usuario (3004) y su backend (4100), con un token de prueba del administrador (borrado):
+  - inicio en 1280 y 390 px (pestaña Vehículos incluida);
+  - modal de registrar llamada (escritorio y celular) y de crear trámite;
+  - pestaña Trámites y gastos del caso 97880048 con el aviso y los tres botones deshabilitados;
+  - con la **operación 8 puesta un momento** en la línea (devuelta a vacío al terminar), el modal sugirió lugares para «Alcaldía de Medellín» (Google real, una búsqueda), tomó la dirección y cambió el municipio de CALI a MEDELLÍN.
+  - Todo sin errores de consola y sin desborde horizontal.
+- **Tarde (puntos 8 a 10):** `tsc` de las dos apps sin errores y lint sin avisos nuevos. Chrome sin ventana con el ambiente de prueba (`.prueba_vista`, token del usuario 3): Casos con una fila abierta (el detalle no se corta con la tabla desplazada) y la ficha del caso 97880025. Portal (API en 4101 y app en 3005 levantadas para la prueba) con el contrato 97880001: trámite, secciones abiertas y carga de documentos en 1280 y 390 px, y entrada por la IP de la red.
+
+#### Qué falta
+- Que el usuario configure en Administración la **operación** y el **cliente empresarial** de «Finalizaciones Leasing Día a Día».
+- **Reiniciar el backend** para que tome `ACTIVOS_AZURE_SHARE` y subir un documento de verdad (crea `gestionactivos-dev` en Azure y debe quedar en `inmuebles/finalizaciones-leasing-inmuebles/<contrato>/`).
+- Crear un trámite de verdad eligiendo el lugar en Google y ver el punto en Rutas; ver sus documentos desde el caso (en `nodex_do` no hay trámites vinculados a casos).
+- Mover el código fuera de iCloud.
+- Que el usuario revise en el navegador la tabla de casos desplegable, la cabecera de la ficha y el portal; ver Activos en el celular.
+- El portal del locatario quedó encendido para que el usuario lo vea (API `ts-node src/portalLocatario.ts` en 4101 y `npm run dev` en 3005): apagarlos cuando termine.
+- Commit de todo (sin hacer). Archivos sueltos de una sesión anterior en la raíz, sin versionar: `prueba_vista.ts`, `limpiar_vista.ts`, `prueba_portal.ts`, `portal_prueba_vivo.ts`, `prueba_vinculos.ts` y `.prueba_vista/` (sus encabezados dicen que se borran al terminar la prueba; no se tocaron).
+
 ### Gestión de Activos, etapa 5: portal del locatario (2026-11-22, rama `activos/base`)
 - **Qué:** el portal público `finalizaciones.nodexgpa.com` (copia de `app/consulta/page.tsx` del prototipo) como **proceso aparte** del Backend y **app aparte**, como pide el diseño. El locatario entra con contrato principal y documento y ve el avance, la acción requerida, la línea de tiempo, el historial, Nodi y los canales; puede pedir que lo llamen, agendar la cita de firma, autorizar avisos por correo, indicar si la escritura va a un tercero y cargar documentos.
 - **Decisiones del usuario (2026-11-22):** aspecto **turquesa de Nodex** (no el dorado del prototipo; se conserva la marca «Gómez Pineda Abogados · Aliado estratégico de Bancolombia»); **Nodi** se queda; **la autorización de avisos (Ley 1581) se muestra y se registra** desde ya (el manual pedía esperar la revisión interna de GPA); la **encuesta** de experiencia va.
@@ -1319,6 +1473,7 @@ Ensayo en el **mismo servidor Ubuntu** donde corre la producción actual (PM2, p
   - Seis pedidos (`14685c8e`): centro de costos en el Excel de Cajas menores, varias facturas por gasto, comentario de la factura en la app, caja menor desde Trámites, filtros y gastos desplegables en Egresos. Con cambios de base (los hizo el arranque).
   - Seguridad del 2026-11-16 (`56cd2a85`): Next 16.4.6 en las tres apps y dependencias del backend.
   - Ver sus secciones.
+- **2026-11-23. Gestión de Activos** (rama `activos/base`, sin commit): formularios de trabajo en modal; 21 líneas separadas por flujo en el inicio; documentos de los casos en su propio recurso de Azure (`ACTIVOS_AZURE_SHARE`); documentos del trámite leídos del trámite, sin copia; aviso de la línea sin configurar antes de abrir el formulario; dirección del trámite con Google como en Trámites; entrada desde otro computador en `next dev` (también en el portal del locatario); limpieza de copias de iCloud; tabla de casos con fila desplegable al estilo de Gastos y cabecera nueva de la ficha; fuera los textos de ayuda (decisión del usuario); el mismo diseño en el portal del locatario. Ver la sección «Gestión de Activos: cambios del 2026-11-23». Cambio de base: `activos_lineas.flujo` y líneas nuevas (los hace el arranque). Variable nueva: `ACTIVOS_AZURE_SHARE`.
 - **2026-11-22. Gestión de Activos, etapa 5** (rama `activos/base`): portal del locatario como proceso (`nodex-portal-locatario`) y app (`Frontend/portal-locatario`) aparte (ver su sección). **Decisiones del usuario:** aspecto de Nodex, Nodi, encuesta y autorización de avisos registrada. Cambio de base: tabla `activos_inm_consultas_portal` (`sync()`); variables `PORTAL_LOCATARIO_SECRET`, `PORTAL_LOCATARIO_PORT` y `PORTAL_API_URL` (app).
 - **2026-11-22. Gestión de Activos, etapa 4c** (rama `activos/base`): trámite finalizado o desistido y documentos del tramitador vuelven al caso; «Viene del caso…» en el detalle del trámite (ver su sección). Toca Trámites solo con `MODULO_ACTIVOS=si`. Sin cambios de base del módulo.
 - **2026-11-22. Gestión de Activos, etapa 4 (4a y 4b)** (rama `activos/base`): trámites, gastos y anticipos desde la ficha del caso con los servicios de Trámites y Gastos en la transacción del caso (ver su sección). **Decisiones del usuario:** crea quien gestiona el caso sin perfil en Gastos; bolsa y forma de pago las elige la analista. Sin cambios de base del módulo. Falta 4c.
@@ -1601,6 +1756,7 @@ La API ya exige la clave `X-API-Key`. Como segunda barrera, permitir solo la IP 
 5. Si la clave se filtra: generar otra, cambiar `API_KEY_EXTERNA`, reiniciar el backend y entregarla de nuevo.
 
 ## Decisiones tomadas
+- **Gestión de Activos (2026-11-23):** formularios de trabajo (registrar gestión, gestionar desde la cola, crear trámite, gastos y anticipo) en **modal centrado**, no en panel lateral; solo las notificaciones siguen en panel. **21 líneas** separadas por flujo (Inmuebles, Vehículos, Ambos); «Finalizaciones Leasing Inmuebles» es «Día a Día» y las viejas sin equivalente se renombraron. Documentos de los casos en un **recurso de Azure propio** (`ACTIVOS_AZURE_SHARE`); los documentos de un trámite **no se copian** al caso, se leen del trámite. La dirección del trámite desde el caso usa Google **igual que Trámites**. La configuración que falte en la línea se avisa **antes** de abrir el formulario.
 - **Comentarios del tramitador** en una tabla propia, no en la Trazabilidad, porque la trazabilidad alimenta las notificaciones al cliente.
 - **"Realizado"** es un reporte; no cambia el estado oficial. Solo Torre de Control lo revisa (2026-10-05): la bandeja `/center/reportesRealizado` tiene guard de perfil, no sale en el menú de Gestión de activos y `GET|POST /seguimiento-tramitador/reportes-realizado*` exigen `TORRE_CONTROL`. En el detalle del trámite Gestión de activos ve el reporte pero no el botón de revisar.
 - **Gestión masiva:** solo Torre de Control (menú, página, backend y ahora también el botón del Dashboard).
@@ -1690,6 +1846,8 @@ La API ya exige la clave `X-API-Key`. Como segunda barrera, permitir solo la IP 
 25. **Fechas de la cita y de diligencia distintas** (2026-11-03): la Agenda ubica por la fecha de diligencia ("Fecha en que se realizará el trámite"); en desarrollo, 17 de 87 citas tienen la "Fecha de la Cita" en otro día (solo sale el aviso). Se ofreció, sin confirmar, que al guardar la Programación con cita la fecha de diligencia tome la de la cita y corregir esos casos. La misma fecha se llama "Fecha probable de entrega" en Gestión masiva (`camposAcciones.ts`): ofrecido unificar el nombre.
 26. **Aviso de Sequelize en `Transportadora`** ("public class fields" por `nombreTransportadora!: string` en `models/trasnportadora.ts`): ya salía antes del 2026-11-03; cambiarlo a `declare` (ofrecido, sin hacer).
 27. **Decisiones del 2026-11-05 tomadas sin confirmar con el usuario:** la factura que sube Torre de control en el trámite va **directo** como documento Factura del gasto (no como soporte por revisar) y sin correo; el administrador también puede editar anticipos **anulados**; la ventana de descarga de documentos se abre **siempre** (no solo con gastos de la 1301); el Excel de gastos trae la cuenta que el beneficiario tiene **hoy** (no se guarda con qué cuenta se pagó cada gasto). Propuesta guardada para la descarga masiva (el usuario la dejó para después): regla "solo el más reciente" por tipo, vista en tabla gasto × tipo con faltantes y repetidos, y filtro "solo los que necesitan revisión".
+28. **Gestión de Activos (2026-11-23):** configurar en Administración la operación y el cliente empresarial de «Finalizaciones Leasing Día a Día» (sin eso no se crean trámites, gastos ni anticipos desde el caso); reiniciar el backend para `ACTIVOS_AZURE_SHARE` y probar una subida real; crear un trámite con lugar de Google y ver sus documentos desde el caso; poner `ACTIVOS_AZURE_SHARE=gestionactivos` en el servidor al desplegar el módulo.
+29. **Código dentro de iCloud:** `~/Documents/desarrollos` se sincroniza con iCloud y crea copias « 2» en `node_modules` y `.next` (rompían `tsc`). Se limpiaron el 2026-11-23; la solución es mover la carpeta a `~/desarrollos` y correr `git worktree repair`.
 
 ## Próximos pasos sugeridos
 - **Seguridad**:

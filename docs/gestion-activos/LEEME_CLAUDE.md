@@ -94,7 +94,7 @@ Están en la sección 1 del diseño. Las más importantes:
   - Tailwind `cyan` como color principal, con acento `teal`.
   - Degradado del saludo y de la franja de los correos: `#5eead4 → #06b6d4 → #0e7490`.
   - Ícono «N» en turquesa, como los de las otras apps.
-  - Diseño: el de siempre de Nodex (menú arriba con íconos, saludo con degradado, tarjetas de colores), **sin textos de ayuda**.
+  - Diseño: el de siempre de Nodex (menú arriba con íconos, saludo con degradado, tarjetas de colores), **sin textos de ayuda** (tampoco los que traía el prototipo: se quitaron el 2026-11-23, también en el portal del locatario; se dejan avisos de una situación concreta y textos legales). Tablas de casos con fila desplegable al estilo de Nodex Gastos.
 
 ## Siguiente paso: etapa 0 (sección 7 del diseño)
 
@@ -150,7 +150,7 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
    - [x] Revisar con el usuario textos y detalles de las partes 1 a 3 en el navegador (2026-11-22: el usuario las aprobó sin cambios).
    - [x] Mi día y Ficha más simples (2026-11-17, decisión del usuario: él decide qué se quita del prototipo).
    - [x] Control general y Mis indicadores más simples (2026-11-17), vistos con datos sintéticos.
-   - [x] Aspecto de Nodex (letra, botones turquesa, avisos), ficha con relojes e historial unificado, panel lateral para gestionar (también desde Mi día) y campana de notificaciones con lo visto en el servidor (2026-11-17). Decidido: panel lateral para trabajar y modal solo para lo corto.
+   - [x] Aspecto de Nodex (letra, botones turquesa, avisos), ficha con relojes e historial unificado, modal para gestionar (también desde Mi día; era panel lateral, cambiado a modal el 2026-11-23 por decisión del usuario) y campana de notificaciones con lo visto en el servidor (2026-11-17). Decidido: panel lateral para trabajar y modal solo para lo corto.
 6. [x] **Etapa 3** (2026-11-17): documentos en Azure (`inmuebles/archivos.ts`), correos reales por la cola (`inmuebles/envios.ts`), rebotes por webhook firmado (`services/activos/rebotes.ts`), recordatorios automáticos (`inmuebles/recordatorios.ts`) y configuración sincronizada entre procesos (`sincronizarInmuebles`). Detalle, lo probado y lo pendiente en el resumen, sección «etapa 3».
 
 ## Etapa 4: trámites, gastos y anticipos desde el caso (hecha el 2026-11-22; falta probarla con la línea configurada)
@@ -166,7 +166,7 @@ Plan aprobado el 2026-11-16 (detalle y decisiones en el resumen, sección «etap
 2. [x] **5b. App** `Frontend/portal-locatario` (puerto 3005, `.env` con `PORTAL_API_URL`). Decidido: aspecto de Nodex, Nodi, encuesta y autorización de avisos registrada.
 3. [ ] Excel del informe del banco: solo si el banco lo pide.
 
-Para verlo aquí: `cd Backend && npx ts-node src/portalLocatario.ts` y `cd Frontend/portal-locatario && npm run dev`; entrar con un contrato 9788… y su documento (800 + los 6 dígitos del caso, ej. 97880001 / 800880001). Prueba de servidor: `prueba_portal.ts` (devuelve los casos como estaban).
+Para verlo aquí: `cd Backend && TS_NODE_TRANSPILE_ONLY=1 npx ts-node src/portalLocatario.ts` (sin la variable, ts-node falla por tipos de otros módulos) y `cd Frontend/portal-locatario && npm run dev`; entrar con un contrato 9788… y su documento (800 + los 6 dígitos del caso, ej. 97880001 / 800880001). Prueba de servidor: `prueba_portal.ts` (devuelve los casos como estaban).
 
 Lo que sigue: etapa 6 (ensayo y producción).
 

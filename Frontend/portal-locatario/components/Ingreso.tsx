@@ -61,7 +61,6 @@ export function CanalesAtencion({ c = CANALES_ATENCION, compacto }: { c?: Canale
     <section className={`rounded-2xl border border-primario-borde bg-white ${compacto ? 'p-5' : 'mx-auto max-w-3xl p-6'}`}>
       <div className="text-center">
         <div className="text-sm font-bold uppercase tracking-wide text-primario">¿Necesitas ayuda?</div>
-        <p className="text-sm text-tinta-suave">Estamos para acompañarte en cada etapa de tu proceso.</p>
       </div>
       <div className="mt-4 grid gap-5 md:grid-cols-2">
         <div className="flex gap-3">
@@ -70,7 +69,7 @@ export function CanalesAtencion({ c = CANALES_ATENCION, compacto }: { c?: Canale
         </div>
         <div className="flex gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primario-suave text-primario"><Icon n="mail" className="h-5 w-5" /></span>
-          <div className="min-w-0"><div className="text-xs text-tinta-suave">Correo electrónico</div><a href={`mailto:${c.correo}`} className="break-all text-sm font-semibold">{c.correo}</a><p className="mt-1 text-xs text-tinta-suave">Atenderemos tu correo en el menor tiempo posible.</p></div>
+          <div className="min-w-0"><div className="text-xs text-tinta-suave">Correo electrónico</div><a href={`mailto:${c.correo}`} className="break-all text-sm font-semibold">{c.correo}</a></div>
         </div>
       </div>
     </section>

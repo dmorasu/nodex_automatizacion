@@ -51,6 +51,36 @@ const shareClient =
 
 
 // ==========================================
+// ALMACENES (2026-11-23, decisión del usuario)
+// Gestión de Activos guarda los documentos de sus casos en su propio recurso compartido
+// (ACTIVOS_AZURE_SHARE: «gestionactivos» en producción, «gestionactivos-dev» en desarrollo), aparte de
+// los de Trámites y Gastos. Sin la variable se usa el de siempre, como antes del cambio.
+// Se crea la primera vez que se usa: no hay que crearlo a mano en el portal de Azure
+// ==========================================
+
+export type Almacen = "tramites" | "activos"
+
+export const shareActivos = () =>
+  process.env.ACTIVOS_AZURE_SHARE?.trim() || null
+
+let clienteActivos: Promise<ReturnType<typeof serviceClient.getShareClient>> | null = null
+
+const clienteDe = async (almacen: Almacen) => {
+  const nombre = almacen === "activos" ? shareActivos() : null
+  if (!nombre) return shareClient
+  if (!clienteActivos) {
+    const cliente = serviceClient.getShareClient(nombre)
+    // Si falla (permisos, red) se vuelve a intentar en la siguiente subida
+    clienteActivos = cliente.createIfNotExists().then(() => cliente).catch(error => {
+      clienteActivos = null
+      throw error
+    })
+  }
+  return clienteActivos
+}
+
+
+// ==========================================
 // CREDENCIALES PARA SAS
 // ==========================================
 
@@ -100,7 +130,9 @@ const sharedKeyCredential =
 
 export const crearDirectorio = async (
 
-  ruta: string
+  ruta: string,
+
+  almacen: Almacen = "tramites"
 
 ): Promise<ShareDirectoryClient> => {
 
@@ -126,7 +158,7 @@ export const crearDirectorio = async (
 
 
     const directoryClient =
-      shareClient.getDirectoryClient(
+      (await clienteDe(almacen)).getDirectoryClient(
         rutaActual
       )
 
@@ -136,7 +168,7 @@ export const crearDirectorio = async (
   }
 
 
-  return shareClient.getDirectoryClient(
+  return (await clienteDe(almacen)).getDirectoryClient(
     ruta
   )
 
@@ -182,13 +214,16 @@ export const subirArchivo = async (
 
   nombreArchivo: string,
 
-  buffer: Buffer
+  buffer: Buffer,
+
+  almacen: Almacen = "tramites"
 
 ): Promise<string> => {
 
   const directoryClient =
     await crearDirectorio(
-      rutaDirectorio
+      rutaDirectorio,
+      almacen
     )
 
   const fileClient =
@@ -281,12 +316,14 @@ export const obtenerArchivo = async (
 
   rutaDirectorio: string,
 
-  nombreArchivo: string
+  nombreArchivo: string,
+
+  almacen: Almacen = "tramites"
 
 ): Promise<Buffer> => {
 
   const directoryClient =
-    shareClient.getDirectoryClient(
+    (await clienteDe(almacen)).getDirectoryClient(
       rutaDirectorio
     )
 
@@ -310,12 +347,14 @@ export const eliminarArchivo = async (
 
   rutaDirectorio: string,
 
-  nombreArchivo: string
+  nombreArchivo: string,
+
+  almacen: Almacen = "tramites"
 
 ): Promise<void> => {
 
   const directoryClient =
-    shareClient.getDirectoryClient(
+    (await clienteDe(almacen)).getDirectoryClient(
       rutaDirectorio
     )
 

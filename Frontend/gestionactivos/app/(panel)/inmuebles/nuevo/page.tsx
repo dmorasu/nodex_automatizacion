@@ -135,9 +135,8 @@ function Individual() {
             <Campo etiqueta="Número de documento" req error={err('documento') ?? (d.tipoDocumento === 'NIT' && d.documento.length > 10 ? 'El NIT admite máximo 10 dígitos en total, incluido el dígito de verificación.' : undefined)} ayuda={d.tipoDocumento === 'NIT' ? 'Solo números. Máximo 10 dígitos en total, incluido el dígito de verificación.' : 'Solo números.'}><Entrada inputMode="numeric" maxLength={d.tipoDocumento === 'NIT' ? 10 : undefined} value={d.documento} onChange={(e) => set('documento', d.tipoDocumento === 'NIT' ? e.target.value.replace(/\D/g, '').slice(0, 10) : e.target.value.replace(/\D/g, ''))} /></Campo>
           </div>
           <div className="mt-5">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">Contacto principal <span className="ml-1 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-700">Obligatorio</span><span className="block text-xs font-normal text-tinta-tenue">Nombre, correo y teléfono son necesarios para enviar la solicitud inicial al locatario.</span></span>{d.contactos.length < 5 && <Boton v="fantasma" icono="plus" onClick={() => set('contactos', [...d.contactos, { nombre: '', correo: '', telefono: '' }])}>Agregar contacto</Boton>}</div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">Contacto principal <span className="ml-1 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-700">Obligatorio</span></span>{d.contactos.length < 5 && <Boton v="fantasma" icono="plus" onClick={() => set('contactos', [...d.contactos, { nombre: '', correo: '', telefono: '' }])}>Agregar contacto</Boton>}</div>
             {err('contactos') && <p className="mb-2 text-xs text-rojo">{err('contactos')}</p>}
-            <p className="mb-2 text-xs font-medium text-tinta-suave">Teléfono de contacto obligatorio: registra celular o teléfono fijo. Si diligencias celular, debe tener 10 dígitos.</p>
             <div className="space-y-2">
                 {d.contactos.map((c, i) => {
                 const up = (k: keyof Contacto, v: string) => set('contactos', lista(d.contactos, i, { ...c, [k]: v }));
@@ -232,7 +231,6 @@ function Individual() {
         ) : (
           <p className="mt-2 rounded-md bg-blue-50 p-2 text-xs text-blue-900">Hay otro número en el caso ({dc.otroTelefono?.nombre || 'otro contacto'}), así que <b>no se avisa al banco</b>: llama a ese número y queda una alerta para actualizar el dato. El correo inicial sale con normalidad.</p>
         )}
-        <p className="mt-2 text-xs text-tinta-tenue">Queda en la línea de tiempo. Esta versión no transmite correos reales.</p>
       </Modal>
     </div>
     </div>
@@ -271,7 +269,6 @@ function ActualizarPrgMasivo() {
   return <>
     <Boton v="secundario" icono="edit" onClick={() => setAbierto(true)}>Actualizar PRG masivo</Boton>
     <Modal abierto={abierto} onCerrar={() => setAbierto(false)} ancho="max-w-3xl" titulo="Actualizar PRG masivo" pie={<><Boton v="secundario" onClick={() => setAbierto(false)}>Cancelar</Boton><Boton icono="check" disabled={!validas.length} onClick={aplicar}>Actualizar {validas.length} PRG</Boton></>}>
-      <p className="text-xs text-tinta-suave">El caso conserva actividad, responsable, historial y tiempo. En la trazabilidad queda «Banco cambia PRG».</p>
       <div className="mt-3 flex flex-wrap gap-2"><Boton v="secundario" icono="download" onClick={plantilla}>Descargar plantilla</Boton><input ref={ref} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void leer(f); e.target.value = ''; }} /><Boton icono="upload" onClick={() => ref.current?.click()}>Subir archivo</Boton></div>
       {filas && <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-borde"><table className="w-full text-xs"><thead className="sticky top-0 bg-fondo text-left"><tr>{['Fila', 'Contrato', 'Matrícula', 'PRG actual', 'PRG nuevo', 'Resultado'].map((h) => <th key={h} className="px-2 py-1.5 font-medium">{h}</th>)}</tr></thead><tbody>{filas.map((f) => <tr key={f.fila} className={cx('border-t border-borde-suave', f.error && 'bg-red-50/60')}><td className="px-2 py-1">{f.fila}</td><td className="px-2 py-1">{f.contrato}</td><td className="px-2 py-1">{f.matricula}</td><td className="px-2 py-1">{f.caso?.prgs.at(-1)?.prg ?? '—'}</td><td className="px-2 py-1">{f.prg}</td><td className="px-2 py-1">{f.error ? <span className="text-rojo">{f.error}</span> : <span className="text-green-700">Lista</span>}</td></tr>)}</tbody></table></div>}
     </Modal>
@@ -397,7 +394,6 @@ function Cargue() {
           {archivo && <span className="text-xs text-tinta-suave">{archivo}</span>}
           <ActualizarPrgMasivo />
         </div>
-        <p className="mt-3 text-xs text-tinta-tenue">La plantilla trae tres hojas: Instrucciones, Casos (la que se llena, una fila por PRG) y Listas (valores para copiar y pegar tal cual).</p>
       </Tarjeta>
       {filas && (
         <Tarjeta titulo={`Vista previa · ${filas.length} ${filas.length === 1 ? 'fila' : 'filas'}`} sub={`${validas.length} listas para crear (${porContrato} ${porContrato === 1 ? 'contrato' : 'contratos'}, un solo correo inicial por contrato) · ${filas.length - validas.length} con errores: corrígelas en el Excel y vuelve a subirlo.`} acciones={<Boton icono="check" disabled={!validas.length} onClick={() => crearTodos()}>Crear {validas.length} casos</Boton>} cuerpo="p-0">
@@ -436,7 +432,6 @@ function Cargue() {
       )}
       <Modal abierto={confirmarMasivo} onCerrar={() => setConfirmarMasivo(false)} titulo="Hay datos de contacto que irían al banco" pie={<><Boton v="secundario" onClick={() => setConfirmarMasivo(false)}>Revisar archivo</Boton><Boton v="peligro" icono="check" onClick={() => { setConfirmarMasivo(false); crearTodos(true); }}>Continuar con {conAvisoContacto} caso(s)</Boton></>}>
         <p className="text-xs">{conAvisoContacto} caso(s) quedarán <b>Sin validación de datos de contacto</b> y se enviará un aviso a <b>Marbel y Michael</b>, porque no hay ningún número válido o falta el correo o el nombre principal.</p>
-        <p className="mt-2 text-xs text-tinta-tenue">Queda en la trazabilidad. Esta versión de pruebas no transmite correos reales.</p>
       </Modal>
     </div>
   );

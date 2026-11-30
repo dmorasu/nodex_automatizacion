@@ -26,6 +26,10 @@ class ActivosLineas extends Model {
   @Column({ type: DataType.STRING(30) })
   declare color: string | null
 
+  // INMUEBLES | VEHICULOS | AMBOS (ver FLUJOS_LINEA): grupo en la portada y carpeta de sus documentos
+  @Column({ type: DataType.STRING(20) })
+  declare flujo: string | null
+
   // ACTIVA | PROXIMAMENTE | INACTIVA (ver ESTADOS_LINEA)
   @AllowNull(false)
   @Default('PROXIMAMENTE')

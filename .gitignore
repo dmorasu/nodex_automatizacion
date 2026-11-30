@@ -18,3 +18,6 @@ Backend/dist/
 
 # Guías de transporte reales para probar el OCR (tienen datos personales: no subir)
 docs/guias-ejemplo/
+
+# Caché de TypeScript
+*.tsbuildinfo

@@ -1,14 +1,10 @@
 import { QueryTypes } from 'sequelize'
 import { db } from '../../../config/db'
 import ActivosVinculos from '../../../models/activos/vinculos'
-import { eliminarArchivo, subirArchivo } from '../../azureFileStorage'
 import { estadoModuloActivos } from '../estadoModulo'
-import { ahora, hoy } from './lib/dominio/calendario'
-import { nuevoId } from './lib/dominio/motor'
-import type { Documento } from './lib/dominio/tipos'
+import { ahora } from './lib/dominio/calendario'
 import { ejecutar } from './ejecutar'
-import { leerCasosPorId, soloDigitos } from './persistencia'
-import { extension, PREFIJO_ARCHIVO } from './rutaArchivo'
+import { leerCasosPorId } from './persistencia'
 import { TIPOS_VINCULO } from './vinculos'
 
 // =====================================
@@ -17,14 +13,12 @@ import { TIPOS_VINCULO } from './vinculos'
 // tramitadores/documentosTramite.ts, con require diferido y solo con MODULO_ACTIVOS=si). Nada de esto
 // frena al trámite: si falla, queda en el log. Solo para trámites creados desde un caso (activos_vinculos).
 //   · Trámite finalizado o desistido → gestión del sistema en la bitácora del caso.
-//   · Documento que sube el tramitador → copia en los documentos del caso como «Otro documento»
-//     (los tipos del tramitador no corresponden con los de Inmuebles: la analista lo ve con su nombre).
+//   · Documento que sube el tramitador → gestión del sistema en la bitácora. El archivo no se copia
+//     (2026-11-23): el caso lo lee del trámite (documentosTramites.ts).
 // =====================================
 
 // Estados del trámite que se avisan en el caso (los que lo cierran)
 const ESTADOS_AVISADOS = ['finalizado', 'desistido']
-const LIMITE = 10 * 1024 * 1024
-const PERMITIDAS = ['pdf', 'jpg', 'jpeg', 'png']
 
 // El proceso debe tener el módulo listo (la API lo tiene; un proceso sin él no toca los casos)
 const disponible = () => estadoModuloActivos().estado === 'LISTO'
@@ -54,35 +48,15 @@ export const alCambiarEstadoTramite = async (tramiteId: number, estado: string |
   }
 }
 
-export type ArchivoTramite = { buffer: Buffer, nombre: string }
-
-export const alSubirDocumentosTramite = async (tramiteId: number, tipoNombre: string, archivos: ArchivoTramite[]) => {
-  if (!disponible() || !archivos.length) return
+// Documentos que sube el tramitador al trámite: no se copian al caso (el caso los lee del trámite,
+// documentosTramites.ts); queda una gestión del sistema en la bitácora para que la analista se entere
+export const alSubirDocumentosTramite = async (tramiteId: number, tipoNombre: string, nombres: string[]) => {
+  if (!disponible() || !nombres.length) return
   try {
     const casos = await casosDelTramite(tramiteId)
-    for (const caso of casos) {
-      // Misma carpeta por contrato de los documentos de Inmuebles (archivos.ts)
-      const carpeta = `${(process.env.ACTIVOS_AZURE_CARPETA?.trim() || 'activos').replace(/\/+$/, '')}/inmuebles/${soloDigitos(caso.contratos[0] ?? '') || caso.codigo}`
-      for (const archivo of archivos) {
-        const ext = extension(archivo.nombre)
-        // Lo que el caso no admite (otros formatos o más de 10 MB) se queda solo en el trámite
-        if (!PERMITIDAS.includes(ext) || archivo.buffer.length > LIMITE) continue
-        const nombre = `Trámite #${tramiteId} · ${tipoNombre} - ${archivo.nombre}`.replace(/[\\/]/g, '_').slice(0, 200)
-        const nombreAzure = `tramite${tramiteId}_${Date.now()}_${Math.round(Math.random() * 1e6)}.${ext}`
-        await subirArchivo(carpeta, nombreAzure, archivo.buffer)
-        const doc: Documento = {
-          id: nuevoId('d'), tipo: 'otro', nombreArchivo: nombre, tamanoKb: Math.max(1, Math.round(archivo.buffer.length / 1024)),
-          origen: 'GPA', cargadoPor: 'sistema', fechaCarga: hoy(), estado: 'REVISADO',
-          archivoKey: `${PREFIJO_ARCHIVO}${carpeta}/${nombreAzure}`
-        }
-        try {
-          await ejecutar({ t: 'doc', codigo: caso.codigo, doc })
-        } catch (error) {
-          await eliminarArchivo(carpeta, nombreAzure).catch(() => undefined)
-          throw error
-        }
-      }
-    }
+    const lista = nombres.slice(0, 5).join(', ') + (nombres.length > 5 ? ` y ${nombres.length - 5} más` : '')
+    const comentario = `El trámite #${tramiteId} recibió ${nombres.length === 1 ? 'un documento' : `${nombres.length} documentos`} (${tipoNombre}): ${lista}. Se ven en la pestaña de trámites del caso.`
+    for (const caso of casos) await ejecutar({ t: 'sistema', codigo: caso.codigo, comentario, fechaHora: ahora() })
   } catch (error) {
     registrar(`documentos del trámite #${tramiteId}`, error)
   }

@@ -50,12 +50,22 @@ export function Portal({ vista }: { vista: Vista }) {
         </div>
       </header>
       <main className="cascada mx-auto max-w-3xl space-y-4 px-4 py-6">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-semibold">Hola, {vista.saludo}</h1>
-            <p className="text-xs text-tinta-tenue">Contrato {vista.resumen.contratos} · actualizado {fechaCorta(s.fecha)}, {s.hora}{s.ayer && ' (día anterior)'}</p>
+        {/* Cabecera con el mismo diseño de la ficha del caso en Gestión de Activos (2026-11-23) */}
+        <section className="overflow-hidden rounded-2xl border border-borde bg-white shadow-sm">
+          <div className="h-1.5 bg-gradient-to-r from-[#5eead4] via-[#06b6d4] to-[#0e7490]" />
+          <div className="flex items-start gap-4 p-5 sm:p-6">
+            <span className="hidden h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#5eead4] via-[#06b6d4] to-[#0e7490] text-white shadow-lg shadow-cyan-200/60 sm:grid"><Icon n="building" className="h-6 w-6" /></span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-primario">Finalización Leasing Inmuebles</div>
+              <h1 className="text-2xl font-bold tracking-tight">Hola, {vista.saludo}</h1>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="inline-flex items-center gap-1 rounded-md bg-primario-suave px-2 py-1 text-primario-oscuro ring-1 ring-primario-borde"><span className="text-primario">Contrato</span><b className="font-semibold tabular-nums">{vista.resumen.contratos}</b></span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-fondo px-2 py-1 text-tinta-suave ring-1 ring-borde"><span className="text-tinta-tenue">{vista.resumen.varias ? 'Matrículas' : 'Matrícula'}</span><b className="font-semibold tabular-nums">{vista.resumen.matriculas}</b></span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-fondo px-2 py-1 text-tinta-suave ring-1 ring-borde"><Icon n="clock" className="h-3 w-3 text-tinta-tenue" />Actualizado {fechaCorta(s.fecha)}, {s.hora}{s.ayer && ' (día anterior)'}</span>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
         {vista.encuesta && !encuestaVista && (
           <a href={vista.encuesta} onClick={abrirEncuesta} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-2xl border border-primario-borde bg-primario-suave px-4 py-3 text-sm hover:bg-cyan-100">
             <Icon n="star" className="h-5 w-5 shrink-0 text-primario" />
@@ -270,7 +280,6 @@ function Tramite({ vista, onCargar, onLlamada, onConfirmar }: { vista: Vista, on
           </ol>
         </div>
         {t.proximaEtapa && <p className="mt-3 text-xs text-tinta-suave">Lo que sigue: <b>{t.proximaEtapa}</b></p>}
-        {t.notaMutacion && <p className="mt-4 flex gap-2 text-xs text-tinta-tenue"><Icon n="info" className="h-4 w-4 shrink-0" />Los dos últimos pasos dependen de la autoridad catastral. Todos los tiempos son aproximados.</p>}
       </section>
 
       {/* 4. Lo demás, plegado */}
@@ -281,20 +290,17 @@ function Tramite({ vista, onCargar, onLlamada, onConfirmar }: { vista: Vista, on
         <Avisos a={vista.avisos} />
       </Plegable>
       <Plegable titulo="Datos del contrato" icono="file" resumen={`Matrícula ${r.matriculas}`}>
-        <dl className="grid grid-cols-2 gap-4 text-sm">
+        <dl className="grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-3">
           {([['Contrato', r.contratos], [r.tipoDocumento, r.documento], [r.varias ? 'Matrículas' : 'Matrícula', r.matriculas], ['Fecha de asignación', fechaLarga(r.fechaAsignacion)], ['Estado', r.estado]] as const).map(([k, v]) => (
-            <div key={k} className="min-w-0"><dt className="text-xs text-tinta-tenue">{k}</dt><dd className="mt-0.5 break-words font-semibold">{v}</dd></div>
+            <div key={k} className="min-w-0 rounded-lg border border-borde-suave bg-fondo/60 px-3 py-2.5"><dt className="text-[10px] font-semibold uppercase tracking-wide text-tinta-tenue">{k}</dt><dd className="mt-0.5 break-words font-semibold">{v}</dd></div>
           ))}
         </dl>
         {vista.inmuebles.length > 1 && (
-          <div className="mt-4 text-sm">
-            <div className="text-xs text-tinta-tenue">Este contrato incluye {vista.inmuebles.length} inmuebles · lo que hagas aquí aplica a todos</div>
-            <ul className="mt-1">{vista.inmuebles.map((x) => <li key={x.prg} className="flex justify-between gap-3 border-b border-borde-suave py-1"><span>{x.prg}</span><span className="text-tinta-suave">Matrícula {x.matricula}</span></li>)}</ul>
+          <div className="mt-4 overflow-hidden rounded-lg border border-borde text-sm">
+            <div className="flex justify-between gap-3 bg-slate-50 px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500"><span>Inmueble ({vista.inmuebles.length})</span><span>Matrícula</span></div>
+            <ul className="divide-y divide-slate-100">{vista.inmuebles.map((x) => <li key={x.prg} className="flex justify-between gap-3 px-3 py-2.5"><span>{x.prg}</span><span className="tabular-nums text-tinta-suave">{x.matricula}</span></li>)}</ul>
           </div>
         )}
-        <div className="mt-4 rounded-lg bg-fondo p-3 text-xs text-tinta-suave">
-          <b className="text-tinta">¿Qué significa esta etapa?</b> {t.queSignifica}
-        </div>
       </Plegable>
     </>
   )
@@ -333,7 +339,6 @@ function Llamada({ l, onListo }: { l: Vista['llamada'], onListo: (confirmacion?:
   const diasLlamada = new Set(l.dias)
   const [msj, setMsj] = useState<Mensaje>(null)
   const [enviando, iniciar] = useTransition()
-  const juridica = l.motivos.juridica.includes(motivo)
 
   if (l.solicitada) {
     const s = l.solicitada
@@ -358,7 +363,6 @@ function Llamada({ l, onListo }: { l: Vista['llamada'], onListo: (confirmacion?:
         <optgroup label="Tu trámite (te llama tu analista)">{l.motivos.analista.map((m) => <option key={m}>{m}</option>)}</optgroup>
         {l.motivos.juridica.length > 0 && <optgroup label="Dudas jurídicas (te llama la abogada)">{l.motivos.juridica.map((m) => <option key={m}>{m}</option>)}</optgroup>}
       </select>
-      <p className="text-xs text-tinta-tenue">{juridica ? 'Te llamará la abogada que revisa tu escritura.' : 'Te llamará la analista que lleva tu trámite.'}</p>
       <Aviso r={msj} />
       <div className="flex gap-2">
         <Boton type="button" v="texto" onClick={() => onListo()}>Cancelar</Boton>
@@ -497,7 +501,6 @@ function Nodi({ nombre, sugeridas }: { nombre: string, sugeridas: string[] }) {
         <input value={entrada} onChange={(e) => setEntrada(e.target.value.slice(0, 300))} placeholder="Escribe tu pregunta" aria-label="Pregunta para Nodi" className={cx(campo, 'min-w-0 flex-1')} />
         <Boton type="submit" disabled={pensando} aria-label="Preguntar"><Icon n="send" /></Boton>
       </form>
-      <p className="mt-2 text-[11px] text-tinta-tenue">Nodi responde preguntas generales; no ve tu caso. Para revisarlo, pídenos que te llamemos.</p>
     </div>
   )
 }
@@ -555,7 +558,6 @@ function Carga({ vista, onVolver }: { vista: Vista, onVolver: () => void }) {
       <div className="text-sm text-tinta-suave"><button onClick={onVolver} className="hover:underline">Mi trámite</button> › Acción requerida › <span className="text-primario">Cargar documentos</span></div>
       <section className="rounded-2xl border border-borde bg-white p-6">
         <h1 className="text-xl font-semibold">Cargar documentos</h1>
-        <p className="text-sm text-tinta-suave">Adjunta los documentos solicitados para continuar con tu trámite. Formatos permitidos: PDF, JPG, PNG · Tamaño máximo: 10 MB por archivo.</p>
         {d.preguntaTercero && (
           <div className="mt-4 rounded-xl border border-borde p-4 text-sm">
             <div className="font-semibold">¿La escritura quedará a nombre de un tercero?</div>
@@ -564,28 +566,31 @@ function Carga({ vista, onVolver }: { vista: Vista, onVolver: () => void }) {
                 <button key={t} type="button" onClick={() => tercero(si)} className={cx('rounded-lg border px-3 py-1.5 text-sm font-medium', d.tercero === si ? 'border-primario bg-primario text-white' : 'border-primario text-primario')}>{t}</button>
               ))}
             </div>
-            <p className="mt-1.5 text-xs text-tinta-tenue">Solo si es a un tercero te pedimos el formato de instrucción irrevocable.</p>
           </div>
         )}
-        <ul className="mt-5 divide-y divide-borde-suave rounded-xl border border-borde">
+        {/* Lista con el estilo de las tablas de Nodex Gastos: encabezado en mayúscula pequeña y filas espaciadas */}
+        <div className="mt-5 overflow-hidden rounded-xl border border-borde">
+        <div className="hidden gap-4 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:grid sm:grid-cols-[2.5rem_minmax(0,1.3fr)_minmax(0,1fr)_11.5rem]"><span /><span>Documento</span><span>Estado</span><span /></div>
+        <ul className="divide-y divide-slate-100">
           {d.lista.map((x) => {
             const f = arch[x.id]
             const estado = f ? { t: 'Listo para enviar', tono: 'bg-cyan-50 text-cyan-700', s: f.name } : { t: x.estado.t, tono: TONO[x.estado.tono], s: x.estado.s }
             return (
-              <li key={x.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <li key={x.id} className={cx('flex flex-wrap items-center gap-3 px-4 py-4 transition-colors sm:grid sm:gap-4 sm:grid-cols-[2.5rem_minmax(0,1.3fr)_minmax(0,1fr)_11.5rem]', f ? 'bg-primario-suave/40' : 'hover:bg-slate-50')}>
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-primario-suave text-primario"><Icon n="file" /></span>
-                <div className="min-w-[200px] flex-1"><div className="text-sm font-semibold">{x.nombre}</div><div className="text-xs text-tinta-tenue">{x.diferible ? 'Puedes entregarlo hasta la firma' : x.obligatorio ? 'Obligatorio' : 'Si aplica'}</div></div>
-                <div className="min-w-[200px] flex-1"><span className={cx('rounded-md px-2 py-0.5 text-xs font-semibold', estado.tono)}>{estado.t}</span><div className="mt-0.5 text-xs text-tinta-suave">{estado.s}</div></div>
+                <div className="min-w-[200px] flex-1 sm:min-w-0"><div className="text-sm font-semibold">{x.nombre}</div><div className="text-xs text-tinta-tenue">{x.diferible ? 'Puedes entregarlo hasta la firma' : x.obligatorio ? 'Obligatorio' : 'Si aplica'}</div></div>
+                <div className="min-w-[200px] flex-1 sm:min-w-0"><span className={cx('rounded-md px-2 py-0.5 text-xs font-semibold', estado.tono)}>{estado.t}</span><div className="mt-0.5 text-xs text-tinta-suave">{estado.s}</div></div>
                 {(x.cargable || f) && (
                   <>
                     <input ref={(el) => { refs.current[x.id] = el }} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => { elegir(x.id, e.target.files?.[0]); e.target.value = '' }} />
-                    <Boton v="borde" onClick={() => refs.current[x.id]?.click()}><Icon n="upload" />{f ? 'Cambiar' : 'Cargar documento'}</Boton>
+                    <Boton v="borde" className="sm:w-full" onClick={() => refs.current[x.id]?.click()}><Icon n="upload" />{f ? 'Cambiar' : 'Cargar documento'}</Boton>
                   </>
                 )}
               </li>
             )
           })}
         </ul>
+        </div>
         <Aviso r={msj} />
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <Boton v="borde" onClick={onVolver}>Cancelar</Boton>

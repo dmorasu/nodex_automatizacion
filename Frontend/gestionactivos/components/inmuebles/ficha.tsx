@@ -34,7 +34,7 @@ import { ACTIVIDADES_GUIADAS, PanelGuiado } from './gestion-guiada';
 import { faltanParaPasar, ultimoDoc } from '@/lib/inmuebles/dominio/documentos';
 import { BarraCola, pasoSiguiente, Situacion } from './situacion';
 import { ACTOR_COLOR, Segmentos } from './graficos';
-import { avisar, Boton, Buscable, Campo, Copiar, cx, DatoContacto, Entrada, Area, EtiquetaAlerta, EtiquetaEstado, EtiquetaResponsable, Icon, Modal, PanelLateral, Pestanas, pesos, Pildora, Selector, Tarjeta, Vacio } from './ui';
+import { avisar, Boton, Buscable, Campo, Copiar, cx, DatoContacto, Entrada, Area, EtiquetaAlerta, EtiquetaEstado, EtiquetaResponsable, Icon, Modal, ModalTrabajo, Pestanas, pesos, Pildora, Selector, Tarjeta, Vacio } from './ui';
 
 type Modo = 'gpa' | 'banco';
 
@@ -122,14 +122,17 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
         </div>
       </Tarjeta>
       {editable && (
-        <PanelLateral abierto={panelAbierto} onCerrar={cerrarPanel} titulo={tituloGestion(preset.act)} sub={<>Contrato {caso.contratos[0] ?? caso.codigo} · {prgActual(caso)} · {a.nombre}</>}>
+        <ModalTrabajo abierto={panelAbierto} onCerrar={cerrarPanel} titulo={tituloGestion(preset.act)} sub={<>Contrato {caso.contratos[0] ?? caso.codigo} · {prgActual(caso)} · {a.nombre}</>}>
           <PanelGestion caso={caso} key={`${caso.codigo}|${caso.actividadId}|${caso.gestiones.filter((g) => !g.automatica).length}`} preset={preset} onGuardado={alGuardar} />
-        </PanelLateral>
+        </ModalTrabajo>
       )}
       {modo === 'banco' && <p className="text-xs text-tinta-tenue">Responsable actual: {RESPONSABLE_NOMBRE[a.responsable]}.</p>}
     </div>
   );
 }
+
+/** Dos iniciales para el círculo de la persona a cargo. */
+const iniciales = (nombre: string) => nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '—';
 
 function Cabecera({ caso, d, modo, children }: { caso: Caso; d: Derivados; modo: Modo; children?: React.ReactNode }) {
   const { usuario, reasignar, actualizarDatos, usuarios, asignaciones, casos, diag } = useDatos();
@@ -153,28 +156,48 @@ function Cabecera({ caso, d, modo, children }: { caso: Caso; d: Derivados; modo:
   // Rediseño 2026-11-17 (decisión del usuario): quién, en qué etapa va, tres relojes con nombre propio (solo se
   // resalta la próxima gestión, que es lo que controla la analista) y debajo la barra de acciones.
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="space-y-4 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold text-slate-800">Contrato {caso.contratos.join(' · ') || '—'}</h1>
-              {caso.estado !== 'EN TRÁMITE' && <EtiquetaEstado e={caso.estado} />}
-              {caso.validacionDatosContacto === 'SIN_VALIDACION_DATOS_CONTACTO' && <Pildora className="bg-amber-50 text-amber-900">Sin validación de datos de contacto</Pildora>}
-              {caso.transferenciaTercero && <Pildora className="bg-violet-50 text-violet-800">Transferencia a tercero</Pildora>}
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      {/* Franja con el degradado turquesa de la app (el mismo del saludo) */}
+      <div className="h-1.5 bg-gradient-to-r from-[#5eead4] via-[#06b6d4] to-[#0e7490]" />
+      <div className="space-y-5 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div className="flex min-w-0 items-start gap-4">
+            <span className="hidden h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#5eead4] via-[#06b6d4] to-[#0e7490] text-white shadow-lg shadow-cyan-200/60 sm:grid"><Icon n="building" className="h-6 w-6" /></span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-700">Contrato</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-800 tabular-nums">{caso.contratos.join(' · ') || '—'}</h1>
+                {caso.estado !== 'EN TRÁMITE' && <EtiquetaEstado e={caso.estado} />}
+                {caso.validacionDatosContacto === 'SIN_VALIDACION_DATOS_CONTACTO' && <Pildora className="bg-amber-50 text-amber-900">Sin validación de datos de contacto</Pildora>}
+                {caso.transferenciaTercero && <Pildora className="bg-violet-50 text-violet-800">Transferencia a tercero</Pildora>}
+              </div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+                <span className="font-semibold text-slate-700">{caso.locatario}</span>
+                <span className="text-xs text-slate-400">{caso.tipoDocumento} {caso.documento}</span>
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="inline-flex items-center gap-1 rounded-md bg-cyan-50 px-2 py-1 font-semibold text-cyan-800 ring-1 ring-cyan-100" title={caso.prgs.map((x) => x.prg).join(' → ')}>
+                  <span className="tabular-nums">{prgActual(caso)}</span>
+                  {prgsContrato > 1 && <span className="font-normal text-cyan-700">· {prgsContrato} PRG en el contrato</span>}
+                  {modo === 'gpa' && caso.prgs.length < 5 && <button onClick={() => setPrg('')} className="ml-0.5 rounded text-cyan-700 hover:bg-cyan-100" title="Agregar PRG nuevo"><Icon n="plus" className="h-3.5 w-3.5" /></button>}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-1 text-slate-600 ring-1 ring-slate-200"><span className="text-slate-400">Matrícula</span><b className="font-semibold tabular-nums">{caso.matricula || '—'}</b></span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-1 text-slate-600 ring-1 ring-slate-200"><Icon n="map" className="h-3 w-3 text-slate-400" />{caso.municipio.split(',')[0] || '—'}</span>
+              </div>
+              {caso.motivoEstado && (caso.estado === 'SUSPENDIDO' || caso.estado === 'DESISTIDO') && <p className="mt-2 text-xs text-ambar">Motivo: {caso.motivoEstado}</p>}
             </div>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
-              <span className="font-medium text-slate-700">{caso.locatario}</span><span>· {caso.tipoDocumento} {caso.documento}</span>
-              <span>· {prgActual(caso)}{prgsContrato > 1 && ` (${prgsContrato} PRG en el contrato)`}</span>
-              {modo === 'gpa' && caso.prgs.length < 5 && <button onClick={() => setPrg('')} className="text-primario" title="Agregar PRG nuevo"><Icon n="plus" className="h-3.5 w-3.5" /></button>}
-            </p>
-            {caso.motivoEstado && (caso.estado === 'SUSPENDIDO' || caso.estado === 'DESISTIDO') && <p className="mt-1 text-xs text-ambar">Motivo: {caso.motivoEstado}</p>}
           </div>
-          <div className="text-left text-xs sm:text-right">
-            <div className="text-sm font-semibold text-slate-800">{a.nombre}</div>
-            <div className="mt-0.5 text-slate-500">
-              {modo === 'gpa' ? <>A cargo de <b className="font-semibold text-slate-700">{nombreUsuario(caso.analistaId)}</b></> : <>En manos de <b className="font-semibold text-slate-700">{RESPONSABLE_NOMBRE[a.responsable]}</b></>}
-              {esCoord && <button onClick={() => { setNuevoAn(''); setMotivo(''); setReas(true); }} className="ml-2 font-semibold text-primario hover:underline">Reasignar</button>}
+          <div className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 sm:w-auto sm:min-w-[260px] sm:max-w-sm">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Actividad actual</div>
+            <div className="mt-0.5 text-sm font-semibold leading-snug text-slate-800">{a.nombre}</div>
+            <div className="mt-2.5 flex items-center gap-2 border-t border-slate-200 pt-2.5 text-xs text-slate-500">
+              {modo === 'gpa' ? (
+                <>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-cyan-600 text-[10px] font-bold text-white">{iniciales(nombreUsuario(caso.analistaId))}</span>
+                  <span className="min-w-0 leading-tight"><span className="block text-[10.5px] text-slate-400">A cargo de</span><b className="block truncate font-semibold text-slate-700">{nombreUsuario(caso.analistaId)}</b></span>
+                </>
+              ) : <span>En manos de <b className="font-semibold text-slate-700">{RESPONSABLE_NOMBRE[a.responsable]}</b></span>}
+              {esCoord && <button onClick={() => { setNuevoAn(''); setMotivo(''); setReas(true); }} className="ml-auto shrink-0 rounded-md px-2 py-1 font-semibold text-primario hover:bg-cyan-50">Reasignar</button>}
             </div>
           </div>
         </div>
@@ -186,10 +209,10 @@ function Cabecera({ caso, d, modo, children }: { caso: Caso; d: Derivados; modo:
         <div className="space-y-3">
           {porContrato ? (
             <div className="rounded-lg bg-fondo p-3 text-xs text-tinta-suave">
-              Este caso está en la regla de <b className="text-tinta">reparto por contrato</b>: se reasigna el contrato <b className="text-tinta">{clave || 'sin número'}</b>{delContrato.length > 1 && <> y sus <b className="text-tinta">{delContrato.length} casos</b> ({delContrato.map((c) => prgActual(c)).join(', ')})</>}, para que un mismo contrato no quede repartido. La asignación queda guardada y no la cambia el reparto automático.
+              Se reasigna el contrato <b className="text-tinta">{clave || 'sin número'}</b>{delContrato.length > 1 && <> y sus <b className="text-tinta">{delContrato.length} casos</b> ({delContrato.map((c) => prgActual(c)).join(', ')})</>}.
               {asig && <div className="mt-1 text-xs">Asignación actual: {nombreUsuario(asig.analistaId)} · {ORIGEN[asig.origen]} · {fmt(asig.fecha)}{asig.posicion ? ` · posición ${asig.posicion}` : ''}</div>}
             </div>
-          ) : <p className="text-xs text-tinta-suave">La actividad actual ({a.nombre}) es del equipo <b>{a.grupo ?? '—'}</b>. La persona elegida prevalece sobre el reparto por carga mientras el caso esté en actividades de su equipo.</p>}
+          ) : null}
           <Campo etiqueta="Nueva persona responsable" req><Selector value={nuevoAn} onChange={(e) => setNuevoAn(e.target.value)}><option value="">Selecciona…</option>{candidatos.map((u) => <option key={u.id} value={u.id}>{u.nombre}{u.grupo === a.grupo ? '' : ` — ${u.grupo} (otro equipo)`}</option>)}</Selector></Campo>
           <Campo etiqueta="Motivo" req ayuda="Queda en la trazabilidad del caso y en el historial de asignaciones."><Entrada value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: equilibrar carga, cambio de equipo…" /></Campo>
           {hist.length > 0 && (
@@ -415,7 +438,6 @@ function Resumen({ caso, d, editable }: { caso: Caso; d: Derivados; editable: bo
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
           <div className="font-medium">Tiempo en suspendido: {susp.reduce((s, p) => s + p.dias, 0)} días calendario</div>
           <ul className="mt-1 text-xs text-tinta-suave">{susp.map((p, i) => <li key={i}>Del {fmt(p.desde)} {p.hasta ? `al ${fmt(p.hasta)}` : 'a hoy (sigue suspendido)'} · {p.dias} días</li>)}</ul>
-          <div className="mt-1 text-[11px] text-tinta-tenue">El caso sigue generando alertas mientras está suspendido y estos días cuentan dentro del ANS.</div>
         </div>
       )}
       <details className="group rounded-lg border border-borde-suave px-3 py-2">
@@ -467,7 +489,6 @@ function SeguimientoMutacion({ caso }: { caso: Caso }) {
       </div>
       <div className="mt-1 text-2xl font-semibold tabular-nums">{dias}<span className="ml-1 text-xs font-normal text-tinta-tenue">/ {TIEMPOS.mutacion} días {TIEMPOS.unidadMutacion} con catastro {fin ? `(finalizada el ${fmt(fin)})` : 'a hoy'}</span></div>
       <div className="mt-2 h-1.5 rounded-full bg-white"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (dias / TIEMPOS.mutacion) * 100)}%`, background: tono === 'rojo' ? '#d03b3b' : tono === 'ambar' ? '#eda100' : '#0ca30c' }} /></div>
-      <p className="mt-1.5 text-[11px] text-tinta-tenue">Se mide aparte: el ANS del banco cerró al radicar y este tiempo no suma.</p>
     </div>
   );
 }
@@ -647,7 +668,7 @@ export function GestionRapida({ codigo, siguiente, onCambiar, onCerrar }: { codi
   };
   const ultimas = caso ? [...caso.gestiones].filter((g) => g.origen !== 'MIGRACION').sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3) : [];
   return (
-    <PanelLateral abierto={!!caso} onCerrar={onCerrar} ancho="sm:max-w-[520px]"
+    <ModalTrabajo abierto={!!caso} onCerrar={onCerrar} ancho="sm:max-w-[600px]"
       titulo={caso ? <>Contrato {caso.contratos[0] ?? caso.codigo}</> : ''}
       sub={caso ? <>{caso.locatario} · {prgActual(caso)} · {ACT[caso.actividadId].nombre}</> : undefined}>
       {caso && (
@@ -668,7 +689,7 @@ export function GestionRapida({ codigo, siguiente, onCambiar, onCerrar }: { codi
           </div>
         </div>
       )}
-    </PanelLateral>
+    </ModalTrabajo>
   );
 }
 
@@ -846,7 +867,6 @@ function PanelGestion({ caso, preset, onGuardado }: { caso: Caso; preset: { act:
         <label className="text-xs text-tinta-suave">Franja<Selector className="mt-1 w-60" value={franjaAg} onChange={(e) => setFranjaAg(e.target.value)}><option>Mañana (7:30 a. m. a 12:00 m.)</option><option>Tarde (2:00 p. m. a 5:00 p. m.)</option><option>Cualquier hora</option></Selector></label>
       </div>
       <div className="flex flex-wrap gap-1.5">{[1, 2, 3, 5].map((n) => { const f = sumarHabiles(hoy, n); return <button key={n} type="button" onClick={() => setFechaAg(f)} className={cx('rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1', fechaAg === f ? 'bg-primario text-white ring-primario' : 'bg-white text-tinta-suave ring-borde')}>{n === 1 ? 'Siguiente día hábil' : `En ${n} días hábiles`} · {fmt(f)}</button>; })}</div>
-      <p className="text-[11px] text-tinta-tenue">Máximo {MAX_DIAS_AGENDA} días, solo días hábiles. Esa fecha reemplaza la próxima gestión automática.</p>
     </div>
   );
   if (cerrado && usuario?.rol !== 'COORDINADOR') return <p className="text-xs text-tinta-suave">El caso está cerrado ({caso.estado === 'DESISTIDO' ? 'desistido' : 'mutación finalizada'}).</p>;

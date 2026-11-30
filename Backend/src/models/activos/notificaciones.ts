@@ -4,7 +4,7 @@ import ActivosLineas from './lineas'
 import ActivosCasos from './casos'
 
 export type AdjuntoNotificacion =
-  | { rutaDirectorio: string, nombreArchivo: string, nombre: string, tipo: string }
+  | { rutaDirectorio: string, nombreArchivo: string, nombre: string, tipo: string, almacen?: 'tramites' | 'activos' }
   | { formato: string }
 
 // Cada correo del módulo. Se guarda completo aquí y a la cola «activos-correos» solo viaja el id:

@@ -8,8 +8,8 @@ import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react"
 import { Pencil, Plus, X } from "lucide-react"
 import { guardarLinea } from "@/actions/administracion"
 import { conservarCampos } from "@/src/lib/formularios"
-import { NOMBRES_ESTADO_LINEA } from "@/src/auth/permisos"
-import { ESTADOS_LINEA, type Catalogos, type EstadoLinea, type Linea } from "@/src/schemas"
+import { NOMBRES_ESTADO_LINEA, NOMBRES_FLUJO_LINEA } from "@/src/auth/permisos"
+import { ESTADOS_LINEA, FLUJOS_LINEA, type Catalogos, type EstadoLinea, type Linea } from "@/src/schemas"
 import SelectBuscable from "@/components/ui/SelectBuscable"
 import { ICONOS_LINEA } from "@/components/ui/iconosLinea"
 import IconoLinea from "@/components/ui/IconoLinea"
@@ -61,7 +61,7 @@ export default function TablaLineas({ lineas, catalogos, esAdministrador }: Prop
                       <IconoLinea icono={linea.icono} size={16} className="shrink-0 text-cyan-500" />
                       <div>
                         <p className="font-semibold text-slate-700">{linea.nombre}</p>
-                        <p className="text-[10px] text-slate-400">{linea.codigo}</p>
+                        <p className="text-[10px] text-slate-400">{linea.codigo} · {NOMBRES_FLUJO_LINEA[linea.flujo]}</p>
                       </div>
                     </div>
                   </td>
@@ -164,6 +164,13 @@ function FormularioLinea({ linea, catalogos, esAdministrador, alTerminar }: Prop
           <select id="icono" name="icono" defaultValue={linea?.icono ?? ""} className={claseInput}>
             <option value="">Genérico</option>
             {Object.keys(ICONOS_LINEA).map(icono => <option key={icono} value={icono}>{icono}</option>)}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="flujo" className={claseLabel}>Flujo</label>
+          <select id="flujo" name="flujo" defaultValue={linea?.flujo ?? "INMUEBLES"} className={claseInput}>
+            {FLUJOS_LINEA.map(flujo => <option key={flujo} value={flujo}>{NOMBRES_FLUJO_LINEA[flujo]}</option>)}
           </select>
         </div>
 

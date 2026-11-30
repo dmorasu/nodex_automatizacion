@@ -30,7 +30,7 @@ const auditar = (quien: Quien, accion: string, entidad: string, entidadId: strin
 export const datosDeSesion = async (usuario: Usuarios, rolesAsignados: string[], perfiles: ActivosPerfilesLinea[], esGeneral: boolean) => {
   const lineas = await ActivosLineas.findAll({
     where: { estado: { [Op.ne]: ESTADOS_LINEA.INACTIVA } },
-    attributes: ['id', 'codigo', 'nombre', 'icono', 'color', 'estado', 'orden'],
+    attributes: ['id', 'codigo', 'nombre', 'icono', 'color', 'flujo', 'estado', 'orden'],
     order: [['orden', 'ASC'], ['nombre', 'ASC']]
   })
   const perfilesPorLinea = new Map<number, string[]>()
@@ -74,7 +74,7 @@ export const listarLineas = async () => {
 }
 
 export type DatosLinea = {
-  codigo?: string, nombre?: string, icono?: string | null, color?: string | null, estado?: string,
+  codigo?: string, nombre?: string, icono?: string | null, color?: string | null, flujo?: string | null, estado?: string,
   orden?: number, operacionId?: number | null, clienteEmpresarialId?: number | null
 }
 

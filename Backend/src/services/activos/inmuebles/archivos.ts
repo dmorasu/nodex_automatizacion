@@ -1,5 +1,6 @@
 import ActivosCasos from '../../../models/activos/casos'
 import ActivosAuditoria from '../../../models/activos/auditoria'
+import ActivosLineas from '../../../models/activos/lineas'
 import { ErrorGastos } from '../../gastos/errores'
 import { eliminarArchivo, obtenerArchivo, subirArchivo } from '../../azureFileStorage'
 import { nuevoId } from './lib/dominio/motor'
@@ -9,19 +10,21 @@ import type { Caso, Documento } from './lib/dominio/tipos'
 import { ejecutar } from './ejecutar'
 import { leerCasosPorId, soloDigitos } from './persistencia'
 import { exigirAcceso, exigirCargarDocumento, type Contexto } from './acceso'
-import { archivoDeDocumento, extension, PREFIJO_ARCHIVO as PREFIJO } from './rutaArchivo'
+import { archivoDeDocumento, claveArchivo, extension, raizActivos } from './rutaArchivo'
 
 // =====================================
 // ARCHIVOS DE LOS DOCUMENTOS DE INMUEBLES (etapa 3)
 // Azure File Share, como el resto de Nodex. Reglas del diseño y del manual técnico:
-//   · carpeta por contrato: <ACTIVOS_AZURE_CARPETA>/inmuebles/<contrato>/ (el contrato es lo que
-//     comparten los PRG: el documento cargado en un PRG se ve en los demás, con el mismo archivo);
+//   · recurso compartido propio de Activos (ACTIVOS_AZURE_SHARE, 2026-11-23) con carpeta por flujo, línea
+//     y contrato: <flujo>/<línea>/<contrato>/, ej. inmuebles/finalizaciones-leasing-inmuebles/123456/. La
+//     línea va por su código (fijo), no por su nombre (se cambia en la app). El contrato es lo que comparten
+//     los PRG: el documento cargado en un PRG se ve en los demás, con el mismo archivo;
 //   · el soporte de radicación de la mutación es de cada PRG: …/<contrato>/<PRG>/;
 //   · cada carga es una versión nueva (nunca se sobrescribe);
 //   · PDF, JPG o PNG de hasta 10 MB; la minuta y los documentos que se trabajan en Word, también .doc
 //     y .docx (igual que la pantalla del prototipo). Se revisa el contenido, no solo la extensión.
-// El documento guarda en `archivoKey` «azure:<carpeta>/<nombre>» (el prototipo guardaba ahí la
-// clave de IndexedDB); la base lo copia a ruta_directorio y nombre_azure.
+// El documento guarda en `archivoKey` «activos:<carpeta>/<nombre>» (ver rutaArchivo.ts; el prototipo
+// guardaba ahí la clave de IndexedDB); la base lo copia a ruta_directorio y nombre_azure.
 // =====================================
 
 export const LIMITE_ARCHIVO = 10 * 1024 * 1024
@@ -38,10 +41,23 @@ const contenidoValido = (ext: string, b: Buffer) => {
   return false
 }
 
-const carpetaBase = () => (process.env.ACTIVOS_AZURE_CARPETA?.trim() || 'activos').replace(/\/+$/, '')
-const carpetaDe = (caso: Caso, tipo: string) => {
+// Carpeta de la línea («inmuebles/finalizaciones-leasing-inmuebles»). Código y flujo no cambian: se guardan
+// en memoria
+const carpetasLinea = new Map<number, string>()
+const carpetaDeLinea = async (lineaId: number) => {
+  const guardada = carpetasLinea.get(lineaId)
+  if (guardada) return guardada
+  const linea = await ActivosLineas.findByPk(lineaId, { attributes: ['codigo', 'flujo'] })
+  if (!linea) throw new ErrorGastos('No existe la línea', 404)
+  const slug = (texto: string) => texto.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const carpeta = `${slug(linea.flujo || 'INMUEBLES')}/${slug(linea.codigo)}`
+  carpetasLinea.set(lineaId, carpeta)
+  return carpeta
+}
+
+const carpetaDe = async (lineaId: number, caso: Caso, tipo: string) => {
   const contrato = soloDigitos(caso.contratos[0] ?? '') || caso.codigo
-  const base = `${carpetaBase()}/inmuebles/${contrato}`
+  const base = `${raizActivos()}${await carpetaDeLinea(lineaId)}/${contrato}`
   if (tipo !== 'soporte-mutacion') return base
   const prg = (caso.prgs.at(-1)?.prg ?? caso.codigo).replace(/[^\w-]/g, '')
   return `${base}/${prg}`
@@ -73,16 +89,16 @@ export const subirDocumentoCaso = async (ctx: Contexto, usuarioId: string, codig
   const caso = await casoPorCodigo(ctx, codigo)
   exigirAcceso(ctx, caso, 'gestion')
   const version = caso.documentos.filter(d => d.tipo === tipo && !d.id.includes('@')).length + 1
-  const rutaDirectorio = carpetaDe(caso, tipo)
+  const rutaDirectorio = await carpetaDe(ctx.lineaId, caso, tipo)
   const nombreAzure = `${tipo}_v${version}_${Date.now()}.${ext}`
-  await subirArchivo(rutaDirectorio, nombreAzure, archivo.buffer)
+  await subirArchivo(rutaDirectorio, nombreAzure, archivo.buffer, 'activos')
 
   const doc: Documento = {
     id: nuevoId('d'), tipo, nombreArchivo: nombre, tamanoKb: Math.max(1, Math.round(archivo.buffer.length / 1024)),
     origen: 'GPA', cargadoPor: usuarioId, fechaCarga: hoy(),
     // Como la pantalla del prototipo: lo que nadie revisa queda revisado al cargarlo
     estado: TIPO_DOC[tipo]?.revisa ? 'POR REVISAR' : 'REVISADO',
-    archivoKey: `${PREFIJO}${rutaDirectorio}/${nombreAzure}`
+    archivoKey: claveArchivo(rutaDirectorio, nombreAzure)
   }
   try {
     return await ejecutar({ t: 'doc', codigo, doc }, undefined, (_op, casos) => {
@@ -91,7 +107,7 @@ export const subirDocumentoCaso = async (ctx: Contexto, usuarioId: string, codig
       exigirAcceso(ctx, c, 'gestion')
     })
   } catch (error) {
-    await eliminarArchivo(rutaDirectorio, nombreAzure).catch(() => undefined)
+    await eliminarArchivo(rutaDirectorio, nombreAzure, 'activos').catch(() => undefined)
     throw error
   }
 }
@@ -106,22 +122,22 @@ export const subirDocumentoPortal = async (codigo: string, tipo: string, archivo
   const ext = extension(nombre)
   if (!['pdf', 'jpg', 'jpeg', 'png'].includes(ext)) throw new ErrorGastos('Formato no permitido. Usa PDF, JPG o PNG.')
   if (!contenidoValido(ext, archivo.buffer)) throw new ErrorGastos('El contenido del archivo no corresponde a su formato')
-  const fila = await ActivosCasos.findOne({ where: { codigo }, attributes: ['id'] })
+  const fila = await ActivosCasos.findOne({ where: { codigo }, attributes: ['id', 'lineaId'] })
   if (!fila) throw new ErrorGastos('No existe el caso', 404)
   const [caso] = await leerCasosPorId([fila.id])
   const version = caso.documentos.filter(d => d.tipo === tipo && !d.id.includes('@')).length + 1
-  const rutaDirectorio = carpetaDe(caso, tipo)
+  const rutaDirectorio = await carpetaDe(fila.lineaId, caso, tipo)
   const nombreAzure = `${tipo}_v${version}_${Date.now()}.${ext}`
-  await subirArchivo(rutaDirectorio, nombreAzure, archivo.buffer)
+  await subirArchivo(rutaDirectorio, nombreAzure, archivo.buffer, 'activos')
   const doc: Documento = {
     id: nuevoId('d'), tipo, nombreArchivo: nombre, tamanoKb: Math.max(1, Math.round(archivo.buffer.length / 1024)),
     origen: 'PORTAL', cargadoPor: 'portal', fechaCarga: hoy(), estado: 'POR REVISAR',
-    archivoKey: `${PREFIJO}${rutaDirectorio}/${nombreAzure}`
+    archivoKey: claveArchivo(rutaDirectorio, nombreAzure)
   }
   try {
     return await ejecutar({ t: 'doc', codigo, doc })
   } catch (error) {
-    await eliminarArchivo(rutaDirectorio, nombreAzure).catch(() => undefined)
+    await eliminarArchivo(rutaDirectorio, nombreAzure, 'activos').catch(() => undefined)
     throw error
   }
 }
@@ -134,7 +150,7 @@ export const descargarDocumentoCaso = async (ctx: Contexto, usuarioId: number, c
   if (!doc) throw new ErrorGastos('El documento no existe en el caso', 404)
   const archivo = archivoDeDocumento(doc)
   if (!archivo) throw new ErrorGastos('Este documento no tiene archivo en la plataforma', 404)
-  const contenido = await obtenerArchivo(archivo.rutaDirectorio, archivo.nombreAzure)
+  const contenido = await obtenerArchivo(archivo.rutaDirectorio, archivo.nombreAzure, archivo.almacen)
   await ActivosAuditoria.create({
     usuarioId, accion: 'descargar', entidad: 'activos_documentos', entidadId: `${codigo}/${docId}`.slice(0, 60),
     detalle: { linea: ctx.lineaId, tipo: doc.tipo, nombre: doc.nombreArchivo }, ip: ip?.slice(0, 60) ?? null

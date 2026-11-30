@@ -1,4 +1,4 @@
-import type { EstadoLinea, PerfilLinea, Sesion } from "../schemas"
+import type { EstadoLinea, FlujoLinea, PerfilLinea, Sesion } from "../schemas"
 
 // Perfiles generales de Gestión de Activos (se asignan en Administración → Perfiles generales)
 export const ADMIN = "ADMIN_GESTION_ACTIVOS"
@@ -14,6 +14,12 @@ export const NOMBRES_PERFIL_LINEA: Record<PerfilLinea, string> = {
   ANALISTA: "Analista",
   ABOGADO: "Abogado",
   BANCO: "Banco (consulta)"
+}
+
+export const NOMBRES_FLUJO_LINEA: Record<FlujoLinea, string> = {
+  INMUEBLES: "Inmuebles",
+  VEHICULOS: "Vehículos",
+  AMBOS: "Inmuebles y vehículos"
 }
 
 export const NOMBRES_ESTADO_LINEA: Record<EstadoLinea, string> = {

@@ -24,6 +24,7 @@ const idONulo = (formData: FormData, campo: string) => (texto(formData, campo) ?
 const datosLinea = (formData: FormData) => ({
   nombre: texto(formData, "nombre"),
   icono: texto(formData, "icono") || null,
+  flujo: texto(formData, "flujo") || "INMUEBLES",
   orden: Number(texto(formData, "orden") || 0),
   operacionId: idONulo(formData, "operacionId"),
   clienteEmpresarialId: idONulo(formData, "clienteEmpresarialId"),

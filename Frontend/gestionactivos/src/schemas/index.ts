@@ -13,6 +13,9 @@ export const ErrorRespuestaSchema = z.object({
 })
 
 export const ESTADOS_LINEA = ["ACTIVA", "PROXIMAMENTE", "INACTIVA"] as const
+// Qué gestiona la línea: separa la portada en Inmuebles y Vehículos (AMBOS sale en los dos)
+export const FLUJOS_LINEA = ["INMUEBLES", "VEHICULOS", "AMBOS"] as const
+export type FlujoLinea = typeof FLUJOS_LINEA[number]
 export const PERFILES_LINEA = ["COORDINADOR", "ANALISTA", "ABOGADO", "BANCO"] as const
 
 // Línea tal como la ve el usuario en la portada (GET /activos/me)
@@ -22,6 +25,8 @@ export const LineaUsuarioSchema = z.object({
   nombre: z.string(),
   icono: z.string().nullable(),
   color: z.string().nullable(),
+  // Sin flujo (línea creada antes del 2026-11-23 y aún sin ajustar) cuenta como Inmuebles
+  flujo: z.enum(FLUJOS_LINEA).nullable().catch(null).transform(f => f ?? "INMUEBLES"),
   estado: z.enum(ESTADOS_LINEA),
   orden: z.number(),
   perfiles: z.array(z.string())
@@ -45,6 +50,8 @@ export const LineaSchema = z.object({
   nombre: z.string(),
   icono: z.string().nullable(),
   color: z.string().nullable(),
+  // Sin flujo (línea creada antes del 2026-11-23 y aún sin ajustar) cuenta como Inmuebles
+  flujo: z.enum(FLUJOS_LINEA).nullable().catch(null).transform(f => f ?? "INMUEBLES"),
   estado: z.enum(ESTADOS_LINEA),
   orden: z.number(),
   operacionId: z.number().nullable(),

@@ -3,12 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Caso } from '@/lib/inmuebles/dominio/tipos';
 import { hoy } from '@/lib/inmuebles/dominio/calendario';
 import { api, ErrorApi, useDatos } from './store';
-import { Area, Boton, Buscable, Campo, cx, Entrada, Icon, PanelLateral, pesos, Pildora, Selector, Vacio, avisar } from './ui';
+import Link from 'next/link';
+import { Area, Boton, Buscable, Campo, cx, Entrada, Icon, ModalTrabajo, pesos, Pildora, Selector, Vacio, avisar } from './ui';
+import { CampoDireccion, type LugarElegido } from './campo-direccion';
 
 // =====================================
 // TRÁMITES, GASTOS Y ANTICIPOS DESDE EL CASO (etapa 4)
-// Pestaña de la ficha: lo creado desde el caso con su estado de hoy, y tres botones que abren un panel
-// lateral con los datos del caso ya puestos. La analista elige y confirma; el servidor completa lo demás
+// Pestaña de la ficha: lo creado desde el caso con su estado de hoy, y tres botones que abren un modal
+// con los datos del caso ya puestos. La analista elige y confirma; el servidor completa lo demás
 // (locatario, matrícula, contrato, operación de la línea) y deja la gestión en el historial.
 // =====================================
 
@@ -24,7 +26,9 @@ type Opciones = {
   caso: { municipioId: number | null; entidadId: number | null; matricula: string; contrato: string | null; locatario: string; documento: string; notaria: string | null; descripcionInmueble: string };
   linea: { operacionId: number | null; clienteEmpresarialId: number | null };
 };
-type Vinculo = { tipo: 'TRAMITE' | 'GASTO' | 'ANTICIPO'; id: number; numero: string; descripcion: string; estado: string; valor: number | null; creado: string; tramiteId?: number | null };
+// Documento de un trámite: el caso no lo copia, lo lee del trámite (documentosTramites.ts del Backend)
+type DocTramite = { id: number; nombre: string; tipo: string | null; tamanoKb: number; fecha: string };
+type Vinculo = { tipo: 'TRAMITE' | 'GASTO' | 'ANTICIPO'; id: number; numero: string; descripcion: string; estado: string; valor: number | null; creado: string; tramiteId?: number | null; documentos?: DocTramite[] };
 type Beneficiario = { id: number; tipoIdentificacion: string; identificacion: string; nombre: string; banco: string | null };
 type Panel = 'tramite' | 'gastos' | 'anticipo' | null;
 
@@ -57,6 +61,14 @@ export function TramitesGastos({ caso, editable }: { caso: Caso; editable: boole
     }
   }, [caso.codigo]);
   useEffect(() => { void cargar(); }, [cargar]);
+  // Las opciones (con la configuración de la línea) se piden al abrir la pestaña: si a la línea le falta la
+  // operación o el cliente empresarial, se dice antes de abrir el formulario y no después de llenarlo
+  useEffect(() => {
+    if (!editable) return;
+    api<Opciones>(`/casos/${encodeURIComponent(caso.codigo)}/vinculos/opciones`).then(setOpciones).catch(() => undefined);
+  }, [editable, caso.codigo]);
+  const sinOperacion = !!opciones && !opciones.linea.operacionId;
+  const sinCliente = !!opciones && !opciones.linea.clienteEmpresarialId;
 
   const abrir = async (p: Panel) => {
     setPanel(p);
@@ -84,11 +96,23 @@ export function TramitesGastos({ caso, editable }: { caso: Caso; editable: boole
 
   return (
     <div className="space-y-4">
+      {editable && (sinOperacion || sinCliente) && (
+        <div className="flex flex-wrap items-start gap-2 rounded-md bg-amber-50 px-3 py-2.5 text-xs text-amber-800 ring-1 ring-amber-200">
+          <Icon n="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">
+            {sinOperacion
+              ? <>Para crear trámites, gastos y anticipos, la línea necesita su <b>operación</b> (centro de costos){sinCliente ? <> y su <b>cliente empresarial</b></> : null}.</>
+              : <>Para solicitar anticipos, la línea necesita su <b>cliente empresarial</b>.</>}
+            {' '}Se asigna en Administración → Líneas → Editar.
+          </span>
+          <Link href="/administracion" className="shrink-0 font-semibold text-amber-900 underline-offset-2 hover:underline">Ir a Administración</Link>
+        </div>
+      )}
       {editable && (
         <div className="flex flex-wrap gap-2">
-          <Boton icono="plus" onClick={() => abrir('tramite')}>Crear trámite</Boton>
-          <Boton v="secundario" icono="plus" onClick={() => abrir('gastos')}>Crear gastos</Boton>
-          <Boton v="secundario" icono="plus" onClick={() => abrir('anticipo')}>Solicitar anticipo</Boton>
+          <Boton icono="plus" disabled={sinOperacion} onClick={() => abrir('tramite')}>Crear trámite</Boton>
+          <Boton v="secundario" icono="plus" disabled={sinOperacion} onClick={() => abrir('gastos')}>Crear gastos</Boton>
+          <Boton v="secundario" icono="plus" disabled={sinOperacion || sinCliente} onClick={() => abrir('anticipo')}>Solicitar anticipo</Boton>
         </div>
       )}
 
@@ -127,15 +151,46 @@ export function TramitesGastos({ caso, editable }: { caso: Caso; editable: boole
         </div>
       )}
 
+      {tramites.some((t) => t.documentos?.length) && (
+        <div className="space-y-3 border-t border-borde pt-4">
+          <h4 className="text-[11px] font-semibold uppercase tracking-wide text-tinta-tenue">Documentos de los trámites</h4>
+          {tramites.filter((t) => t.documentos?.length).map((t) => (
+            <div key={t.id} className="rounded-lg border border-borde">
+              <div className="flex items-center gap-2 border-b border-borde bg-fondo px-3 py-2 text-xs">
+                <Icon n="file" className="h-3.5 w-3.5 text-tinta-tenue" />
+                <span className="font-semibold text-slate-700">Trámite {t.numero}</span>
+                <span className="truncate text-tinta-suave">{t.descripcion}</span>
+                <span className="ml-auto shrink-0 text-[11px] text-tinta-tenue">{t.documentos!.length}</span>
+              </div>
+              <ul className="divide-y divide-borde">
+                {t.documentos!.map((d) => {
+                  const url = `/api/backend/activos/inmuebles/casos/${encodeURIComponent(caso.codigo)}/tramites/${t.id}/documentos/${d.id}/archivo`;
+                  return (
+                    <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs">
+                      <span className="min-w-0 flex-1 truncate font-medium text-slate-700" title={d.nombre}>{d.nombre}</span>
+                      <span className="text-[11px] text-tinta-tenue tabular-nums">{fechaCorta(d.fecha)} · {d.tamanoKb} KB</span>
+                      <span className="inline-flex items-center gap-2">
+                        <a href={url} target="_blank" rel="noreferrer" className="font-medium text-primario hover:underline">Previsualizar</a>
+                        <a href={`${url}?descargar=1`} className="font-medium text-primario hover:underline">Descargar</a>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+
       {editable && (
-        <PanelLateral abierto={panel !== null} onCerrar={cerrar} ancho={panel === 'gastos' ? 'sm:max-w-[640px]' : 'sm:max-w-[480px]'}
+        <ModalTrabajo abierto={panel !== null} onCerrar={cerrar} ancho={panel === 'gastos' ? 'sm:max-w-[720px]' : 'sm:max-w-[560px]'}
           titulo={panel === 'tramite' ? 'Crear trámite' : panel === 'gastos' ? 'Crear gastos' : 'Solicitar anticipo'}
           sub={<>{caso.locatario} · Matrícula {caso.matricula || '—'}</>}>
           {!opciones && <p className="text-xs text-tinta-tenue">Cargando…</p>}
           {opciones && panel === 'tramite' && <FormTramite caso={caso} op={opciones} onCreado={alCrear} />}
           {opciones && panel === 'gastos' && <FormGastos caso={caso} op={opciones} tramites={tramites} onCreado={alCrear} />}
           {opciones && panel === 'anticipo' && <FormAnticipo caso={caso} op={opciones} onCreado={alCrear} />}
-        </PanelLateral>
+        </ModalTrabajo>
       )}
     </div>
   );
@@ -278,8 +333,15 @@ function FormTramite({ caso, op, onCreado }: { caso: Caso; op: Opciones; onCread
   const [conGasto, setConGasto] = useState(false);
   const [gasto, setGasto] = useState<FilaGasto>(filaVacia());
   const [enviando, setEnviando] = useState(false);
+  // Punto exacto elegido en Google: va con el trámite (para las rutas de mensajeros), como en Trámites
+  const [lugar, setLugar] = useState<LugarElegido | null>(null);
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const sinOperacion = !op.linea.operacionId;
+  const alElegirLugar = (l: LugarElegido | null) => {
+    setLugar(l);
+    // Propone el municipio del lugar si está en el catálogo
+    if (l?.municipioId && op.catalogos.municipios.some((m) => m.id === l.municipioId)) set({ municipioId: String(l.municipioId) });
+  };
 
   const falta = !f.tramiteId ? 'el tipo de trámite' : !f.entidadId ? 'la entidad' : !f.municipioId ? 'el municipio' : !f.direccion.trim() ? 'la dirección'
     : !f.detalle.trim() ? 'el detalle' : !f.fechaEntregaResultado ? 'la fecha de entrega' : conGasto ? faltaEnGasto(gasto) : null;
@@ -290,7 +352,7 @@ function FormTramite({ caso, op, onCreado }: { caso: Caso; op: Opciones; onCread
     try {
       const r = await api<{ tramiteId: number; gastoCodigo: string | null }>(`/casos/${encodeURIComponent(caso.codigo)}/tramites`, {
         method: 'POST',
-        json: { ...f, tramiteId: Number(f.tramiteId), entidadId: Number(f.entidadId), municipioId: Number(f.municipioId), gasto: conGasto ? gastoParaEnviar(gasto) : null }
+        json: { ...f, tramiteId: Number(f.tramiteId), entidadId: Number(f.entidadId), municipioId: Number(f.municipioId), gasto: conGasto ? gastoParaEnviar(gasto) : null, latitud: lugar?.latitud ?? null, longitud: lugar?.longitud ?? null }
       });
       await onCreado(`Trámite #${r.tramiteId} creado${r.gastoCodigo ? ` con el gasto ${r.gastoCodigo}` : ''}`);
     } catch (e) {
@@ -321,7 +383,7 @@ function FormTramite({ caso, op, onCreado }: { caso: Caso; op: Opciones; onCread
         <Buscable opciones={op.catalogos.municipios.map((m) => ({ v: String(m.id), t: m.nombre, d: m.departamento ?? undefined }))} valor={f.municipioId} onCambio={(v) => set({ municipioId: v })} placeholder="Busca el municipio" />
       </Campo>
       <Campo etiqueta="Dirección" req>
-        <Entrada value={f.direccion} maxLength={100} onChange={(e) => set({ direccion: e.target.value })} />
+        <CampoDireccion valor={f.direccion} onCambio={(direccion) => set({ direccion })} onLugar={alElegirLugar} />
       </Campo>
       <Campo etiqueta="Detalle" req>
         <Area value={f.detalle} maxLength={200} onChange={(e) => set({ detalle: e.target.value })} />

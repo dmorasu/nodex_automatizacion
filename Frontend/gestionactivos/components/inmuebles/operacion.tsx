@@ -1,5 +1,4 @@
 'use client';
-import { TIEMPOS } from '@/lib/inmuebles/dominio/parametros';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import type React from 'react';
@@ -70,7 +69,6 @@ export function PlazosEtapas({ casos, qs }: { casos: Caso[]; qs: string }) {
         <td className="px-4 py-2 text-xs text-tinta-suave">{f.rad ? <>Hacia el <b className="text-tinta">{fmtCorto(f.rad)}</b> (caso típico)</> : '—'}{f.riesgo > 0 && <span className="text-rojo"> · {f.riesgo} en riesgo de ANS</span>}</td>
       </tr>)}</tbody>
     </table></div>
-    <p className="border-t border-borde-suave px-4 py-2 text-[11px] text-tinta-tenue">Plazo del Anexo Operativo en días hábiles. Un caso queda estacionado cuando supera el tiempo de la etapa; registro, desde {TIEMPOS.estacionadoRegistro} días hábiles.</p>
   </details>;
 }
 

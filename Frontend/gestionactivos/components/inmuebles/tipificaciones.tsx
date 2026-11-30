@@ -1,7 +1,7 @@
 'use client';
 import { fmt } from '@/lib/inmuebles/dominio/calendario';
 import { ultimoDoc } from '@/lib/inmuebles/dominio/documentos';
-import { avisaAlBanco, DOCS_BANCO, documentosDeVarios, motivosDeEtapa, TIPIFICACION_ILOCALIZADO, type Escalamiento, type MotivoEscalado } from '@/lib/inmuebles/dominio/tipificacion';
+import { DOCS_BANCO, documentosDeVarios, motivosDeEtapa, TIPIFICACION_ILOCALIZADO, type Escalamiento, type MotivoEscalado } from '@/lib/inmuebles/dominio/tipificacion';
 import type { Caso, ResultadoContacto } from '@/lib/inmuebles/dominio/tipos';
 import { CalendarioHabil } from './calendario-habil';
 import { Campo, cx, Entrada, Selector } from './ui';
@@ -60,7 +60,6 @@ export function TipificarEscalado({ valor, onCambio, hoy, sugerido, enContacto =
       {valor?.motivo === 'NO_EN_MERCURIO' && <div><div className="text-xs font-medium">¿Qué no se encontró en Mercurio? <span className="text-rojo">*</span></div><div className="mt-1 space-y-1">{DOCS_BANCO.map((d) => <label key={d} className="flex cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked={docs.includes(d)} onChange={(e) => onCambio({ ...valor, documentosBanco: e.target.checked ? [...docs, d] : docs.filter((x) => x !== d) })} />{d}</label>)}</div></div>}
       {valor?.motivo === 'OTRO' && <Campo etiqueta="¿Cuál es el motivo?" req><Entrada value={valor.otroMotivo ?? ''} maxLength={300} onChange={(e) => onCambio({ ...valor, otroMotivo: e.target.value })} /></Campo>}
       {valor?.motivo === 'DESISTE_PROCESO' && <p className="text-[11px] text-ambar">Sale aviso a Marbel y Michael para que validen. El caso queda en Escalado al banco y solo pasa a Desistido con su confirmación.</p>}
-      {valor && !avisaAlBanco(valor.motivo) && <p className="text-[11px] text-tinta-tenue">Este motivo queda en la trazabilidad y no genera aviso automático a Marbel y Michael.</p>}
     </div>
   );
 }

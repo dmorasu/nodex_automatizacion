@@ -253,6 +253,41 @@ export function PanelLateral({ abierto, onCerrar, titulo, sub, children, pie, an
   );
 }
 
+/**
+ * Modal de trabajo (decisión del usuario, 2026-11-23): registrar una gestión y crear trámites, gastos o
+ * anticipos se hace en un modal centrado, no en el panel lateral, porque le resulta más claro y fácil.
+ * Mismas propiedades que PanelLateral. El cuerpo se desplaza por dentro para que el pie con los botones
+ * quede siempre a la vista; en el celular ocupa toda la pantalla.
+ */
+export function ModalTrabajo({ abierto, onCerrar, titulo, sub, children, pie, ancho = 'sm:max-w-[560px]' }: { abierto: boolean; onCerrar: () => void; titulo: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode; pie?: React.ReactNode; ancho?: string }) {
+  useEffect(() => {
+    if (!abierto) return;
+    const f = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar();
+    window.addEventListener('keydown', f);
+    // La página de atrás no se desplaza mientras el modal está abierto
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', f); document.body.style.overflow = antes; };
+  }, [abierto, onCerrar]);
+  if (!abierto) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 sm:p-6" onMouseDown={onCerrar}>
+      <div role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}
+        className={cx('flex h-full w-full flex-col bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-xl', ancho)}>
+        <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-slate-700">{titulo}</h3>
+            {sub && <div className="mt-0.5 truncate text-xs text-slate-400">{sub}</div>}
+          </div>
+          <button type="button" onClick={onCerrar} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Cerrar"><Icon n="x" /></button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {pie && <footer className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">{pie}</footer>}
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------------ Etiquetas de estado ------------------------------ */
 export const COLOR_RESP: Record<Responsable, { fondo: string; texto: string; punto: string; hex: string }> = {
   GPA: { fondo: 'bg-blue-50', texto: 'text-blue-800', punto: 'bg-blue-600', hex: '#2a78d6' },

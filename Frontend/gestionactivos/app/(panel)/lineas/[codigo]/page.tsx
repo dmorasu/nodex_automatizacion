@@ -2,7 +2,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { ArrowLeft, Construction } from "lucide-react"
 import { requiereAcceso } from "@/src/auth/dal"
-import { aspectoDeLinea } from "@/components/ui/iconosLinea"
+import { ASPECTO_FLUJO } from "@/components/ui/iconosLinea"
 import IconoLinea from "@/components/ui/IconoLinea"
 
 // Entrada de cada línea. Su proceso (casos, colas, tableros) llega en las siguientes etapas;
@@ -15,7 +15,7 @@ export default async function LineaPage({ params }: { params: Promise<{ codigo: 
   // Las líneas con su proceso ya construido tienen sus propias pantallas
   if (linea.codigo === "FINALIZACIONES_LEASING_INMUEBLES") redirect("/inmuebles")
 
-  const { fondo, sombra } = aspectoDeLinea(linea.orden)
+  const { fondo, sombra } = ASPECTO_FLUJO[linea.flujo]
 
   return (
     <div className="space-y-6">

@@ -12,7 +12,7 @@ import { requiereSeguimiento } from '@/lib/inmuebles/dominio/indicadores';
 import type { EntradaGestion } from '@/lib/inmuebles/dominio/motor';
 import { plantillaANotaria, type IdPlantilla } from '@/lib/inmuebles/dominio/notificaciones';
 import type { Caso, Escritura, ResultadoContacto } from '@/lib/inmuebles/dominio/tipos';
-import { ABOGADOS_FIRMA, NOTARIAS, abogadoFirmaDe } from '@/lib/inmuebles/datos/catalogos';
+import { NOTARIAS, abogadoFirmaDe } from '@/lib/inmuebles/datos/catalogos';
 import { nombreUsuario, useDatos } from '@/components/inmuebles/store';
 import { CargarDocumento, EnlacesArchivo, subirArchivo } from './documentos';
 import { correoDe, VistaCorreo } from './notificaciones';
@@ -119,7 +119,6 @@ export function PanelGuiado({ caso, onGuardado }: { caso: Caso; onGuardado: () =
           <Boton v="secundario" icono="mail" onClick={() => registrar((c) => ({ comentario: conNota('El banco rechazó en listas: el adquiriente debe gestionarlo con el banco. Sigue en esta actividad.'), listas: 'RECHAZADO', notificacion: notif('PLR1', c) }), 'Rechazo registrado y locatario informado.')}>Rechazado: gestión del adquiriente</Boton>
           <Boton v="secundario" icono="x" onClick={() => { const adq = caso.adquiriente || 'sin nombre'; registrar((c) => ({ comentario: conNota(`Rechazo definitivo del banco en listas. Adquiriente anterior: ${adq}. Se pide nuevo adquiriente con sus documentos y formato.`), listas: 'RECHAZO_DEFINITIVO', nuevaActividadId: 'contacto-ok', notificacion: notif('PLR2', c) }), 'Rechazo definitivo: vuelve a Contacto Ok.'); }}>Rechazo definitivo</Boton>
         </div>
-        <p className="text-[11px] text-tinta-tenue">El ANS sigue corriendo mientras se cambia de adquiriente.</p>
       </>}
     </div></Tarjeta>;
   }
@@ -139,7 +138,6 @@ export function PanelGuiado({ caso, onGuardado }: { caso: Caso; onGuardado: () =
       <Bloque titulo="1. Minuta elaborada">
         <Versiones caso={caso} tipo="minuta" titulo="Historial de versiones" />
         <CargarDocumento caso={caso} tipo="minuta" etiqueta={nVersiones ? `Cargar versión V${nVersiones + 1}` : 'Cargar minuta'} />
-        <p className="text-[11px] text-tinta-tenue">Word o PDF. A la notaría va siempre la última versión.</p>
       </Bloque>
       <Bloque titulo="2. Notaría">
         <Campo etiqueta="Notaría" req><Buscable opciones={[...NOTARIAS].sort((p, q) => Number(q.municipio === munCaso) - Number(p.municipio === munCaso)).map((x) => ({ v: x.id, t: x.nombre }))} valor={notaria.id} placeholder="Escribe la notaría o la ciudad" onCambio={(id) => { const v = NOTARIAS.find((x) => x.id === id); setNotaria((x) => ({ ...x, id, tel: v?.telefonos ?? x.tel, correo: v?.correo ?? x.correo, dir: v?.direccion ?? x.dir })); }} /></Campo>
@@ -180,7 +178,6 @@ export function PanelGuiado({ caso, onGuardado }: { caso: Caso; onGuardado: () =
         {notaLibre}
         <Boton className="w-full" icono="mail" onClick={() => registrar((c) => ({ comentario: conNota('Seguimiento a la notaría: llamada y correo de seguimiento.'), llamadaRealizada: true, notificacion: notif('PNS', c), agendarLlamada: agenda(3, 'Seguimiento a la revisión de la minuta', 'NOTARIA') }), 'Seguimiento registrado; sigue en 3 días hábiles.')}>Llamé: registrar y enviar seguimiento</Boton>
         <Bloque titulo="¿La notaría devolvió la minuta?">
-          <p className="text-[11px] text-tinta-tenue">Al cargarla pasa a Primer visto bueno con la misma abogada y se detienen los recordatorios.</p>
           <CargarDocumento caso={caso} tipo="minuta-notaria" etiqueta="Cargar minuta devuelta" />
         </Bloque>
       </>}
@@ -278,7 +275,6 @@ export function PanelGuiado({ caso, onGuardado }: { caso: Caso; onGuardado: () =
       {firmante === 'APODERADO_BANCO' && <Aviso>La notaría se encarga de llevarla a firma: llama a la notaría para el seguimiento.</Aviso>}
       {firmante === 'CORRESPONSAL' && <><div className="grid gap-2 sm:grid-cols-2"><Campo etiqueta="Nombre" req><Entrada value={firmNombre} list="lista-corresponsales" onChange={(e) => setFirmNombre(e.target.value)} /></Campo><Campo etiqueta="Teléfono"><Entrada inputMode="tel" value={firmTel} onChange={(e) => setFirmTel(e.target.value)} /></Campo></div><datalist id="lista-corresponsales">{corresponsales.map((x) => <option key={x} value={x} />)}</datalist><Aviso>Llama al corresponsal y a la notaría.</Aviso></>}
       {firmante === 'ABOGADO_GPA' && <Aviso>Firma {abogadoGpa}: llama al abogado y a la notaría.</Aviso>}
-      {!abogadoGpa && <p className="text-[11px] text-tinta-tenue">Abogado GPA solo aplica en {Object.keys(ABOGADOS_FIRMA).join(' y ')}.</p>}
       {notaLibre}
       <Boton className="w-full" v="secundario" icono="clock" disabled={!!faltaF} onClick={() => registrar(() => ({ comentario: conNota(`Seguimiento a la firma · ${etiquetaFirmante}.${antes}`), llamadaRealizada: !!caso.llamadaAgendada, datos, proximaGestion: sumarHabiles(hoy, 3) }), 'Seguimiento registrado; sigue en 3 días hábiles.')}>Registrar seguimiento</Boton>
       <Bloque titulo="¿Ya firmó?">
@@ -317,7 +313,6 @@ export function PanelGuiado({ caso, onGuardado }: { caso: Caso; onGuardado: () =
   if (a === 'registro-ep') return <Tarjeta titulo="Seguimiento Registro EP"><div className="space-y-3">
     <Aviso><b>Turno:</b> {caso.escritura.turno || 'sin registrar'} · <a className="font-medium text-primario hover:underline" href={URL_SUPERNOTARIADO} target="_blank" rel="noreferrer">Consultar en Supernotariado</a></Aviso>
     <div className="flex flex-wrap gap-2"><CargarDocumento caso={caso} tipo="escritura-registrada" etiqueta="Cargar escritura registrada" /><CargarDocumento caso={caso} tipo="nota-devolutiva" etiqueta="Cargar nota devolutiva" /></div>
-    <p className="text-[11px] text-tinta-tenue">Al cargar la escritura registrada pasa a Recuperación EP; con la nota devolutiva, a Novedades de registro.</p>
   </div></Tarjeta>;
 
   /* ---------- Buen registro ---------- */

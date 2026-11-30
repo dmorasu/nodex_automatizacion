@@ -39,18 +39,59 @@ export const EQUIPOS_POR_LINEA: Record<string, Record<string, string>> = {
   }
 }
 
-// Las 8 líneas del catálogo (decisión del usuario, 2026-11-16). Daciones y Daciones en Pago son
-// una sola por ahora. Solo se insertan si no existen: nombre, estado y orden se cambian en la app
+// Flujo de cada línea: qué se gestiona (inmuebles o vehículos). Separa las líneas en la portada y la carpeta
+// de sus documentos en Azure. AMBOS = la línea atiende los dos (Clientes Particulares)
+export const FLUJOS_LINEA = {
+  INMUEBLES: 'INMUEBLES',
+  VEHICULOS: 'VEHICULOS',
+  AMBOS: 'AMBOS'
+} as const
+export type FlujoLinea = typeof FLUJOS_LINEA[keyof typeof FLUJOS_LINEA]
+
+const { INMUEBLES, VEHICULOS, AMBOS } = FLUJOS_LINEA
+const PROX = ESTADOS_LINEA.PROXIMAMENTE
+
+// Catálogo de líneas (decisión del usuario, 2026-11-23: 21 líneas, separadas en Inmuebles y Vehículos;
+// reemplaza las 8 del 2026-11-16). Solo se insertan las que faltan: nombre, estado y orden se cambian en la
+// app. Los códigos de las líneas que ya existían no cambian (la lógica y las carpetas de Azure dependen de
+// ellos): FINALIZACIONES_LEASING_INMUEBLES es «Día a Día», la única con su proceso construido
 export const LINEAS_INICIALES = [
-  { codigo: 'FINALIZACIONES_LEASING_INMUEBLES', nombre: 'Finalizaciones Leasing Inmuebles', icono: 'building', estado: ESTADOS_LINEA.ACTIVA, orden: 1 },
-  { codigo: 'FINALIZACIONES_LEASING_VEHICULOS', nombre: 'Finalizaciones Leasing Vehículos', icono: 'car', estado: ESTADOS_LINEA.PROXIMAMENTE, orden: 2 },
-  { codigo: 'DACIONES_EN_PAGO', nombre: 'Daciones en Pago', icono: 'hand-coins', estado: ESTADOS_LINEA.PROXIMAMENTE, orden: 3 },
-  { codigo: 'DIFERENTE_VIVIENDA', nombre: 'Diferente Vivienda', icono: 'store', estado: ESTADOS_LINEA.PROXIMAMENTE, orden: 4 },
-  { codigo: 'HIPOTECARIO', nombre: 'Hipotecario', icono: 'home', estado: ESTADOS_LINEA.PROXIMAMENTE, orden: 5 },
-  { codigo: 'VEHICULOS_DAVIVIENDA', nombre: 'Vehículos Davivienda', icono: 'truck', estado: ESTADOS_LINEA.PROXIMAMENTE, orden: 6 },
-  { codigo: 'ESCRITURACION', nombre: 'Escrituración', icono: 'file-signature', estado: ESTADOS_LINEA.PROXIMAMENTE, orden: 7 },
-  { codigo: 'LEASING_FINANCIERO', nombre: 'Leasing Financiero', icono: 'landmark', estado: ESTADOS_LINEA.PROXIMAMENTE, orden: 8 }
+  { codigo: 'FINALIZACIONES_LEASING_INMUEBLES', nombre: 'Finalizaciones Leasing Día a Día', icono: 'building', flujo: INMUEBLES, estado: ESTADOS_LINEA.ACTIVA, orden: 1 },
+  { codigo: 'FINALIZACIONES_LEASING_SANEAMIENTOS', nombre: 'Finalizaciones Leasing Saneamientos', icono: 'shield-check', flujo: INMUEBLES, estado: PROX, orden: 2 },
+  { codigo: 'FINALIZACIONES_LEASING_VEHICULOS', nombre: 'Finalizaciones Leasing Traspasos Masivos', icono: 'layers', flujo: VEHICULOS, estado: PROX, orden: 3 },
+  { codigo: 'FINALIZACIONES_SANEAMIENTOS_VEHICULOS', nombre: 'Finalizaciones Saneamientos', icono: 'wrench', flujo: VEHICULOS, estado: PROX, orden: 4 },
+  { codigo: 'FINALIZACIONES_CASOS_ESPECIALES', nombre: 'Finalizaciones Casos Especiales', icono: 'sparkles', flujo: VEHICULOS, estado: PROX, orden: 5 },
+  { codigo: 'POSTOBON', nombre: 'Postobón', icono: 'truck', flujo: VEHICULOS, estado: PROX, orden: 6 },
+  { codigo: 'VEHICULOS_DAVIVIENDA', nombre: 'Davivienda Comercialización', icono: 'badge-dollar', flujo: VEHICULOS, estado: PROX, orden: 7 },
+  { codigo: 'DAVIVIENDA_SANEAMIENTOS', nombre: 'Davivienda Saneamientos', icono: 'clipboard-check', flujo: VEHICULOS, estado: PROX, orden: 8 },
+  { codigo: 'SUFI_JURIDICO', nombre: 'Sufi Jurídico', icono: 'scale', flujo: VEHICULOS, estado: PROX, orden: 9 },
+  { codigo: 'SUFI_TRAMITES', nombre: 'Sufi Trámites', icono: 'car', flujo: VEHICULOS, estado: PROX, orden: 10 },
+  { codigo: 'LEASING_FINANCIERO', nombre: 'Leasing Financiero', icono: 'landmark', flujo: INMUEBLES, estado: PROX, orden: 11 },
+  { codigo: 'LEASING_HABITACIONAL', nombre: 'Leasing Habitacional', icono: 'home', flujo: INMUEBLES, estado: PROX, orden: 12 },
+  { codigo: 'HIPOTECARIO', nombre: 'Crédito Hipotecario', icono: 'key', flujo: INMUEBLES, estado: PROX, orden: 13 },
+  { codigo: 'DIFERENTE_VIVIENDA', nombre: 'Crédito Diferente de Vivienda', icono: 'store', flujo: INMUEBLES, estado: PROX, orden: 14 },
+  { codigo: 'DACIONES_EN_PAGO', nombre: 'Daciones Pymes', icono: 'hand-coins', flujo: INMUEBLES, estado: PROX, orden: 15 },
+  { codigo: 'DACIONES_EMPRESAS', nombre: 'Daciones Empresas', icono: 'briefcase', flujo: INMUEBLES, estado: PROX, orden: 16 },
+  { codigo: 'ESCRITURACION', nombre: 'Escrituración', icono: 'file-signature', flujo: INMUEBLES, estado: PROX, orden: 17 },
+  { codigo: 'PROCESOS_EJECUTIVOS_LEASING', nombre: 'Procesos Ejecutivos Leasing', icono: 'gavel', flujo: INMUEBLES, estado: PROX, orden: 18 },
+  { codigo: 'PROCESOS_JURIDICOS_LH_IR', nombre: 'Procesos Jurídicos Admón. LH e IR', icono: 'scale', flujo: INMUEBLES, estado: PROX, orden: 19 },
+  { codigo: 'COBROS_COACTIVOS', nombre: 'Cobros Coactivos', icono: 'receipt', flujo: INMUEBLES, estado: PROX, orden: 20 },
+  { codigo: 'CLIENTES_PARTICULARES', nombre: 'Clientes Particulares', icono: 'users', flujo: AMBOS, estado: PROX, orden: 21 }
 ]
+
+// Líneas que ya existían con el catálogo del 2026-11-16 (nombre y orden de entonces) → toman nombre, orden e
+// ícono nuevos (decisión del usuario, 2026-11-23). Se aplica una sola vez: solo si la línea conserva nombre y
+// orden de entonces (después ya no coinciden; si alguien la cambió en la app, no se pisa)
+export const LINEAS_ANTERIORES: Record<string, { nombre: string, orden: number }> = {
+  FINALIZACIONES_LEASING_INMUEBLES: { nombre: 'Finalizaciones Leasing Inmuebles', orden: 1 },
+  FINALIZACIONES_LEASING_VEHICULOS: { nombre: 'Finalizaciones Leasing Vehículos', orden: 2 },
+  DACIONES_EN_PAGO: { nombre: 'Daciones en Pago', orden: 3 },
+  DIFERENTE_VIVIENDA: { nombre: 'Diferente Vivienda', orden: 4 },
+  HIPOTECARIO: { nombre: 'Hipotecario', orden: 5 },
+  VEHICULOS_DAVIVIENDA: { nombre: 'Vehículos Davivienda', orden: 6 },
+  ESCRITURACION: { nombre: 'Escrituración', orden: 7 },
+  LEASING_FINANCIERO: { nombre: 'Leasing Financiero', orden: 8 }
+}
 
 export const ESTADOS_CASO = {
   EN_TRAMITE: 'EN_TRAMITE',

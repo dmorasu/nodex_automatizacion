@@ -4,7 +4,7 @@ import Roles from '../models/gastos/roles'
 import UsuarioRoles from '../models/gastos/usuarioRoles'
 import Usuarios from '../models/usuarios'
 import { ROLES } from '../services/gastos/constantes'
-import { LINEAS_INICIALES } from '../services/activos/constantes'
+import { LINEAS_ANTERIORES, LINEAS_INICIALES } from '../services/activos/constantes'
 import type * as ConfiguracionInmuebles from '../services/activos/inmuebles/configuracion'
 
 // =====================================
@@ -77,11 +77,20 @@ const sembrarPerfiles = async () => {
   }
 }
 
-// Solo se insertan las que faltan: nombre, estado y orden se cambian en la app y no se pisan
+// Solo se insertan las que faltan: nombre, estado y orden se cambian en la app y no se pisan.
+// 2026-11-23 · Las líneas del catálogo anterior toman nombre, orden e ícono nuevos solo si conservan nombre y
+// orden de entonces (idempotente: la segunda vez ya no coinciden), y el flujo solo si aún no tiene
 const sembrarLineas = async () => {
   const ActivosLineas = db.model('ActivosLineas')
   for (const linea of LINEAS_INICIALES) {
-    await ActivosLineas.findOrCreate({ where: { codigo: linea.codigo }, defaults: linea })
+    const [fila, creada] = await ActivosLineas.findOrCreate({ where: { codigo: linea.codigo }, defaults: linea })
+    if (creada) continue
+    const actual = fila.get() as { nombre: string, orden: number, flujo: string | null }
+    const antes = LINEAS_ANTERIORES[linea.codigo]
+    const cambios: Record<string, unknown> = {}
+    if (antes && antes.nombre === actual.nombre && antes.orden === actual.orden && (antes.nombre !== linea.nombre || antes.orden !== linea.orden)) Object.assign(cambios, { nombre: linea.nombre, orden: linea.orden, icono: linea.icono })
+    if (!actual.flujo) cambios.flujo = linea.flujo
+    if (Object.keys(cambios).length) await fila.update(cambios)
   }
 }
 
@@ -111,6 +120,8 @@ const asignarAdministradoresIniciales = async () => {
 // 2026-11-16 · Etapa 2: cargo y horario de cada perfil (las reglas de Inmuebles los usan). La tabla
 // la creó sync() en la etapa 0, por eso se agregan aquí
 const columnasNuevasActivos = async () => {
+  // 2026-11-23 · Flujo de la línea (Inmuebles, Vehículos o Ambos): portada y carpeta en Azure
+  await agregarColumnas('activos_lineas', [['flujo', 'VARCHAR(20)']])
   await agregarColumnas('activos_perfiles_linea', [
     ['cargo', 'VARCHAR(100)'],
     ['horario', 'JSONB']

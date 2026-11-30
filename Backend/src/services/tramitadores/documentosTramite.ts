@@ -38,11 +38,11 @@ export const registrarDocumentosTramite = async (
       comentario
     })))
 
-    // Gestión de Activos (etapa 4c): si el trámite se creó desde un caso, el documento se copia al
-    // caso. En segundo plano: nunca frena ni hace fallar la subida del tramitador
+    // Gestión de Activos: si el trámite se creó desde un caso, queda la nota en su bitácora (el caso lee
+    // el documento del trámite, no lo copia). En segundo plano: nunca frena ni hace fallar la subida
     if (moduloActivosEncendido()) {
       const { alSubirDocumentosTramite } = require('../activos/inmuebles/eventosTramites') as typeof import('../activos/inmuebles/eventosTramites')
-      void alSubirDocumentosTramite(solicitudTramiteId, TIPOS_DOCUMENTO_TRAMITE[tipoDocumento], archivos.map(a => ({ buffer: a.buffer, nombre: a.originalname })))
+      void alSubirDocumentosTramite(solicitudTramiteId, TIPOS_DOCUMENTO_TRAMITE[tipoDocumento], documentos.map(d => d.nombreOriginal))
     }
     return documentos
   } catch (error) {

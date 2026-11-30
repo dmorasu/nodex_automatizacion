@@ -1,5 +1,5 @@
 // PM2 · Nodex Gestión de Activos (PRUEBAS, base nodex_do). Instalación aparte de la producción:
-// carpeta /home/desarrolloti/nodex_activos_pruebas, rama activos/base, Redis base 5, modo ensayo.
+// carpeta /home/desarrolloti/nodex_activos_pruebas, rama activos/base, Redis base 7, modo ensayo.
 // Uso, desde la raíz de esa carpeta en el servidor:
 //   pm2 start deploy/ecosystem.activos-pruebas.config.js
 //   pm2 save

@@ -6,7 +6,7 @@ Instalación **aparte** de la producción, en el mismo servidor (`SRVWEBNOX02`).
 |---|---|
 | Carpeta | `/home/desarrolloti/nodex_activos_pruebas` (rama `activos/base`) |
 | Base | `nodex_do` (la de desarrollo, en 10.0.4.4) |
-| Redis | base **5** (producción usa la 0; debe estar vacía antes de arrancar: `redis-cli -n 5 dbsize` da 0) |
+| Redis | base **7** (producción usa la 0, el ensayo viejo la 1 y Tutelas la 5; debe estar vacía antes de arrancar: `redis-cli -n 7 dbsize` da 0) |
 | Modo | `MODO_ENSAYO=si`: todo correo va solo a `CORREO_ENSAYO` y no sale ningún WhatsApp |
 | API | 9200 (solo 127.0.0.1; los 9100-9101 son de Tutelas) |
 | API del portal | 9201 (solo 127.0.0.1, no se publica) |
@@ -64,7 +64,7 @@ DB_PASSWORD=<su clave>
 
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
-REDIS_DB=5                                 # ← obligatorio: la 0 es de producción
+REDIS_DB=7                                 # ← obligatorio: la 0 es de producción
 
 MODO_ENSAYO=si
 CORREO_ENSAYO=dmora@gomezpinedaabogados.com
@@ -87,7 +87,7 @@ URL_NODEX_GASTOS=https://gastos.nodexgpa.com
 **Comprobar antes de seguir** (si `DB_NAME` dice `nodex`, las pruebas escribirían en producción):
 ```bash
 grep -E "^(PORT|HOST|DB_NAME|REDIS_DB|MODO_ENSAYO|MODULO_ACTIVOS|ACTIVOS_AZURE_SHARE)=" /home/desarrolloti/nodex_activos_pruebas/Backend/.env
-# PORT=9200 · HOST=127.0.0.1 · DB_NAME=nodex_do · REDIS_DB=5 · MODO_ENSAYO=si · MODULO_ACTIVOS=si · ACTIVOS_AZURE_SHARE=gestionactivos-pruebas
+# PORT=9200 · HOST=127.0.0.1 · DB_NAME=nodex_do · REDIS_DB=7 · MODO_ENSAYO=si · MODULO_ACTIVOS=si · ACTIVOS_AZURE_SHARE=gestionactivos-pruebas
 ```
 Cada variable debe salir **una sola vez** (si se repite, vale la última). Quitar del archivo copiado `API_KEY_EXTERNA` (las pruebas no reciben la API externa). Dejar SendGrid, Twilio, Azure y Google como están: el modo ensayo impide los envíos reales.
 
@@ -123,7 +123,7 @@ Si sale **"Fallo la Conexion a la base de Datos"**: `pm2 stop pruebas-api` y rev
 pm2 list                                                          # 6 procesos pruebas-* en online; los nodex-* igual que antes
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:9204    # 200 o 307
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:9205    # 200
-redis-cli -n 5 keys 'bull:*' | head                               # las colas de las pruebas van en la base 5
+redis-cli -n 7 keys 'bull:*' | head                               # las colas de las pruebas van en la base 7
 pm2 save
 ```
 

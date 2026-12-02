@@ -18,7 +18,8 @@ export type GastoTramite = {
   beneficiario: { nombre: string, identificacion: string }
   creador: { nombreUsuario: string } | null
   factura: { numeroFactura: string | null, valorFactura: string, valorLegalizado: string } | null
-  reintegros: { id: number, valorReintegro: string, estado: { codigo: string, nombre: string } }[]
+  // solicitadoEnTramite: pedido desde la pestaña Gastos del trámite (no es la diferencia con la factura)
+  reintegros: { id: number, valorReintegro: string, solicitadoEnTramite?: boolean, estado: { codigo: string, nombre: string } }[]
 }
 
 export type OpcionesGasto = {

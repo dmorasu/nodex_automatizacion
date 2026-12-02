@@ -17,7 +17,12 @@ export type FiltrosPagadoTramitador = {
   busqueda?: string | null       // nombre o identificación del tramitador
   estadoTramite?: string | null  // nombre del estado actual del trámite ("Sin iniciar" si no tiene)
   mostrar?: 'todos' | 'porJustificar' | 'reintegroPendiente'
+  // Centro de costos de la operación del gasto (desde "Estado de las bolsas"); SIN_CENTRO_COSTOS =
+  // los gastos cuya operación no lo tiene
+  centroCostos?: string | null
 }
+
+export const SIN_CENTRO_COSTOS = 'sin-centro'
 
 const numero = (valor: unknown) => Number(valor ?? 0)
 const idONulo = (valor: unknown) => (valor === null || valor === undefined ? null : numero(valor))
@@ -55,7 +60,11 @@ const DETALLE = `
     LEFT JOIN gastos_tipos_gasto tg ON tg.id = g.tipo_gasto_id
     LEFT JOIN gastos_facturas f ON f.solicitud_gasto_id = g.id
     LEFT JOIN reintegros r ON r.solicitud_gasto_id = g.id
+    LEFT JOIN "Operaciones" o ON o.id = g.operacion_id
     WHERE (CAST(:bolsaId AS INTEGER) IS NULL OR g.bolsa_id = CAST(:bolsaId AS INTEGER))
+      AND (CAST(:centroCostos AS TEXT) IS NULL
+        OR (CAST(:centroCostos AS TEXT) = :sinCentro AND NULLIF(TRIM(o."centroDeCostos"), '') IS NULL)
+        OR TRIM(o."centroDeCostos") = CAST(:centroCostos AS TEXT))
       AND (CAST(:desde AS DATE) IS NULL OR g.fecha_pago >= CAST(:desde AS DATE))
       AND (CAST(:hasta AS DATE) IS NULL OR g.fecha_pago <= CAST(:hasta AS DATE))
       AND (CAST(:busqueda AS TEXT) IS NULL OR ta."nombreTramitador" ILIKE :busqueda OR ta.identificacion ILIKE :busqueda)
@@ -71,7 +80,9 @@ const reemplazos = (filtros: FiltrosPagadoTramitador) => ({
   desde: filtros.desde || null,
   hasta: filtros.hasta || null,
   busqueda: filtros.busqueda?.trim() ? `%${filtros.busqueda.trim()}%` : null,
-  estadoTramite: filtros.estadoTramite?.trim() || null
+  estadoTramite: filtros.estadoTramite?.trim() || null,
+  centroCostos: filtros.centroCostos?.trim() || null,
+  sinCentro: SIN_CENTRO_COSTOS
 })
 
 const filasDetalle = async (filtros: FiltrosPagadoTramitador) => {

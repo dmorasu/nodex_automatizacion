@@ -24,6 +24,7 @@ export default async function TesoreriaLayout({ children }: { children: React.Re
     ...(pagos ? [{ href: "/tesoreria/lotes", nombre: "Pagos realizados" }] : []),
     ...(general ? [{ href: "/tesoreria/cuentas", nombre: "Cuentas de cobro" }] : []),
     ...(general ? [{ href: "/tesoreria/cuentas-tramitadores", nombre: "Cuentas de tramitadores" }] : []),
+    ...(general ? [{ href: "/tesoreria/estado-bolsas", nombre: "Estado de las bolsas" }] : []),
     ...(general ? [{ href: "/tesoreria/reintegros-tramitador", nombre: "Pagado por tramitador" }] : [])
   ]
 

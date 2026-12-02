@@ -119,11 +119,24 @@ router.get('/terceros', ApoyoGastosController.terceros)
 
 
 // ── Gastos de un trámite (frontend de trámites) ──
+const quienVeGastosDelTramite = requiereRol(ROLES.GESTION_ACTIVOS, ROLES.TORRE_CONTROL, ROLES.TESORERIA, ROLES.ANALISTA_TESORERIA, ROLES.LEGALIZACION, ROLES.CONTABILIDAD)
 router.get('/tramites/:id/gastos',
-  requiereRol(ROLES.GESTION_ACTIVOS, ROLES.TORRE_CONTROL, ROLES.TESORERIA, ROLES.ANALISTA_TESORERIA, ROLES.LEGALIZACION, ROLES.CONTABILIDAD),
+  quienVeGastosDelTramite,
   validarId,
   handleInputErrors,
   SolicitudesGastoController.porTramite
+)
+// Reintegro de un gasto pagado cuyo trámite no se hizo: lo pide quien ve los gastos del trámite
+router.post('/tramites/:id/gastos/:gastoId/reintegro',
+  quienVeGastosDelTramite,
+  validarId,
+  param('gastoId').isInt({ min: 1 }).toInt(),
+  body('valor').isFloat({ gt: 0 }).withMessage('El valor del reintegro debe ser mayor a cero').toFloat(),
+  body('motivo').isString().withMessage('Escriba el motivo del reintegro').trim()
+    .notEmpty().withMessage('Escriba el motivo del reintegro')
+    .isLength({ max: 500 }).withMessage('El motivo no puede superar 500 caracteres'),
+  handleInputErrors,
+  SolicitudesGastoController.solicitarReintegro
 )
 
 
@@ -326,6 +339,8 @@ router.get('/tablero/estado-tramite/exportar', verTablero, validarFiltrosTablero
 const verPagadoTramitador = requiereRol(ROLES.TESORERIA, ROLES.ANALISTA_TESORERIA, ROLES.LEGALIZACION, ROLES.CONTABILIDAD)
 router.get('/pagado-tramitador', verPagadoTramitador, validarFiltrosPagadoTramitador, handleInputErrors, TableroController.getPagadoPorTramitador)
 router.get('/pagado-tramitador/exportar', verPagadoTramitador, validarFiltrosPagadoTramitador, handleInputErrors, TableroController.exportarPagadoPorTramitador)
+// Estado de las bolsas por centro de costos (mismos perfiles: desde ahí se baja a Pagado por tramitador)
+router.get('/estado-bolsas', verPagadoTramitador, validarFiltrosTablero, handleInputErrors, TableroController.getEstadoBolsas)
 router.get('/reportes/gastos', verTablero, validarFiltrosReporte, handleInputErrors, TableroController.exportarGastos)
 
 

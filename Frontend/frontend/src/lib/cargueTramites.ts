@@ -11,7 +11,7 @@ export type Catalogos = {
   entidades: Item[]
   tramites: Item[]
   municipios: Municipio[]
-  gastos: { bolsas: Item[], tiposGasto: (Item & { codigo: string })[], formasPago: Item[] } | null
+  gastos: { bolsas: Item[], cajas: Item[], tiposGasto: (Item & { codigo: string })[], formasPago: (Item & { codigo: string })[] } | null
 }
 
 export type Gasto = {

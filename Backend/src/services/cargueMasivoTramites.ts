@@ -91,9 +91,10 @@ export const catalogosCargue = async (conGastos: boolean) => {
     `, { type: QueryTypes.SELECT }),
     conGastos
       ? Promise.all([
-        Bolsas.findAll({ where: { activo: true, tipo: TIPOS_BOLSA.GENERAL }, attributes: ['id', 'nombre'], order: [['nombre', 'ASC']] }),
+        // Generales y cajas menores: la pantalla lista las cajas solo con la forma de pago Caja menor
+        Bolsas.findAll({ where: { activo: true, tipo: [TIPOS_BOLSA.GENERAL, TIPOS_BOLSA.CAJA_MENOR] }, attributes: ['id', 'nombre', 'tipo'], order: [['nombre', 'ASC']] }),
         TiposGasto.findAll({ where: { activo: true }, attributes: ['id', 'codigo', 'nombre'], order: [['id', 'ASC']] }),
-        FormasPago.findAll({ where: { activo: true }, attributes: ['id', 'nombre'], order: [['nombre', 'ASC']] })
+        FormasPago.findAll({ where: { activo: true }, attributes: ['id', 'codigo', 'nombre'], order: [['nombre', 'ASC']] })
       ])
       : Promise.resolve(null)
   ])
@@ -104,9 +105,10 @@ export const catalogosCargue = async (conGastos: boolean) => {
     tramites: tramites.map(t => ({ id: t.id, nombre: t.nombreTramite })),
     municipios: municipios.map(m => ({ id: Number(m.id), nombre: m.nombreMunicipio, departamento: m.departamento })),
     gastos: gastos ? {
-      bolsas: gastos[0].map(b => ({ id: b.id, nombre: b.nombre })),
+      bolsas: gastos[0].filter(b => b.tipo === TIPOS_BOLSA.GENERAL).map(b => ({ id: b.id, nombre: b.nombre })),
+      cajas: gastos[0].filter(b => b.tipo === TIPOS_BOLSA.CAJA_MENOR).map(b => ({ id: b.id, nombre: b.nombre })),
       tiposGasto: gastos[1].map(t => ({ id: t.id, codigo: t.codigo, nombre: t.nombre })),
-      formasPago: gastos[2].map(f => ({ id: f.id, nombre: f.nombre }))
+      formasPago: gastos[2].map(f => ({ id: f.id, codigo: f.codigo, nombre: f.nombre }))
     } : null
   }
 }

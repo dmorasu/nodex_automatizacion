@@ -13,6 +13,8 @@ import {
   Trash2,
   X,
   Image as ImageIcon,
+  RotateCcw,
+  RotateCw,
 } from "lucide-react";
 import { usePerfil } from "@/src/auth/PerfilContexto";
 
@@ -32,6 +34,8 @@ interface Documento {
   tramitador?: { nombreTramitador: string } | null;
   // Clase que elige el tramitador al subirlo (Soporte, Factura, Boleta de reintegro, Ingreso u Otro)
   tipoDocumento?: string | null;
+  // Giro guardado de la imagen (0, 90, 180 o 270 grados, en el sentido del reloj)
+  rotacion?: number;
 }
 
 const NOMBRES_TIPO_DOCUMENTO: Record<string, string> = {
@@ -971,6 +975,33 @@ export default function DocumentosSolicitud({
 
   const esImagen =
     documentoVisualizando?.tipoArchivo.startsWith("image/") ?? false;
+
+  // Gira la imagen abierta y guarda el giro para todos (fotos que llegaron volteadas). Se ve al
+  // instante; si no se pudo guardar, vuelve como estaba
+  const rotacionActual = documentoVisualizando?.rotacion ?? 0;
+  const girar = async (grados: 90 | -90) => {
+    if (!documentoVisualizando) return;
+    const documento = documentoVisualizando;
+    const anterior = documento.rotacion ?? 0;
+    const rotacion = (anterior + grados + 360) % 360;
+    const aplicar = (valor: number) => {
+      setDocumentoVisualizando(actual => (actual?.id === documento.id ? { ...actual, rotacion: valor } : actual));
+      setDocumentos(actuales => actuales.map(d => (d.id === documento.id ? { ...d, rotacion: valor } : d)));
+    };
+    aplicar(rotacion);
+    try {
+      const respuesta = await fetch(`${apiUrl}/documentos/${documento.id}/rotacion`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rotacion }),
+      });
+      if (!respuesta.ok) throw new Error();
+    } catch {
+      aplicar(anterior);
+      setError("No se pudo guardar el giro de la imagen");
+    }
+  };
 
 
   // =====================================================
@@ -1926,6 +1957,27 @@ export default function DocumentosSolicitud({
               >
 
 
+                {esImagen && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void girar(-90)}
+                      className="flex items-center justify-center w-9 h-9 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-full transition"
+                      title="Girar a la izquierda"
+                    >
+                      <RotateCcw size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void girar(90)}
+                      className="flex items-center justify-center w-9 h-9 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-full transition"
+                      title="Girar a la derecha"
+                    >
+                      <RotateCw size={18} />
+                    </button>
+                  </>
+                )}
+
                 {/* ============================================= */}
                 {/* DESCARGAR                                      */}
                 {/* ============================================= */}
@@ -2064,12 +2116,17 @@ export default function DocumentosSolicitud({
                         documentoVisualizando.nombreOriginal
                       }
                       className="
-                        max-w-full
-                        max-h-full
                         object-contain
                         rounded-lg
                         shadow-lg
+                        transition-transform
                       "
+                      // De lado, el ancho de la imagen ocupa el alto del visor y al revés
+                      style={
+                        rotacionActual % 180 === 0
+                          ? { maxWidth: "100%", maxHeight: "100%", transform: `rotate(${rotacionActual}deg)` }
+                          : { maxWidth: "calc(100vh - 10rem)", maxHeight: "calc(100vw - 5rem)", transform: `rotate(${rotacionActual}deg)` }
+                      }
                     />
 
                   </div>

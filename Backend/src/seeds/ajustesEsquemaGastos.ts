@@ -231,6 +231,30 @@ export const ajustarEsquemaGastos = async () => {
   await placaConVariasPlacas()
   await tipoCuentaCobro()
   await variasFacturasPorGasto()
+  await variasFacturasEnCajaMenor()
+  await reintegroDesdeElTramite()
+}
+
+// 2026-12-02 · Reintegro solicitado desde el trámite (models/gastos/reintegros.ts). Los que ya
+// existen son diferencias con la factura (false)
+const reintegroDesdeElTramite = async () => {
+  const reintegros = await columnasDe('gastos_reintegros')
+  if (reintegros && !reintegros.solicitado_en_tramite) {
+    await db.query('ALTER TABLE gastos_reintegros ADD COLUMN solicitado_en_tramite BOOLEAN NOT NULL DEFAULT false')
+  }
+}
+
+// 2026-12-02 · La legalización de caja menor acepta hasta 4 facturas: el detalle va en la tabla nueva
+// gastos_legalizaciones_caja_facturas (la crea sync()) y el número de factura de la legalización
+// guarda los números separados por coma (de 50 a 250). Ampliar un VARCHAR no reescribe la tabla
+const variasFacturasEnCajaMenor = async () => {
+  const [filas] = await db.query(`
+    SELECT character_maximum_length AS largo FROM information_schema.columns
+    WHERE table_name = 'gastos_legalizaciones_caja' AND column_name = 'numero_factura'
+  `) as [{ largo: number | null }[], unknown]
+  if (filas[0]?.largo && filas[0].largo < 250) {
+    await db.query('ALTER TABLE gastos_legalizaciones_caja ALTER COLUMN numero_factura TYPE VARCHAR(250)')
+  }
 }
 
 // 2026-11-18 · Un gasto se puede legalizar con hasta 4 facturas: el detalle va en la tabla nueva

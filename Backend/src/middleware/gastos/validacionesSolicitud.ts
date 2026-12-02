@@ -291,7 +291,8 @@ export const validarFiltrosPagadoTramitador = [
   ...validarFiltrosTablero,
   query('busqueda').optional().isString().isLength({ max: 100 }).withMessage('Búsqueda no válida'),
   query('estadoTramite').optional().isString().isLength({ max: 100 }).withMessage('Estado del trámite no válido'),
-  query('mostrar').optional({ values: 'falsy' }).isIn(['todos', 'porJustificar', 'reintegroPendiente']).withMessage('Opción no válida')
+  query('mostrar').optional({ values: 'falsy' }).isIn(['todos', 'porJustificar', 'reintegroPendiente']).withMessage('Opción no válida'),
+  query('centroCostos').optional().isString().isLength({ max: 100 }).withMessage('Centro de costos no válido')
 ]
 
 export const validarFiltrosReporte = [

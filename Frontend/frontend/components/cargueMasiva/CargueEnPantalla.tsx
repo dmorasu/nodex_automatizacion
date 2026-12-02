@@ -282,6 +282,9 @@ export default function CargueEnPantalla() {
   }
 
   const g = catalogos.gastos
+  // Con la forma de pago Caja menor el gasto sale de una caja (Medellín, Bogotá), no de una bolsa
+  const esCaja = (formaPagoId: number | null) => g?.formasPago.find(f => f.id === formaPagoId)?.codigo === "CAJA_MENOR"
+  const bolsasPara = (formaPagoId: number | null) => (esCaja(formaPagoId) ? g?.cajas ?? [] : g?.bolsas ?? [])
 
   return (
     <div className="space-y-5">
@@ -336,14 +339,22 @@ export default function CargueEnPantalla() {
           <div className="mt-5 border-t border-slate-100 pt-4">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-700"><Receipt size={14} className="text-sky-500" /> Para los gastos</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Campo etiqueta="Bolsa">
+              <Campo etiqueta={esCaja(comunes.gasto.formaPagoId) ? "Caja menor" : "Bolsa"}>
                 <SelectBuscable value={comunes.gasto.bolsaId ?? ""} onChange={e => cambiarGastoComun({ bolsaId: Number(e.target.value) || null })} className={claseCampo}>
                   <option value="">Seleccione</option>
-                  {g.bolsas.map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}
+                  {bolsasPara(comunes.gasto.formaPagoId).map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}
                 </SelectBuscable>
               </Campo>
               <Campo etiqueta="Forma de pago">
-                <SelectBuscable value={comunes.gasto.formaPagoId ?? ""} onChange={e => cambiarGastoComun({ formaPagoId: Number(e.target.value) || null })} className={claseCampo}>
+                <SelectBuscable
+                  value={comunes.gasto.formaPagoId ?? ""}
+                  onChange={e => {
+                    const formaPagoId = Number(e.target.value) || null
+                    // Al pasar de bolsa a caja menor (o al revés) la elegida ya no sirve
+                    cambiarGastoComun(esCaja(formaPagoId) !== esCaja(comunes.gasto.formaPagoId) ? { formaPagoId, bolsaId: null } : { formaPagoId })
+                  }}
+                  className={claseCampo}
+                >
                   <option value="">Seleccione</option>
                   {g.formasPago.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
                 </SelectBuscable>
@@ -578,11 +589,19 @@ export default function CargueEnPantalla() {
                               <input value={f.gasto.transito} onChange={e => cambiarGasto(f.clave, { transito: e.target.value })} placeholder={comunes.gasto.transito ? `Común: ${comunes.gasto.transito}` : ""} maxLength={100} className={clsx(claseCampo, "w-40")} />
                             </Campo>
                           )}
-                          <Campo etiqueta="Bolsa">
-                            <Lista valor={f.gasto.bolsaId} opciones={g.bolsas} comun={comunes.gasto.bolsaId} onCambiar={id => cambiarGasto(f.clave, { bolsaId: id })} />
+                          <Campo etiqueta={esCaja(f.gasto.formaPagoId ?? comunes.gasto.formaPagoId) ? "Caja menor" : "Bolsa"}>
+                            <Lista valor={f.gasto.bolsaId} opciones={bolsasPara(f.gasto.formaPagoId ?? comunes.gasto.formaPagoId)} comun={comunes.gasto.bolsaId} onCambiar={id => cambiarGasto(f.clave, { bolsaId: id })} />
                           </Campo>
                           <Campo etiqueta="Forma de pago">
-                            <Lista valor={f.gasto.formaPagoId} opciones={g.formasPago} comun={comunes.gasto.formaPagoId} onCambiar={id => cambiarGasto(f.clave, { formaPagoId: id })} />
+                            <Lista
+                              valor={f.gasto.formaPagoId}
+                              opciones={g.formasPago}
+                              comun={comunes.gasto.formaPagoId}
+                              onCambiar={id => {
+                                const antes = esCaja(f.gasto.formaPagoId ?? comunes.gasto.formaPagoId)
+                                cambiarGasto(f.clave, esCaja(id ?? comunes.gasto.formaPagoId) !== antes ? { formaPagoId: id, bolsaId: null } : { formaPagoId: id })
+                              }}
+                            />
                           </Campo>
                           <Campo etiqueta="Reembolsable">
                             <SelectBuscable

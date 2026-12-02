@@ -282,6 +282,13 @@ Todo como `root` (`sudo -i`). La producción 4.5 no se toca.
 
 ### Variables por versión
 
+**Gastos y Trámites: cinco mejoras del 2026-12-02** (caja menor en el cargue en pantalla, varias facturas al legalizar en caja menor, Estado de las bolsas, solicitar reintegro desde el trámite y girar imágenes) — cambian el backend, Nodex Trámites y Nodex Gastos: compilar los tres y reiniciar `nodex-api`, `nodex-tramites` y `nodex-gastos`.
+- **Sin variables.** **Cambios de base (los hace el arranque, idempotentes, solo agregan):**
+  - Antes de `sync()`, `ajustarEsquemaTramites` → `giroDeDocumentos`: `"DocumentosSolicitud"."rotacion" INTEGER NOT NULL DEFAULT 0`.
+  - `sync()` crea la tabla `gastos_legalizaciones_caja_facturas`.
+  - Después de `sync()`, `ajustarEsquemaGastos` → `variasFacturasEnCajaMenor`: `gastos_legalizaciones_caja.numero_factura` de `VARCHAR(50)` a `VARCHAR(250)`; y `reintegroDesdeElTramite`: `gastos_reintegros.solicitado_en_tramite BOOLEAN NOT NULL DEFAULT false`.
+- **Revisar después de arrancar:** `SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'gastos_legalizaciones_caja' AND column_name = 'numero_factura';` (250), `SELECT COUNT(*) FROM gastos_legalizaciones_caja_facturas;` (0, sin error) y `SELECT COUNT(*) FILTER (WHERE solicitado_en_tramite) FROM gastos_reintegros;` (0).
+
 **Gastos: legalizar en caja menor gastos con varias placas (2026-11-23)** — cambian el backend y Nodex Gastos: compilar los dos y reiniciar `nodex-api` y `nodex-gastos`.
 - **Sin variables.** **Cambio de base (lo hace el arranque, idempotente, solo amplía):** `ajustarEsquemaGastos` → `placaConVariasPlacas` amplía `gastos_legalizaciones_caja.placa` de `VARCHAR(20)` a `VARCHAR(100)` (ampliar no reescribe la tabla).
 - **Revisar después de arrancar:** `SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'gastos_legalizaciones_caja' AND column_name = 'placa';` (100) y legalizar en Caja menor un gasto con varias placas.

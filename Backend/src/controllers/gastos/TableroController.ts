@@ -1,3 +1,4 @@
+import { obtenerEstadoBolsas } from '../../services/gastos/estadoBolsas'
 import type { Request, Response } from 'express'
 import { excelPagadoPorEstadoTramite, obtenerTablero } from '../../services/gastos/tablero'
 import { generarReporteGastos } from '../../services/gastos/reportes'
@@ -12,7 +13,8 @@ const filtrosPagadoTramitador = (req: Request): FiltrosPagadoTramitador => ({
   hasta: textoOpcional(req.query.hasta),
   busqueda: textoOpcional(req.query.busqueda),
   estadoTramite: textoOpcional(req.query.estadoTramite),
-  mostrar: (textoOpcional(req.query.mostrar) ?? 'todos') as FiltrosPagadoTramitador['mostrar']
+  mostrar: (textoOpcional(req.query.mostrar) ?? 'todos') as FiltrosPagadoTramitador['mostrar'],
+  centroCostos: textoOpcional(req.query.centroCostos)
 })
 
 export class TableroController {
@@ -51,6 +53,15 @@ export class TableroController {
   static getPagadoPorTramitador = async (req: Request, res: Response) => {
     try {
       res.json(await obtenerPagadoPorTramitador(filtrosPagadoTramitador(req)))
+    } catch (error) {
+      responderError(res, error)
+    }
+  }
+
+  // GET /estado-bolsas?desde=&hasta= — estado de cada bolsa y sus centros de costos
+  static getEstadoBolsas = async (req: Request, res: Response) => {
+    try {
+      res.json(await obtenerEstadoBolsas({ desde: textoOpcional(req.query.desde), hasta: textoOpcional(req.query.hasta) }))
     } catch (error) {
       responderError(res, error)
     }

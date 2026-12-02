@@ -590,6 +590,34 @@ export type EstadoTramiteTablero = Tablero["porEstadoTramite"][number]
 export type ResumenReintegros = Tablero["reintegros"]
 export type PagadoTramitador = z.infer<typeof PagadoTramitadorSchema>["tramitadores"][number]
 
+// Estado de las bolsas (pedido del usuario, 2026-12-02): por bolsa y por centro de costos
+const ValoresEstadoBolsaSchema = z.object({
+  gastos: z.number(),
+  pagado: z.number(),
+  legalizado: z.number(),
+  porLegalizarConFactura: z.number(),
+  porLegalizarSinFactura: z.number(),
+  reintegrosPendientes: z.number()
+})
+export const EstadoBolsasSchema = z.object({
+  totales: ValoresEstadoBolsaSchema.extend({ disponible: z.number() }),
+  bolsas: z.array(ValoresEstadoBolsaSchema.extend({
+    id: z.number(),
+    nombre: z.string(),
+    tipo: z.string(),
+    lineaNegocio: z.string().nullable(),
+    sinSaldo: z.boolean(),
+    activo: z.boolean(),
+    // null en las de no reembolsables (no tienen saldo)
+    disponible: z.number().nullable(),
+    centros: z.array(ValoresEstadoBolsaSchema.extend({
+      centroCostos: z.string().nullable(),
+      nombre: z.string()
+    }))
+  }))
+})
+export type EstadoBolsa = z.infer<typeof EstadoBolsasSchema>["bolsas"][number]
+
 export type ItemCatalogo = z.infer<typeof ItemCatalogoSchema>
 export type Catalogos = z.infer<typeof CatalogosSchema>
 export type Operacion = z.infer<typeof OperacionSchema>
@@ -946,7 +974,18 @@ export const LegalizacionCajaSchema = LegalizacionCajaCortaSchema.extend({
   observacion: textoNulo,
   createdAt: z.string(),
   registrador: UsuarioCortoSchema,
-  reembolso: z.object({ id: z.number(), codigo: z.string(), estado: z.string(), fechaLegalizacion: textoNulo }).nullish()
+  reembolso: z.object({ id: z.number(), codigo: z.string(), estado: z.string(), fechaLegalizacion: textoNulo }).nullish(),
+  // Cada factura (desde el 2026-12-02); las legalizadas antes no traen filas
+  facturas: z.array(z.object({
+    id: z.number(),
+    orden: z.number(),
+    numeroFactura: z.string(),
+    fechaFactura: z.string(),
+    beneficiario: z.string(),
+    tipoIdentificacion: z.string(),
+    identificacion: z.string(),
+    valor: z.string()
+  })).nullish()
 })
 export type LegalizacionCaja = z.infer<typeof LegalizacionCajaSchema>
 

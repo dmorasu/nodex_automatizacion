@@ -43,6 +43,13 @@ class Reintegros extends Model {
 
   @Column({ type: DataType.TEXT })
   declare observacion: string
+
+  // Pedido desde el trámite (pedido del usuario, 2026-12-02): el gasto se pagó pero el trámite no se
+  // hizo, y quien lo gestiona en Nodex Trámites avisa que el tramitador debe devolver el dinero. No
+  // es la diferencia con la factura: al registrarla no se borra ni se recalcula
+  @AllowNull(false)
+  @Column({ type: DataType.BOOLEAN, defaultValue: false })
+  declare solicitadoEnTramite: boolean
 }
 
 export default Reintegros

@@ -53,9 +53,9 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
   const caso = porCodigo.get(codigo);
   // La lista trae el caso sin la trazabilidad de la base: al abrir la ficha se pide completo
   useEffect(() => { if (codigo) void asegurarCompleto(codigo); }, [codigo, asegurarCompleto]);
-  type TabFicha = 'resumen' | 'historial' | 'docs' | 'tg' | 'rel';
-  // Enlaces viejos: «traza» y «notif» quedaron en Historial; «datos» se edita desde Resumen
-  const inicial = (tabInicial === 'traza' || tabInicial === 'notif' ? 'historial' : ['historial', 'docs', 'tg', 'rel'].includes(tabInicial ?? '') ? tabInicial : 'resumen') as TabFicha;
+  type TabFicha = 'resumen' | 'historial' | 'notif' | 'docs' | 'tg' | 'rel';
+  // Enlaces viejos: «traza» quedó en Historial; «datos» se edita desde Resumen
+  const inicial = (tabInicial === 'traza' ? 'historial' : ['historial', 'notif', 'docs', 'tg', 'rel'].includes(tabInicial ?? '') ? tabInicial : 'resumen') as TabFicha;
   const [tab, setTab] = useState<TabFicha>(inicial);
   const [preset, setPreset] = useState<{ act: string; n: number }>({ act: '', n: 0 });
   const [notif, setNotif] = useState(false);
@@ -104,6 +104,8 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
           items={[
             { id: 'resumen', t: 'Resumen', icono: 'home' },
             { id: 'historial', t: 'Historial', icono: 'clock', n: caso.gestiones.filter((g) => modo === 'gpa' || !g.interno).length },
+            // Pestaña propia de los correos enviados, como en el prototipo (pedido del usuario, 2026-12-03)
+            { id: 'notif', t: 'Notificaciones', icono: 'mail', n: caso.gestiones.filter((g) => (g.notificacion || g.avisoBanco) && (modo === 'gpa' || !g.interno)).length || undefined },
             { id: 'docs', t: 'Documentos', icono: 'file', n: docsPend || undefined },
             // Trámites, gastos y anticipos creados desde el caso (etapa 4); el banco no los ve
             ...(modo === 'gpa' ? [{ id: 'tg' as const, t: 'Trámites y gastos', icono: 'layers' }] : []),
@@ -113,6 +115,7 @@ export function FichaCaso({ codigo, modo = 'gpa', modoCola = false, tabInicial }
         <div className="p-5">
           {tab === 'resumen' && <Resumen caso={caso} d={d} editable={editable} />}
           {tab === 'historial' && <Historial caso={caso} modo={modo} />}
+          {tab === 'notif' && <Historial caso={caso} modo={modo} soloCorreos />}
           {tab === 'docs' && <RepositorioCaso caso={caso} editable={modo === 'gpa' && usuario?.rol !== 'BANCO' && (editable || usuario?.rol === 'ABOGADO' || usuario?.rol === 'COORDINADOR')} />}
           {tab === 'tg' && modo === 'gpa' && <TramitesGastos caso={caso} editable={editable && usuario?.rol !== 'ABOGADO'} />}
           {tab === 'rel' && (
@@ -158,9 +161,10 @@ function Cabecera({ caso, d, modo, children }: { caso: Caso; d: Derivados; modo:
   // Rediseño 2026-11-17 (decisión del usuario): quién, en qué etapa va, tres relojes con nombre propio (solo se
   // resalta la próxima gestión, que es lo que controla la analista) y debajo la barra de acciones.
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    // Sin overflow-hidden: recortaba los menús de «Más acciones» y de alertas de la barra de abajo.
+    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
       {/* Franja con el degradado turquesa de la app (el mismo del saludo) */}
-      <div className="h-1.5 bg-gradient-to-r from-[#5eead4] via-[#06b6d4] to-[#0e7490]" />
+      <div className="h-1.5 rounded-t-xl bg-gradient-to-r from-[#5eead4] via-[#06b6d4] to-[#0e7490]" />
       <div className="space-y-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
           <div className="flex min-w-0 items-start gap-4">
@@ -192,6 +196,7 @@ function Cabecera({ caso, d, modo, children }: { caso: Caso; d: Derivados; modo:
           <div className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 sm:w-auto sm:min-w-[260px] sm:max-w-sm">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Actividad actual</div>
             <div className="mt-0.5 text-sm font-semibold leading-snug text-slate-800">{a.nombre}</div>
+            <div className="mt-1 text-[11px] text-slate-500"><span className="text-slate-400">Etapa Bizagi:</span> {etapaBizagi(caso.actividadId)}</div>
             <div className="mt-2.5 flex items-center gap-2 border-t border-slate-200 pt-2.5 text-xs text-slate-500">
               {modo === 'gpa' ? (
                 <>
@@ -564,9 +569,9 @@ const ESTADO_ENVIO: Record<string, { t: string; c: string }> = {
  * Agrupado por día, con un ícono por tipo y, en cada correo, su estado de entrega. Lo que vino en la base del
  * cargue inicial queda plegado.
  */
-function Historial({ caso, modo }: { caso: Caso; modo: Modo }) {
+function Historial({ caso, modo, soloCorreos }: { caso: Caso; modo: Modo; soloCorreos?: boolean }) {
   const { hoy } = useDatos();
-  const [f, setF] = useState<(typeof FILTROS)[number]['id']>('todo');
+  const [f, setF] = useState<(typeof FILTROS)[number]['id']>(soloCorreos ? 'correo' : 'todo');
   const [verBase, setVerBase] = useState(false);
   const [envios, setEnvios] = useState<EnvioCorreo[]>([]);
   useEffect(() => {
@@ -598,13 +603,13 @@ function Historial({ caso, modo }: { caso: Caso; modo: Modo }) {
   let diaAnterior = '';
   return (
     <div>
-      <div className="mb-4 flex flex-wrap gap-1.5">
+      {soloCorreos ? null : <div className="mb-4 flex flex-wrap gap-1.5">
         {FILTROS.map((x) => {
           const n = x.id === 'todo' ? todas.length : todas.filter((g) => { const t = tipoEvento(g); return t === x.id || (x.id === 'cambio' && t === 'estado'); }).length;
           return <button key={x.id} type="button" onClick={() => setF(x.id)} className={cx('rounded-full px-3 py-1 text-xs font-semibold transition', f === x.id ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-500 hover:text-slate-700')}>{x.t}{n > 0 && <span className={cx('ml-1.5 tabular-nums', f === x.id ? 'text-white/70' : 'text-slate-400')}>{n}</span>}</button>;
         })}
-      </div>
-      {!lista.length && <Vacio titulo="Sin registros con este filtro" icono="clock" />}
+      </div>}
+      {!lista.length && <Vacio titulo={soloCorreos ? 'Aún no se han enviado notificaciones' : 'Sin registros con este filtro'} icono={soloCorreos ? 'mail' : 'clock'} />}
       <ol>
         {lista.map((g, k) => {
           const t = tipoEvento(g);

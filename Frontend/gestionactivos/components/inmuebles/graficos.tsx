@@ -252,6 +252,10 @@ export function Arbol({ datos, alto = 220, formato = (n: number) => num(n) }: { 
   );
 }
 
+/** Color de un municipio en los mapas: rojo si más de la mitad tiene el ANS vencido, ámbar si hay riesgo, verde al día. */
+export const colorRiesgo = (p: { valor: number; vencidos: number; riesgo: number; color?: string }) =>
+  p.color ?? (p.vencidos / Math.max(1, p.valor) > 0.5 ? '#d03b3b' : p.vencidos + p.riesgo > 0 ? '#eda100' : '#1baf7a');
+
 /**
  * Mapa interactivo de Colombia (D3): burbujas por municipio con color según el riesgo (verde / ámbar / rojo),
  * zoom con la rueda o los botones, arrastre para moverse, etiquetas de los municipios grandes y clic para abrir sus casos.
@@ -267,7 +271,7 @@ export function MapaInteractivo({ puntos, contorno, alto = 420, onClick }: { pun
   const proj = geoMercator().fitExtent([[16, 16], [Math.max(30, W - 16), alto - 16]], poly);
   const path = geoPath(proj);
   const r = scaleSqrt().domain([0, Math.max(1, ...puntos.map((p) => p.valor))]).range([0, Math.min(38, alto / 9)]);
-  const colorDe = (p: (typeof puntos)[number]) => p.color ?? (p.vencidos / Math.max(1, p.valor) > 0.5 ? '#d03b3b' : p.vencidos + p.riesgo > 0 ? '#eda100' : '#1baf7a');
+  const colorDe = colorRiesgo;
   const zoom = (f: number) => setVista((v) => { const k = Math.max(1, Math.min(8, v.k * f)); const cx0 = W / 2, cy0 = alto / 2; return k === 1 ? { k: 1, x: 0, y: 0 } : { k, x: cx0 - ((cx0 - v.x) * k) / v.k, y: cy0 - ((cy0 - v.y) * k) / v.k }; });
   return (
     <div ref={ref} className="relative w-full overflow-hidden rounded-lg bg-gradient-to-b from-sky-50 to-white" onMouseLeave={() => { setTip(null); arrastre.current = null; }}>

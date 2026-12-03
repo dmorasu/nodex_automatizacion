@@ -1,4 +1,5 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { TIEMPOS } from '@/lib/inmuebles/dominio/parametros';
 import { estadoEtapa } from '@/lib/inmuebles/dominio/plazos';
 /**
@@ -13,13 +14,16 @@ import { contratoDe, META_CONTRACTUAL, META_GPA, requiereSeguimiento } from '@/l
 import { cortesQuincenales, hojaGraficos } from '@/lib/inmuebles/dominio/informe';
 import { prgActual } from '@/lib/inmuebles/dominio/motor';
 import type { Caso, Etapa, Responsable } from '@/lib/inmuebles/dominio/tipos';
-import { CONTORNO_COLOMBIA, COORDENADAS, REGIONALES, tarifaPara } from '@/lib/inmuebles/datos/catalogos';
+import { COORDENADAS, REGIONALES, tarifaPara } from '@/lib/inmuebles/datos/catalogos';
 import { descargarXlsx } from '@/lib/inmuebles/datos/excel';
 import { useDatos, type Derivados } from '@/components/inmuebles/store';
 import { CeldaComentario, COLS_BANDEJA, filasInforme, RefCaso, TablaCasos } from './casos';
 import { EvolucionCasos } from './evolucion';
 import { pasaFiltro, type Filtro } from './filtro-supervision';
-import { ACTOR_COLOR, Arbol, Barras, BarrasH, Dona, ESTADO_COLOR, Leyenda, Lineas, MapaInteractivo, SERIE } from './graficos';
+import { ACTOR_COLOR, Arbol, Barras, BarrasH, Dona, ESTADO_COLOR, Leyenda, Lineas, SERIE } from './graficos';
+import { MapaGoogleCasos } from './mapa-google';
+// Sin clave de Google para el dominio se usa OpenStreetMap (gratis); Leaflet solo corre en el navegador
+const MapaOsmCasos = dynamic(() => import('./mapa-osm'), { ssr: false, loading: () => <div className="h-[420px] animate-pulse rounded-lg bg-slate-100" /> });
 import { Boton, cx, Entrada, Icon, Kpi, num, pct, pesos, Pestanas, Selector, Tarjeta, QuitarFiltros } from './ui';
 
 export type Modo = 'gpa' | 'banco';
@@ -251,7 +255,7 @@ function Regional({ casos, modo }: { casos: Caso[]; modo: Modo }) {
       <Lectura>Aquí se miden los casos que <b>requieren gestión</b>: en trámite (incluye los que ya radicaron la mutación y siguen en seguimiento) y suspendidos. «ANS vencido» y «en riesgo» se calculan sobre los que aún no radican la mutación (más de {META_CONTRACTUAL} o entre {TIEMPOS.riesgoAns} y {META_CONTRACTUAL} días calendario desde la asignación). Haz clic en un número o en un municipio del mapa para ver esos casos.</Lectura>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Tarjeta titulo="Mapa de casos por municipio" sub={sinMapa ? `${sinMapa} casos sin coordenadas` : undefined}>
-          <MapaInteractivo puntos={puntos} contorno={CONTORNO_COLOMBIA} onClick={(k) => abrir(`Municipio ${k}`, porMun.get(k) ?? [])} />
+          <MapaGoogleCasos puntos={puntos} onClick={(k) => abrir(`Municipio ${k}`, porMun.get(k) ?? [])} respaldo={<MapaOsmCasos puntos={puntos} onClick={(k) => abrir(`Municipio ${k}`, porMun.get(k) ?? [])} />} />
         </Tarjeta>
         <Tarjeta titulo="Por regional" cuerpo="p-0">
           <table className="w-full text-xs">

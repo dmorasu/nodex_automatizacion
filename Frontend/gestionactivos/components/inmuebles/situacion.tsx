@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ACT, RESPONSABLE_NOMBRE } from '@/lib/inmuebles/dominio/actividades';
 import type { Diagnostico, Gravedad, Nivel } from '@/lib/inmuebles/dominio/prioridad';
 import type { Caso } from '@/lib/inmuebles/dominio/tipos';
@@ -88,12 +88,22 @@ export function Situacion({ caso, dg, onActividad, onDocs, onComentar, onNotific
 /** Menú desplegable con las acciones que no caben a la vista. */
 function MasAcciones({ acciones }: { acciones: { id: string; t: string; icono: string; onClick: () => void }[] }) {
   const [abierto, setAbierto] = useState(false);
+  const caja = useRef<HTMLDivElement>(null);
+  // Se cierra con un clic afuera o con Escape (antes se cerraba al salir el mouse y se perdía al bajar al menú).
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: MouseEvent) => { if (!caja.current?.contains(e.target as Node)) setAbierto(false); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(false); };
+    document.addEventListener('mousedown', fuera);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla); };
+  }, [abierto]);
   return (
-    <div className="relative" onMouseLeave={() => setAbierto(false)}>
-      <Boton v="secundario" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto}>Más acciones<Icon n="right" className="h-3.5 w-3.5 rotate-90" /></Boton>
+    <div ref={caja} className="relative max-sm:w-full">
+      <Boton v="secundario" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} className="max-sm:w-full">Más acciones<Icon n="right" className={cx('h-3.5 w-3.5 transition', abierto ? '-rotate-90' : 'rotate-90')} /></Boton>
       {abierto && (
-        <ul className="absolute right-0 z-30 mt-1 min-w-[240px] rounded-lg border border-borde bg-white py-1 shadow-lg">
-          {acciones.map((x) => <li key={x.id}><button type="button" onClick={() => { setAbierto(false); x.onClick(); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-fondo"><Icon n={x.icono} className="h-4 w-4 text-tinta-tenue" />{x.t}</button></li>)}
+        <ul className="absolute right-0 z-40 mt-1 w-max min-w-[240px] max-w-[min(320px,90vw)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+          {acciones.map((x) => <li key={x.id}><button type="button" onClick={() => { setAbierto(false); x.onClick(); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"><Icon n={x.icono} className="h-4 w-4 shrink-0 text-slate-400" />{x.t}</button></li>)}
         </ul>
       )}
     </div>

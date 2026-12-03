@@ -9,6 +9,7 @@ export default async function DireccionPage(props: { searchParams: Promise<Filtr
       rutaBase="/direccion"
       rutaDetalle="/direccion/lotes"
       vacio="No hay pagos pendientes de aprobación."
+      aprobables
     />
   )
 }

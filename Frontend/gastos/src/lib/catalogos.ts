@@ -8,7 +8,8 @@ export const CATALOGOS = [
   { ruta: "", catalogo: "clientesEmpresariales", nombre: "Clientes empresariales", nuevo: "Nuevo cliente empresarial", uso: ["anticipo", "anticipos"] },
   { ruta: "tipos-gasto", catalogo: "tiposGasto", nombre: "Tipos de gasto", nuevo: "", uso: ["gasto", "gastos"] },
   { ruta: "formas-pago", catalogo: "formasPago", nombre: "Formas de pago", nuevo: "Nueva forma de pago", uso: ["gasto", "gastos"] },
-  { ruta: "tipos-documento", catalogo: "tiposDocumento", nombre: "Tipos de documento", nuevo: "Nuevo tipo de documento", uso: ["documento", "documentos"] }
+  { ruta: "tipos-documento", catalogo: "tiposDocumento", nombre: "Tipos de documento", nuevo: "Nuevo tipo de documento", uso: ["documento", "documentos"] },
+  { ruta: "bancos", catalogo: "bancos", nombre: "Bancos", nuevo: "Nuevo banco", uso: ["cuenta bancaria", "cuentas bancarias"] }
 ] as const
 
 export type PestanaCatalogo = typeof CATALOGOS[number]

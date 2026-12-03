@@ -207,7 +207,7 @@ export class PagosController {
     }
   }
 
-  // GET /lotes?pagina=&tamano=&egreso=pendiente|registrado&busqueda=&bolsaId=&desde=&hasta=
+  // GET /lotes?pagina=&tamano=&egreso=pendiente|registrado|no-aplica&busqueda=&bolsaId=&desde=&hasta=
   // (más recientes primero)
   static getLotes = async (req: Request, res: Response) => {
     try {
@@ -224,8 +224,11 @@ export class PagosController {
       if (req.query.egreso) condiciones.push({ estado: ESTADOS_LOTE.PAGADO })
       if (req.query.estado) condiciones.push({ estado: String(req.query.estado).split(',') })
 
+      // "No aplica": pagos viejos que Contabilidad sacó de lo pendiente (2026-12-02)
       if (req.query.egreso === 'pendiente') {
-        condiciones.push({ [Op.or]: [{ numeroEgreso: null }, { numeroEgreso: '' }] })
+        condiciones.push({ [Op.or]: [{ numeroEgreso: null }, { numeroEgreso: '' }] }, { egresoNoAplicaEn: null })
+      } else if (req.query.egreso === 'no-aplica') {
+        condiciones.push({ [Op.or]: [{ numeroEgreso: null }, { numeroEgreso: '' }] }, { egresoNoAplicaEn: { [Op.ne]: null } })
       } else if (req.query.egreso === 'registrado') {
         condiciones.push({ [Op.and]: [{ numeroEgreso: { [Op.ne]: null } }, { numeroEgreso: { [Op.ne]: '' } }] })
       }
@@ -294,7 +297,7 @@ export class PagosController {
 
       const { count, rows } = await LotesPago.findAndCountAll({
         where: { [Op.and]: condiciones },
-        attributes: ['id', 'estado', 'fechaPago', 'numeroEgreso', 'total', 'createdAt'],
+        attributes: ['id', 'estado', 'fechaPago', 'numeroEgreso', 'egresoNoAplicaMotivo', 'egresoNoAplicaEn', 'total', 'createdAt'],
         include: [
           { model: Bolsas, attributes: ['id', 'nombre'] },
           { model: Usuarios, as: 'creador', attributes: ATRIBUTOS_USUARIO },
@@ -363,7 +366,7 @@ export class PagosController {
           },
           {
             model: DocumentosGasto,
-            attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt'],
+            attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt'],
             include: [
               { model: TiposDocumentoGasto, attributes: ['id', 'nombre'] },
               { model: Usuarios, attributes: ATRIBUTOS_USUARIO }

@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react"
 import { toast } from "react-toastify"
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react"
-import { FileCheck2, Loader2, Paperclip } from "lucide-react"
+import { FileCheck2, Loader2, Paperclip, Plus, X } from "lucide-react"
+import clsx from "clsx"
 import { legalizarGastoCaja } from "@/actions/gastos/cajaMenor"
 import { formatoMoneda } from "@/src/lib/formato"
 import type { GastoListado } from "@/src/schemas/gastos"
@@ -21,6 +22,11 @@ function Campo({ etiqueta, obligatorio = true, className, children }: { etiqueta
 
 const centavos = (valor: string | number | null) => Math.round(Number(valor || 0) * 100)
 
+// Hasta 4 facturas por gasto, como en Legalización (pedido del usuario, 2026-12-02)
+const MAXIMO_FACTURAS = 4
+
+type Factura = { numeroFactura: string, fechaFactura: string, beneficiario: string, tipoIdentificacion: string, identificacion: string, valor: string }
+
 // Tesorería legaliza un gasto pagado por caja: la factura que trajo quien recibió el efectivo,
 // con su soporte. Si el gasto ya tiene soporte (cargue masivo o factura del gasto) no hay que volver
 // a subirlo. Queda pendiente por reembolso.
@@ -29,44 +35,68 @@ export default function ModalLegalizarCaja({ gasto, onCerrar, onLegalizado }: {
   onCerrar: () => void
   onLegalizado: () => void
 }) {
+  const entregado = Number(gasto.valorRealmentePagado ?? 0)
   const [datos, setDatos] = useState({
+    placa: gasto.placa ?? "",
+    matriculaInmobiliaria: gasto.matriculaInmobiliaria ?? "",
+    quienLegaliza: "",
+    observacion: ""
+  })
+  const [facturas, setFacturas] = useState<Factura[]>([{
     numeroFactura: "",
     fechaFactura: "",
     beneficiario: gasto.beneficiario.nombre,
     tipoIdentificacion: "NIT",
     identificacion: gasto.beneficiario.identificacion,
-    placa: gasto.placa ?? "",
-    matriculaInmobiliaria: gasto.matriculaInmobiliaria ?? "",
-    quienLegaliza: "",
-    valorSoporte: String(Number(gasto.valorRealmentePagado ?? gasto.valorSolicitadoPago)),
-    observacion: ""
-  })
+    valor: String(Number(gasto.valorRealmentePagado ?? gasto.valorSolicitadoPago))
+  }])
   const [archivos, setArchivos] = useState<File[]>([])
   const [guardando, startGuardar] = useTransition()
 
   const cambiar = (campo: keyof typeof datos, valor: string) => setDatos(d => ({ ...d, [campo]: valor }))
-  const entregado = Number(gasto.valorRealmentePagado ?? 0)
-  const diferencia = (centavos(datos.valorSoporte) - centavos(entregado)) / 100
+  const cambiarFactura = (indice: number, campo: keyof Factura, valor: string) =>
+    setFacturas(actuales => actuales.map((f, i) => (i === indice ? { ...f, [campo]: valor } : f)))
+
+  // La nueva arranca con lo que falta para completar lo entregado y el beneficiario de la anterior
+  const agregarFactura = () =>
+    setFacturas(actuales => {
+      const faltaC = centavos(entregado) - actuales.reduce((suma, f) => suma + centavos(f.valor), 0)
+      const anterior = actuales[actuales.length - 1]
+      return [...actuales, {
+        numeroFactura: "",
+        fechaFactura: anterior.fechaFactura,
+        beneficiario: anterior.beneficiario,
+        tipoIdentificacion: anterior.tipoIdentificacion,
+        identificacion: anterior.identificacion,
+        valor: faltaC > 0 ? String(faltaC / 100) : ""
+      }]
+    })
+
+  const totalC = facturas.reduce((suma, f) => suma + centavos(f.valor), 0)
+  const diferencia = (totalC - centavos(entregado)) / 100
   const yaTiene = gasto.soportesCaja ?? 0
 
   const legalizar = () => {
+    const varias = facturas.length > 1
     const faltantes = [
-      !datos.numeroFactura.trim() && "el número de factura",
-      !datos.fechaFactura && "la fecha de la factura",
-      !datos.beneficiario.trim() && "el beneficiario",
-      !datos.identificacion.trim() && "la identificación",
+      facturas.some(f => !f.numeroFactura.trim()) && (varias ? "el número de cada factura" : "el número de factura"),
+      facturas.some(f => !f.fechaFactura) && (varias ? "la fecha de cada factura" : "la fecha de la factura"),
+      facturas.some(f => !f.beneficiario.trim()) && "el beneficiario",
+      facturas.some(f => !f.identificacion.trim()) && "la identificación",
+      facturas.some(f => !(centavos(f.valor) > 0)) && (varias ? "el valor de cada factura" : "el valor del soporte"),
       !datos.quienLegaliza.trim() && "quién legaliza",
-      !(Number(datos.valorSoporte) > 0) && "el valor del soporte",
       archivos.length === 0 && yaTiene === 0 && "el soporte"
     ].filter(Boolean)
     if (faltantes.length) return toast.error(`Falta ${faltantes.join(", ")}`)
+    const numeros = facturas.map(f => f.numeroFactura.trim().toUpperCase())
+    if (new Set(numeros).size !== numeros.length) return toast.error("Hay un número de factura repetido")
 
     const formData = new FormData()
     formData.append("datos", JSON.stringify({
-      ...datos,
+      facturas: facturas.map(f => ({ ...f, valor: centavos(f.valor) / 100 })),
       placa: datos.placa.trim() || null,
       matriculaInmobiliaria: datos.matriculaInmobiliaria.trim() || null,
-      valorSoporte: Number(datos.valorSoporte),
+      quienLegaliza: datos.quienLegaliza,
       observacion: datos.observacion.trim() || null
     }))
     archivos.forEach(a => formData.append("archivos", a))
@@ -91,33 +121,64 @@ export default function ModalLegalizarCaja({ gasto, onCerrar, onLegalizado }: {
           </div>
 
           <div className="flex-1 overflow-y-auto p-6">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Campo etiqueta="Número de factura">
-                <input value={datos.numeroFactura} onChange={e => cambiar("numeroFactura", e.target.value)} maxLength={50} className={claseInput} />
-              </Campo>
-              <Campo etiqueta="Fecha de factura">
-                <input type="date" value={datos.fechaFactura} onChange={e => cambiar("fechaFactura", e.target.value)} className={claseInput} />
-              </Campo>
-              <Campo etiqueta="Valor del soporte">
-                <input type="number" min={0} step="0.01" value={datos.valorSoporte} onChange={e => cambiar("valorSoporte", e.target.value)} className={claseInput} />
-                {diferencia !== 0 && (
-                  <span className={`mt-1 block text-[11px] font-medium ${diferencia < 0 ? "text-emerald-700" : "text-amber-700"}`}>
-                    {diferencia < 0 ? `Devuelve ${formatoMoneda(-diferencia)} a la caja` : `La caja paga ${formatoMoneda(diferencia)} más`}
-                  </span>
-                )}
-              </Campo>
-              <Campo etiqueta="Beneficiario" className="sm:col-span-2 lg:col-span-1">
-                <input value={datos.beneficiario} onChange={e => cambiar("beneficiario", e.target.value)} maxLength={200} className={claseInput} />
-              </Campo>
-              <Campo etiqueta="Tipo de documento">
-                <SelectBuscable value={datos.tipoIdentificacion} onChange={e => cambiar("tipoIdentificacion", e.target.value)} className={claseInput}>
-                  <option value="CC">CC</option>
-                  <option value="NIT">NIT</option>
-                </SelectBuscable>
-              </Campo>
-              <Campo etiqueta="Identificación">
-                <input value={datos.identificacion} onChange={e => cambiar("identificacion", e.target.value)} maxLength={30} className={claseInput} />
-              </Campo>
+            <div className="space-y-3">
+              {facturas.map((f, i) => (
+                <div key={i} className={clsx("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", facturas.length > 1 && "rounded-md border border-slate-200 p-3")}>
+                  <Campo etiqueta={facturas.length > 1 ? `Factura ${i + 1}: número` : "Número de factura"}>
+                    <input value={f.numeroFactura} onChange={e => cambiarFactura(i, "numeroFactura", e.target.value)} maxLength={50} className={claseInput} />
+                  </Campo>
+                  <Campo etiqueta="Fecha de factura">
+                    <input type="date" value={f.fechaFactura} onChange={e => cambiarFactura(i, "fechaFactura", e.target.value)} className={claseInput} />
+                  </Campo>
+                  <Campo etiqueta={facturas.length > 1 ? "Valor" : "Valor del soporte"}>
+                    <input type="number" min={0} step="0.01" value={f.valor} onChange={e => cambiarFactura(i, "valor", e.target.value)} className={claseInput} />
+                  </Campo>
+                  <Campo etiqueta="Beneficiario" className="sm:col-span-2 lg:col-span-1">
+                    <input value={f.beneficiario} onChange={e => cambiarFactura(i, "beneficiario", e.target.value)} maxLength={200} className={claseInput} />
+                  </Campo>
+                  <Campo etiqueta="Tipo de documento">
+                    <SelectBuscable value={f.tipoIdentificacion} onChange={e => cambiarFactura(i, "tipoIdentificacion", e.target.value)} className={claseInput}>
+                      <option value="CC">CC</option>
+                      <option value="NIT">NIT</option>
+                    </SelectBuscable>
+                  </Campo>
+                  <div className="flex items-end gap-2">
+                    <Campo etiqueta="Identificación" className="flex-1">
+                      <input value={f.identificacion} onChange={e => cambiarFactura(i, "identificacion", e.target.value)} maxLength={30} className={claseInput} />
+                    </Campo>
+                    {facturas.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setFacturas(actuales => actuales.filter((_, k) => k !== i))}
+                        className="inline-flex h-10 items-center gap-1 px-2 text-xs text-slate-400 hover:text-red-600"
+                      >
+                        <X size={14} />
+                        Quitar
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {facturas.length < MAXIMO_FACTURAS ? (
+                  <button type="button" onClick={agregarFactura} className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline">
+                    <Plus size={14} />
+                    Agregar otra factura
+                  </button>
+                ) : <span />}
+                <p className="text-xs text-slate-500">
+                  {facturas.length > 1 && <>Total de las {facturas.length} facturas: <b className="text-slate-800">{formatoMoneda(totalC / 100)}</b></>}
+                  {diferencia !== 0 && (
+                    <span className={`ml-2 font-medium ${diferencia < 0 ? "text-emerald-700" : "text-amber-700"}`}>
+                      {diferencia < 0 ? `Devuelve ${formatoMoneda(-diferencia)} a la caja` : `La caja paga ${formatoMoneda(diferencia)} más`}
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Campo etiqueta="Placa" obligatorio={false}>
                 <input value={datos.placa} onChange={e => cambiar("placa", e.target.value.toUpperCase())} maxLength={100} className={claseInput} />
               </Campo>

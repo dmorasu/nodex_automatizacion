@@ -1,4 +1,4 @@
-import { FileText } from "lucide-react"
+import ArchivosSoporte from "./ArchivosSoporte"
 import { formatoFechaHora, formatoMoneda } from "@/src/lib/formato"
 import type { GastoDetalle } from "@/src/schemas/gastos"
 import RevisionSoporte from "./RevisionSoporte"
@@ -34,16 +34,7 @@ export default function SoportesPorRevisar({ gasto }: { gasto: GastoDetalle }) {
               </p>
               {s.observacion && <p className="whitespace-pre-line text-amber-700">{s.observacion}</p>}
               {s.archivos && s.archivos.length > 0 && (
-                <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                  {s.archivos.map(a => (
-                    <li key={a.id}>
-                      <a href={`/soportes-tramitador/archivos/${a.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-700 hover:underline">
-                        <FileText size={13} />
-                        <span className="max-w-[220px] truncate">{a.nombreOriginal}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <ArchivosSoporte archivos={s.archivos} enFila />
               )}
             </div>
             {puedeRevisar && (

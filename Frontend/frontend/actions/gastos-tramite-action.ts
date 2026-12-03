@@ -84,3 +84,18 @@ export async function buscarTercerosGasto(busqueda: string): Promise<TerceroGast
   const req = await llamarApi(`/gastos/terceros?busqueda=${encodeURIComponent(busqueda.trim())}`)
   return req.ok ? req.json() : []
 }
+
+// Reintegro de un gasto pagado cuyo trámite no se hizo (pedido del usuario, 2026-12-02): queda
+// pendiente en Nodex Gastos y le llega un correo a Legalización
+export async function solicitarReintegroGasto(datos: { tramiteId: number, gastoId: number, valor: number, motivo: string }): Promise<Resultado<{ codigo: string }>> {
+  const req = await llamarApi(`/gastos/tramites/${datos.tramiteId}/gastos/${datos.gastoId}/reintegro`, {
+    method: "POST",
+    body: JSON.stringify({ valor: datos.valor, motivo: datos.motivo })
+  })
+
+  if (!req.ok) return { ok: false, errores: await leerErrores(req) }
+
+  revalidatePath(`/center/solicitudTramites/${datos.tramiteId}`)
+  const json = await req.json()
+  return { ok: true, datos: { codigo: json.codigo } }
+}

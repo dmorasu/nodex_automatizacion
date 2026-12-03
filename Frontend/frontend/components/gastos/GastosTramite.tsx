@@ -3,6 +3,7 @@
 import { ExternalLink, Receipt, Wallet } from "lucide-react"
 import { formatoFecha, formatoFechaSinZona, formatoMoneda } from "@/src/ultis"
 import type { GastoTramite } from "@/src/gastos/datosGastos"
+import SolicitarReintegro from "./SolicitarReintegro"
 
 // Colores por estado del gasto (mismos estados de Nodex Gastos)
 const COLORES_ESTADO: Record<string, string> = {
@@ -28,11 +29,24 @@ function Resumen({ etiqueta, valor }: { etiqueta: string, valor: string }) {
 }
 
 // Pestaña "Gastos" del detalle del trámite: lo que se ha pedido, pagado y legalizado
+// Lo que aún se puede pedir de reintegro en un gasto pagado sin factura (lo pagado menos los
+// reintegros que ya tiene), si no tiene ya uno solicitado desde el trámite pendiente
+const reintegroDisponible = (gasto: GastoTramite) => {
+  if (gasto.estado.codigo !== "PAGADO") return 0
+  if (gasto.reintegros.some(r => r.solicitadoEnTramite && r.estado.codigo === "PENDIENTE")) return 0
+  const centavos = Math.round(Number(gasto.valorRealmentePagado ?? 0) * 100)
+    - gasto.reintegros.reduce((total, r) => total + Math.round(Number(r.valorReintegro) * 100), 0)
+  return Math.max(centavos, 0) / 100
+}
+
 export default function GastosTramite({
   gastos,
   urlGastos,
-  accion
+  accion,
+  tramiteId
 }: {
+  // Para solicitar el reintegro de un gasto pagado
+  tramiteId?: number
   gastos: GastoTramite[]
   // Dirección de Nodex Gastos para abrir el detalle (si está configurada)
   urlGastos: string | null
@@ -116,11 +130,14 @@ export default function GastosTramite({
                   <dt className="text-[11px] text-gray-400">Reintegro</dt>
                   <dd className="font-medium text-slate-700">
                     {gasto.reintegros.length
-                      ? gasto.reintegros.map(r => `${formatoMoneda(r.valorReintegro)} (${r.estado.nombre.toLowerCase()})`).join(", ")
+                      ? gasto.reintegros.map(r => `${formatoMoneda(r.valorReintegro)} (${r.estado.nombre.toLowerCase()}${r.solicitadoEnTramite ? ", solicitado desde el trámite" : ""})`).join(", ")
                       : "—"}
                   </dd>
                 </div>
-                <div className="sm:text-right">
+                <div className="flex flex-col gap-1 sm:items-end">
+                  {tramiteId && reintegroDisponible(gasto) > 0 && (
+                    <SolicitarReintegro tramiteId={tramiteId} gastoId={gasto.id} codigo={gasto.codigo} maximo={reintegroDisponible(gasto)} />
+                  )}
                   {urlGastos && (
                     <a
                       href={`${urlGastos}/solicitudes/${gasto.id}`}

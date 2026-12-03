@@ -26,6 +26,8 @@ export default function ModalAgregarACuenta({
   const [numero, setNumero] = useState("")
   // Sin valor por defecto: el tipo decide si el dinero vuelve a la bolsa al legalizar
   const [tipo, setTipo] = useState("")
+  // Obligatoria (2026-12-02)
+  const [fechaRadicacion, setFechaRadicacion] = useState("")
   const [guardando, startGuardar] = useTransition()
 
   const total = gastos.reduce((suma, g) => suma + Number(g.factura?.valorLegalizado ?? 0), 0)
@@ -33,6 +35,7 @@ export default function ModalAgregarACuenta({
   const agregar = () => {
     if (destino === "nueva" && !numero.trim()) return toast.error("Escriba el número de la cuenta de cobro")
     if (destino === "nueva" && !tipo) return toast.error("Seleccione el tipo de cuenta de cobro")
+    if (destino === "nueva" && !fechaRadicacion) return toast.error("Indique la fecha de radicación")
 
     startGuardar(async () => {
       let cuentaId = destino
@@ -41,7 +44,7 @@ export default function ModalAgregarACuenta({
         const creada = await crearCuenta({
           numeroCuentaCobro: numero.trim(),
           tipo,
-          fechaRadicacion: "",
+          fechaRadicacion,
           observacion: ""
         })
 
@@ -103,6 +106,10 @@ export default function ModalAgregarACuenta({
                     <option value="">Seleccione…</option>
                     {TIPOS_CUENTA_COBRO.map(t => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}
                   </SelectBuscable>
+                </label>
+                <label className="block">
+                  <span className={claseLabel}>Fecha de radicación <span className="text-red-400">*</span></span>
+                  <input type="date" value={fechaRadicacion} onChange={e => setFechaRadicacion(e.target.value)} className={claseInput} />
                 </label>
               </div>
             )}

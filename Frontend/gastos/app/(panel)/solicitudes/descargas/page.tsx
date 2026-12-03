@@ -4,9 +4,11 @@ import { requiereAcceso } from "@/src/auth/dal"
 import { fetchApi } from "@/src/lib/api"
 import { ListadoGastosSchema } from "@/src/schemas/gastos"
 import BandejaDescargaDocumentos from "@/components/legalizacion/BandejaDescargaDocumentos"
+import Paginacion from "@/components/ui/Paginacion"
 import FiltrosLegalizacion, { filtrosActivos, type FiltrosLegalizacion as Filtros } from "@/components/legalizacion/FiltrosLegalizacion"
 
-const MAXIMO_BANDEJA = 100
+const TAMANO = 100
+const RUTA = "/solicitudes/descargas"
 
 // Grupos como en Legalización → Descargar documentos, más "Todos" (los gastos aún sin pagar
 // también tienen documentos: los que se subieron al crearlos)
@@ -22,13 +24,17 @@ const GRUPOS = [
 // Mis gastos → Descargar documentos (pedido del usuario, 2026-11-12): la misma bandeja de
 // Legalización con los gastos propios (al buscar, también los de su área, como en Mis gastos).
 // El backend solo deja descargar los gastos que la persona puede ver.
-export default async function DescargasMisGastosPage(props: { searchParams: Promise<Filtros & { grupo?: string }> }) {
+// Paginada (2026-12-02): antes se veían solo 100 y se bajaban 50; ahora "Seleccionar los N" trae
+// todos los de la consulta (hasta 1000) y se bajan en varios ZIP
+export default async function DescargasMisGastosPage(props: { searchParams: Promise<Filtros & { grupo?: string, pagina?: string }> }) {
   const searchParams = await props.searchParams
   await requiereAcceso([])
   const grupo = GRUPOS.find(g => g.codigo === (searchParams.grupo ?? "")) ?? GRUPOS[0]
   const filtros = filtrosActivos(searchParams)
+  const pagina = Math.max(1, Number(searchParams.pagina) || 1)
 
-  const consulta = new URLSearchParams({ alcance: "mios", tamano: String(MAXIMO_BANDEJA), ...grupo.filtros, ...filtros })
+  const base = new URLSearchParams({ alcance: "mios", ...grupo.filtros, ...filtros })
+  const consulta = new URLSearchParams({ ...Object.fromEntries(base), pagina: String(pagina), tamano: String(TAMANO) })
   const { total, registros } = ListadoGastosSchema.parse(await (await fetchApi(`/gastos/solicitudes?${consulta}`)).json())
 
   return (
@@ -59,13 +65,13 @@ export default async function DescargasMisGastosPage(props: { searchParams: Prom
         })}
       </div>
 
-      <FiltrosLegalizacion valores={searchParams} ocultos={{ grupo: grupo.codigo }} limpiar={grupo.codigo ? `/solicitudes/descargas?grupo=${grupo.codigo}` : "/solicitudes/descargas"} />
+      <FiltrosLegalizacion valores={searchParams} ocultos={{ grupo: grupo.codigo }} conFechas limpiar={grupo.codigo ? `/solicitudes/descargas?grupo=${grupo.codigo}` : "/solicitudes/descargas"} />
 
-      {total > MAXIMO_BANDEJA && (
-        <p className="text-xs text-amber-700">Se muestran {MAXIMO_BANDEJA} de {total} gastos. Use los filtros para encontrar los que necesita.</p>
-      )}
+      <p className="text-xs text-slate-500">{total} gasto(s)</p>
 
-      <BandejaDescargaDocumentos gastos={registros} />
+      <BandejaDescargaDocumentos gastos={registros} todasLasPaginas={{ total, consulta: base.toString() }} />
+
+      <Paginacion pagina={pagina} total={total} tamano={TAMANO} url={p => `${RUTA}?${new URLSearchParams(Object.entries({ grupo: grupo.codigo, ...filtros, pagina: String(p) }).filter(([, v]) => v) as [string, string][])}`} />
     </div>
   )
 }

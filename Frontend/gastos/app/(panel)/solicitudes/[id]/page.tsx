@@ -181,6 +181,16 @@ export default async function DetalleGastoPage(props: { params: Promise<{ id: st
                 )}
                 {gasto.legalizacionCaja.observacion && <Dato etiqueta="Observación" valor={gasto.legalizacionCaja.observacion} />}
               </dl>
+              {(gasto.legalizacionCaja.facturas?.length ?? 0) > 1 && (
+                <ul className="mt-4 divide-y divide-slate-100 rounded-md border border-slate-200 text-xs">
+                  {gasto.legalizacionCaja.facturas!.map(f => (
+                    <li key={f.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
+                      <span className="text-slate-700"><b>{f.numeroFactura}</b> · {formatoFecha(f.fechaFactura)} · {f.beneficiario} ({f.tipoIdentificacion} {f.identificacion})</span>
+                      <b className="text-slate-800">{formatoMoneda(f.valor)}</b>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Seccion>
           )}
 

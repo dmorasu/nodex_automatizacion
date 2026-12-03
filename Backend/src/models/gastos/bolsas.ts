@@ -1,4 +1,5 @@
-import { Table, Column, DataType, Model, AllowNull, Default } from 'sequelize-typescript'
+import { Table, Column, DataType, Model, AllowNull, Default, ForeignKey, BelongsTo } from 'sequelize-typescript'
+import CuentasBancarias from './cuentasBancarias'
 
 // Fondo por línea de negocio desde el que se pagan los gastos.
 // El saldo se mueve SOLO con registros en movimientos de bolsa (fase 4);
@@ -38,6 +39,15 @@ class Bolsas extends Model {
   @Default(false)
   @Column({ type: DataType.BOOLEAN })
   declare sinSaldo: boolean
+
+  // Cuenta del banco donde está su dinero (varias bolsas pueden compartir una). La columna la
+  // crea `cuentaBancariaDeLasBolsas` en ajustesEsquemaGastos para la tabla que ya existe
+  @ForeignKey(() => CuentasBancarias)
+  @Column({ type: DataType.INTEGER })
+  declare cuentaBancariaId: number | null
+
+  @BelongsTo(() => CuentasBancarias)
+  declare cuentaBancaria: CuentasBancarias | null
 
   // ── Solo cajas menores (tipo CAJA_MENOR) ──
 

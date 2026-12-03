@@ -98,6 +98,16 @@ class DocumentoSolicitud extends Model {
     allowNull: false,
   })
   declare tamano: number;
+
+  // Giro guardado de una imagen (0, 90, 180 o 270 grados, en el sentido del reloj): algunas fotos
+  // llegan volteadas y quien las revisa las endereza en el visor (pedido del usuario, 2026-12-02).
+  // El archivo no se toca; el giro se aplica al verla y al armar los PDF con los documentos
+  @Column({
+    type: DataType.INTEGER,
+    allowNull: false,
+    defaultValue: 0,
+  })
+  declare rotacion: number;
 }
 
 export default DocumentoSolicitud;

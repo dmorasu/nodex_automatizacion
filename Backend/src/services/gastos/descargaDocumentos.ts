@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, degrees } from 'pdf-lib'
 import { Op } from 'sequelize'
 import SolicitudesGasto from '../../models/gastos/solicitudesGasto'
 import DocumentosGasto from '../../models/gastos/documentosGasto'
@@ -12,10 +12,14 @@ import { ErrorGastos } from './errores'
 import { TIPOS_DOCUMENTO } from './constantes'
 import Operaciones from '../../models/operaciones'
 
+// Gastos por ZIP (el ZIP se arma en memoria). Para más, Nodex Gastos pide varios ZIP seguidos
 export const MAXIMO_GASTOS_DESCARGA = 50
+// La revisión solo lee los datos de los documentos: abarca toda la selección (hasta 1000, 2026-12-02)
+export const MAXIMO_GASTOS_REVISION = 1000
 
 type ArchivoParaZip = { nombre: string, rutaDirectorio: string, nombreArchivo: string }
-type ParteDelPdf = { nombre: string, rutaDirectorio: string, nombreArchivo: string, tipoArchivo: string }
+// rotacion: el giro guardado de la imagen (0/90/180/270), para que salga derecha en el PDF
+type ParteDelPdf = { nombre: string, rutaDirectorio: string, nombreArchivo: string, tipoArchivo: string, rotacion?: number }
 
 // Nombre válido para un archivo dentro del ZIP (sin caracteres que Windows no acepta)
 const limpiar = (texto: string, maximo = 80) =>
@@ -64,10 +68,15 @@ const unirEnPdf = async (partes: ParteDelPdf[]) => {
         for (const pagina of await pdf.copyPages(origen, origen.getPageIndices())) pdf.addPage(pagina)
       } else {
         const imagen = parte.tipoArchivo === 'image/png' ? await pdf.embedPng(contenido) : await pdf.embedJpg(contenido)
-        const escala = Math.min((CARTA.ancho - 2 * CARTA.margen) / imagen.width, (CARTA.alto - 2 * CARTA.margen) / imagen.height, 1)
+        // Girada 90 o 270 se ajusta a la hoja acostada y se gira la página (queda derecha al verla)
+        const acostada = (parte.rotacion ?? 0) % 180 !== 0
+        const hoja = acostada ? { ancho: CARTA.alto, alto: CARTA.ancho } : { ancho: CARTA.ancho, alto: CARTA.alto }
+        const escala = Math.min((hoja.ancho - 2 * CARTA.margen) / imagen.width, (hoja.alto - 2 * CARTA.margen) / imagen.height, 1)
         const ancho = imagen.width * escala
         const alto = imagen.height * escala
-        pdf.addPage([CARTA.ancho, CARTA.alto]).drawImage(imagen, { x: (CARTA.ancho - ancho) / 2, y: (CARTA.alto - alto) / 2, width: ancho, height: alto })
+        const pagina = pdf.addPage([hoja.ancho, hoja.alto])
+        pagina.drawImage(imagen, { x: (hoja.ancho - ancho) / 2, y: (hoja.alto - alto) / 2, width: ancho, height: alto })
+        if (parte.rotacion) pagina.setRotation(degrees(parte.rotacion))
       }
     } catch {
       fallidas.push(parte.nombre)
@@ -163,7 +172,7 @@ const documentosDeLosGastos = (gastos: SolicitudesGasto[], conLotes: boolean) =>
 // reintegros, con su tipo) y los tipos que vienen marcados
 export const revisionPdfsDePago = async (gastoIds: number[]) => {
   const gastos = await SolicitudesGasto.findAll({
-    where: { id: [...new Set(gastoIds)].slice(0, MAXIMO_GASTOS_DESCARGA) },
+    where: { id: [...new Set(gastoIds)].slice(0, MAXIMO_GASTOS_REVISION) },
     attributes: ['id', 'codigo', 'conceptoPago', 'placa', 'lotePagoId'],
     include: [{ model: Reintegros, attributes: ['id'] }, { model: Operaciones, attributes: ['nombreOperacion', 'centroDeCostos', 'descargaPagoUnificada'] }],
     order: [['id', 'ASC']]
@@ -185,6 +194,7 @@ export const revisionPdfsDePago = async (gastoIds: number[]) => {
         id: d.id,
         nombre: d.nombreOriginal,
         tipo: d.tipoArchivo,
+        rotacion: d.rotacion ?? 0,
         codigoTipo: d.tipoDocumento?.codigo ?? 'OTRO',
         nombreTipo: d.tipoDocumento?.nombre ?? 'Otro'
       })),
@@ -237,7 +247,7 @@ export const generarZipDocumentos = async (gastoIds: number[], eleccion: Eleccio
     const elegidos = documentosElegidos(gasto, propios, eleccion)
     if (elegidos) {
       const partes = elegidos
-        .map(d => ({ nombre: d.nombreOriginal, rutaDirectorio: d.rutaDirectorio, nombreArchivo: d.nombreArchivo, tipoArchivo: d.tipoArchivo }))
+        .map(d => ({ nombre: d.nombreOriginal, rutaDirectorio: d.rutaDirectorio, nombreArchivo: d.nombreArchivo, tipoArchivo: d.tipoArchivo, rotacion: d.rotacion }))
       if (!partes.length) {
         avisos.push(`${gasto.codigo}: no tiene los documentos elegidos para el PDF`)
         continue

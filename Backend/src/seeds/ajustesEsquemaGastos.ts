@@ -231,6 +231,103 @@ export const ajustarEsquemaGastos = async () => {
   await placaConVariasPlacas()
   await tipoCuentaCobro()
   await variasFacturasPorGasto()
+  await variasFacturasEnCajaMenor()
+  await reintegroDesdeElTramite()
+  await cuentaBancariaDeLasBolsas()
+  await egresoQueNoAplica()
+  await giroDeDocumentosGasto()
+  await bancoDeLasCuentasBancarias()
+}
+
+// Bancos con que arranca el catálogo (el Administrador agrega, renombra o desactiva los demás)
+const BANCOS_INICIALES = [
+  'Banco Agrario', 'Banco AV Villas', 'Banco Caja Social', 'Banco de Bogotá', 'Banco de Occidente',
+  'Banco Falabella', 'Banco GNB Sudameris', 'Banco Pichincha', 'Banco Popular', 'Bancolombia',
+  'BBVA', 'Davivienda', 'Itaú', 'Scotiabank Colpatria'
+]
+
+// 2026-12-02 · Catálogo de bancos (gastos_bancos, lo crea sync()): la cuenta bancaria guarda el banco
+// elegido (banco_id). Solo agrega: la columna, la lista inicial si el catálogo está vacío y, en las
+// cuentas que ya existen, el banco del catálogo con el mismo nombre
+const bancoDeLasCuentasBancarias = async () => {
+  const cuentas = await columnasDe('gastos_cuentas_bancarias')
+  if (cuentas && !cuentas.banco_id) {
+    await db.query(`
+      ALTER TABLE gastos_cuentas_bancarias ADD COLUMN banco_id INTEGER
+        REFERENCES gastos_bancos (id) ON UPDATE CASCADE ON DELETE SET NULL
+    `)
+  }
+  if (!(await columnasDe('gastos_bancos'))) return
+  const [[{ cantidad }]] = await db.query('SELECT COUNT(*)::int AS cantidad FROM gastos_bancos') as [{ cantidad: number }[], unknown]
+  if (cantidad === 0) {
+    await db.query(
+      `INSERT INTO gastos_bancos (nombre, activo, created_at, updated_at) SELECT unnest(ARRAY[:nombres]::varchar[]), true, NOW(), NOW()`,
+      { replacements: { nombres: BANCOS_INICIALES } }
+    )
+  }
+  await db.query(`
+    UPDATE gastos_cuentas_bancarias c SET banco_id = b.id
+    FROM gastos_bancos b
+    WHERE c.banco_id IS NULL AND lower(trim(c.banco)) = lower(b.nombre)
+  `)
+}
+
+// 2026-12-02 · El visor de documentos de Nodex Gastos gira las imágenes y guarda el giro (como
+// "DocumentosSolicitud".rotacion en Trámites). Solo agrega
+const giroDeDocumentosGasto = async () => {
+  const columnas = await columnasDe('gastos_documentos')
+  if (columnas && !columnas.rotacion) {
+    await db.query('ALTER TABLE gastos_documentos ADD COLUMN rotacion INTEGER NOT NULL DEFAULT 0')
+  }
+}
+
+// 2026-12-02 · Cada bolsa puede pertenecer a una cuenta bancaria (gastos_cuentas_bancarias, la crea
+// sync() antes de este ajuste) para comparar el saldo del banco con la suma de sus bolsas. Solo agrega
+const cuentaBancariaDeLasBolsas = async () => {
+  const bolsas = await columnasDe('gastos_bolsas')
+  if (bolsas && !bolsas.cuenta_bancaria_id) {
+    await db.query(`
+      ALTER TABLE gastos_bolsas ADD COLUMN cuenta_bancaria_id INTEGER
+        REFERENCES gastos_cuentas_bancarias (id) ON UPDATE CASCADE ON DELETE SET NULL
+    `)
+  }
+}
+
+// 2026-12-02 · Contabilidad marca los pagos viejos que nunca tendrán número de egreso ("No aplica",
+// con motivo) para que salgan de "Sin número de egreso". Solo agrega columnas
+const egresoQueNoAplica = async () => {
+  const columnas = await columnasDe('gastos_lotes_pago')
+  if (!columnas) return
+  const nuevas: [string, string][] = [
+    ['egreso_no_aplica_motivo', 'TEXT'],
+    ['egreso_no_aplica_en', 'TIMESTAMP WITH TIME ZONE'],
+    ['egreso_no_aplica_por', 'INTEGER REFERENCES "Usuarios" (id) ON UPDATE CASCADE ON DELETE SET NULL']
+  ]
+  for (const [columna, tipo] of nuevas) {
+    if (!columnas[columna]) await db.query(`ALTER TABLE gastos_lotes_pago ADD COLUMN ${columna} ${tipo}`)
+  }
+}
+
+// 2026-12-02 · Reintegro solicitado desde el trámite (models/gastos/reintegros.ts). Los que ya
+// existen son diferencias con la factura (false)
+const reintegroDesdeElTramite = async () => {
+  const reintegros = await columnasDe('gastos_reintegros')
+  if (reintegros && !reintegros.solicitado_en_tramite) {
+    await db.query('ALTER TABLE gastos_reintegros ADD COLUMN solicitado_en_tramite BOOLEAN NOT NULL DEFAULT false')
+  }
+}
+
+// 2026-12-02 · La legalización de caja menor acepta hasta 4 facturas: el detalle va en la tabla nueva
+// gastos_legalizaciones_caja_facturas (la crea sync()) y el número de factura de la legalización
+// guarda los números separados por coma (de 50 a 250). Ampliar un VARCHAR no reescribe la tabla
+const variasFacturasEnCajaMenor = async () => {
+  const [filas] = await db.query(`
+    SELECT character_maximum_length AS largo FROM information_schema.columns
+    WHERE table_name = 'gastos_legalizaciones_caja' AND column_name = 'numero_factura'
+  `) as [{ largo: number | null }[], unknown]
+  if (filas[0]?.largo && filas[0].largo < 250) {
+    await db.query('ALTER TABLE gastos_legalizaciones_caja ALTER COLUMN numero_factura TYPE VARCHAR(250)')
+  }
 }
 
 // 2026-11-18 · Un gasto se puede legalizar con hasta 4 facturas: el detalle va en la tabla nueva

@@ -143,10 +143,12 @@ export const registrarFactura = (gastoId: number, datos: DatosFactura, usuarioId
       valor: String(l.valorCentavos / 100)
     })), { transaction })
 
-    // Reintegro = lo pagado − la factura. Se recalcula cada vez que se corrige la factura.
-    await Reintegros.destroy({ where: { solicitudGastoId: gasto.id, estadoId: idPendiente }, transaction })
+    // Reintegro = lo pagado − la factura − lo solicitado desde el trámite. Se recalcula cada vez que
+    // se corrige la factura; el solicitado desde el trámite se conserva (lo pidió Trámites)
+    await Reintegros.destroy({ where: { solicitudGastoId: gasto.id, estadoId: idPendiente, solicitadoEnTramite: false }, transaction })
+    const solicitadoC = reintegros.filter(r => r.solicitadoEnTramite).reduce((suma, r) => suma + aCentavos(r.valorReintegro), 0)
 
-    const diferencia = (aCentavos(gasto.valorRealmentePagado) - aCentavos(valorFactura)) / 100
+    const diferencia = (aCentavos(gasto.valorRealmentePagado) - aCentavos(valorFactura) - solicitadoC) / 100
     let nota = lineas.length > 1
       ? `${lineas.length} facturas (${campos.numeroFactura ?? 'sin número'}) por ${formatoMoneda(valorFactura)}`
       : `Factura ${campos.numeroFactura ?? 'sin número'} por ${formatoMoneda(valorFactura)}`

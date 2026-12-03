@@ -25,6 +25,7 @@ export default function DatosCuenta({ cuenta }: { cuenta: CuentaDetalle }) {
 
   const guardar = () => {
     if (!datos.numeroCuentaCobro.trim()) return toast.error("El número es obligatorio")
+    if (!datos.fechaRadicacion) return toast.error("Indique la fecha de radicación")
 
     startGuardar(async () => {
       const resultado = await actualizarCuenta(cuenta.id, datos)
@@ -71,7 +72,7 @@ export default function DatosCuenta({ cuenta }: { cuenta: CuentaDetalle }) {
           </SelectBuscable>
         </label>
         <label className="block">
-          <span className={claseLabel}>Fecha de radicación</span>
+          <span className={claseLabel}>Fecha de radicación <span className="text-red-400">*</span></span>
           <input type="date" value={datos.fechaRadicacion} onChange={e => cambiar("fechaRadicacion", e.target.value)} className={claseInput} />
         </label>
         <label className="block sm:col-span-2">

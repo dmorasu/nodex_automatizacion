@@ -392,6 +392,51 @@ export const notificarSoporteParaLegalizacion = async (soporteId: number) => {
   }
 }
 
+// Avisa a Legalización que, desde el trámite, se pidió el reintegro de un gasto pagado cuyo trámite
+// no se hizo (pedido del usuario, 2026-12-02). Mismos destinatarios que los soportes por revisar.
+// Se llama DESPUÉS de guardar; si falla, el reintegro queda igual
+export const notificarReintegroSolicitado = async (reintegroId: number, solicitante: string | null) => {
+  try {
+    const reintegro = await Reintegros.findByPk(reintegroId, {
+      include: [{
+        model: SolicitudesGasto,
+        include: [
+          { model: Terceros, attributes: ['nombre'] },
+          { model: Bolsas, attributes: ['nombre'] },
+          { model: Tramitador, attributes: ['nombreTramitador'] }
+        ]
+      }]
+    })
+    if (!reintegro?.solicitudGasto) return
+    const gasto = reintegro.solicitudGasto
+
+    const mensaje = correoGastos({
+      estado: ESTADOS_CORREO.REINTEGRO,
+      titulo: 'Reintegro solicitado desde el trámite',
+      saludo: 'Hola equipo de Legalización,',
+      intro: `${solicitante ? `<strong>${html(solicitante)}</strong>` : 'Desde Nodex Trámites'} solicitó el reintegro del gasto <strong>${html(gasto.codigo)}</strong>: se pagó, pero el trámite no se hizo. Queda como reintegro pendiente del gasto.`,
+      gastos: [gasto],
+      monto: () => reintegro.valorReintegro,
+      etiquetaTotal: 'Valor del reintegro',
+      detalles: g => [
+        ['Trámite', tramite(g)],
+        ['Tramitador', html(g.tramitador?.nombreTramitador)],
+        ['Beneficiario', html(g.beneficiario?.nombre)],
+        ['Bolsa', html(g.bolsa?.nombre)],
+        ['Motivo', html(reintegro.observacion)]
+      ]
+    })
+
+    const asunto = `Reintegro solicitado desde el trámite · ${gasto.codigo}`
+    const perfil = await correosDelPerfil(ROLES.LEGALIZACION)
+    for (const correo of perfil.length ? perfil : [correoLegalizacion()]) {
+      await encolarCorreo('GASTO_REINTEGRO_SOLICITADO', correo, asunto, mensaje)
+    }
+  } catch (error) {
+    console.error(`⚠️ No se pudo avisar a Legalización del reintegro solicitado ${reintegroId}:`, error)
+  }
+}
+
 const gastosConDetalle = (where: Record<string, unknown>) =>
   SolicitudesGasto.findAll({
     where,

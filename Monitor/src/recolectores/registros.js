@@ -40,27 +40,44 @@ const leer = ruta => {
 }
 
 // --- Nginx (formato combined) ---------------------------------------------
-const LINEA_NGINX = /^(\S+) \S+ \S+ \[[^\]]+\] "(\S+) (\S+)[^"]*" (\d{3}) /
+// El user-agent es el último campo entre comillas; si falta (otro formato) se toma como vacío
+const LINEA_NGINX = /^(\S+) \S+ \S+ \[[^\]]+\] "(\S+) (\S+)[^"]*" (\d{3}) \S+(?: "[^"]*" "([^"]*)")?/
+// Login de Nodex y de cualquier app del servidor: muchos POST aquí son prueba de contraseñas
+const LOGIN = /login|signin|\/auth\b|\/token\b/i
+// Topes por IP y por minuto: una IP que pide miles de rutas distintas no debe inflar la memoria
+const MAXIMO_CLAVES = 60
+
+const contar = (mapa, clave) => {
+  if (mapa[clave] !== undefined || Object.keys(mapa).length < MAXIMO_CLAVES) mapa[clave] = (mapa[clave] || 0) + 1
+}
 // Rutas que solo pide quien busca fallas: Nodex no tiene PHP, WordPress ni .env públicos
 const SONDEO = /\/\.(env|git|aws|ssh|htpasswd)|wp-(login|admin|content|includes)|phpmyadmin|\.php(\?|$)|cgi-bin|\/actuator|\/server-status|\/\.well-known\/security\.txt\.bak/i
 
 const analizarNginx = rutas => {
-  const r = { total: 0, s5xx: 0, s4xx: 0, denegadas: 0, porIp: {}, sondeos: 0, ejemplosSondeo: [], errores: [] }
+  // detalle: por IP, qué pidió, con qué programa y qué se le respondió (para explicar la alerta)
+  const r = { total: 0, s5xx: 0, s4xx: 0, denegadas: 0, porIp: {}, detalle: {}, sondeos: 0, ejemplosSondeo: [], errores: [] }
   for (const ruta of rutas) {
     let lineas
     try { lineas = leer(ruta) } catch (error) { r.errores.push(`${ruta}: ${error.code || error.message}`); continue }
     for (const linea of lineas) {
       const m = linea.match(LINEA_NGINX)
       if (!m) continue
-      const [, ip, , camino, codigoTexto] = m
+      const [, ip, metodo, camino, codigoTexto, agente] = m
       const codigo = Number(codigoTexto)
       r.total++
       r.porIp[ip] = (r.porIp[ip] || 0) + 1
+      const d = r.detalle[ip] || (r.detalle[ip] = { codigos: {}, rutas: {}, agentes: {}, sondeos: 0, logins: 0, e404: 0 })
+      contar(d.codigos, codigoTexto)
+      contar(d.rutas, `${metodo} ${camino.split('?')[0].slice(0, 80)}`)
+      contar(d.agentes, (agente && agente !== '-' ? agente : '').slice(0, 120))
+      if (codigo === 404) d.e404++
+      if (metodo === 'POST' && LOGIN.test(camino)) d.logins++
       if (codigo >= 500) r.s5xx++
       else if (codigo >= 400) r.s4xx++
       if (codigo === 401 || codigo === 403) r.denegadas++
       if (SONDEO.test(camino)) {
         r.sondeos++
+        d.sondeos++
         if (r.ejemplosSondeo.length < 5) r.ejemplosSondeo.push({ ip, camino: camino.slice(0, 120) })
       }
     }
@@ -104,8 +121,53 @@ const analizarAuth = (ruta, usuarioSistema) => {
   return r
 }
 
+// --- error.log de Nginx: cuando no logra hablar con una app ------------------
+// connect() failed = la app no escucha (caída); timed out = tarda demasiado; prematurely closed = se cayó a mitad
+const UPSTREAM = /(upstream timed out|connect\(\) failed|upstream prematurely closed|no live upstreams|recv\(\) failed)/
+// crit/alert/emerg son problemas de Nginx mismo (archivos abiertos, workers); los del TLS son clientes que cortan
+const GRAVE_NGINX = /\[(crit|alert|emerg)\]/
+const RUIDO_TLS = /SSL_|ssl|while SSL handshaking/
+
+const analizarErroresNginx = rutas => {
+  const r = { porServidor: {}, graves: [], errores: [] }
+  for (const ruta of rutas) {
+    let lineas
+    try { lineas = leer(ruta) } catch (error) { r.errores.push(`${ruta}: ${error.code || error.message}`); continue }
+    for (const linea of lineas) {
+      const m = linea.match(UPSTREAM)
+      if (m) {
+        const servidor = (linea.match(/server: ([^,\s]+)/) || [])[1] || 'sin nombre'
+        const s = r.porServidor[servidor] || (r.porServidor[servidor] = { n: 0, tipos: {}, destino: '' })
+        s.n++
+        s.tipos[m[1]] = (s.tipos[m[1]] || 0) + 1
+        s.destino = (linea.match(/upstream: "https?:\/\/([^/"]+)/) || [])[1] || s.destino
+      } else if (GRAVE_NGINX.test(linea) && !RUIDO_TLS.test(linea) && r.graves.length < 3) {
+        r.graves.push(linea.replace(/^\S+ \S+ /, '').slice(0, 200))
+      }
+    }
+  }
+  return r
+}
+
+// --- kern.log: el kernel mató un proceso por falta de memoria -----------------
+// El nombre puede traer paréntesis ("next-server (v16)"): se corta en el ") total-vm" que sigue
+const OOM = /[Oo]ut of memory: Killed process (\d+) \((.+?)\)(?: total-vm|,|$)/
+
+const analizarKernel = ruta => {
+  const r = { oom: [], error: null }
+  let lineas
+  try { lineas = leer(ruta) } catch (error) { r.error = `${ruta}: ${error.code || error.message}`; return r }
+  for (const linea of lineas) {
+    const m = linea.match(OOM)
+    if (m) r.oom.push({ pid: m[1], nombre: m[2] })
+  }
+  return r
+}
+
 const recolectar = config => ({
   nginx: analizarNginx(config.logsNginx),
+  nginxErrores: analizarErroresNginx(config.logNginxErrores),
+  kernel: analizarKernel(config.logKernel),
   auth: analizarAuth(config.logAuth, config.usuarioSistema)
 })
 

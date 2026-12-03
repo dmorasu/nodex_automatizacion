@@ -308,7 +308,7 @@ export class CajaMenorController {
       }))!
 
       const gastoIds = reembolso.legalizaciones.map(l => l.solicitudGastoId)
-      const atributos = ['id', 'solicitudGastoId', 'reembolsoCajaId', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt']
+      const atributos = ['id', 'solicitudGastoId', 'reembolsoCajaId', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt']
       const incluir = [{ model: TiposDocumentoGasto, attributes: ['id', 'codigo', 'nombre'] }, { model: Usuarios, attributes: ATRIBUTOS_USUARIO }]
       const [soportesGastos, soportesReembolso] = await Promise.all([
         gastoIds.length ? DocumentosGasto.findAll({ where: { solicitudGastoId: { [Op.in]: gastoIds } }, attributes: atributos, include: incluir }) : [],

@@ -21,7 +21,8 @@ export const registrarEgreso = (loteId: number, numeroEgreso: string, usuarioId:
     const numero = numeroEgreso.trim()
     const anterior = lote.numeroEgreso
 
-    await lote.update({ numeroEgreso: numero }, { transaction })
+    // Si estaba marcado "No aplica", con el número deja de estarlo
+    await lote.update({ numeroEgreso: numero, egresoNoAplicaMotivo: null, egresoNoAplicaEn: null, egresoNoAplicaPor: null }, { transaction })
 
     const gastos = await SolicitudesGasto.findAll({ where: { lotePagoId: lote.id }, transaction })
 
@@ -41,6 +42,23 @@ export const registrarEgreso = (loteId: number, numeroEgreso: string, usuarioId:
     }
 
     return { gastos: gastos.length }
+  })
+
+// Pagos viejos que nunca tendrán número de egreso: salen de "Sin número de egreso" a "No aplica"
+// con el motivo (2026-12-02, pedido del usuario: lo pendiente se quedaba ahí para siempre). Solo
+// pagos ya hechos y sin número. `quitar` los devuelve a lo pendiente.
+export const marcarEgresoNoAplica = (loteIds: number[], motivo: string | null, usuarioId: number, quitar = false) =>
+  db.transaction(async transaction => {
+    const lotes = await LotesPago.findAll({ where: { id: loteIds }, transaction, lock: transaction.LOCK.UPDATE })
+    if (lotes.length !== new Set(loteIds).size) throw new ErrorGastos('Alguno de los pagos no existe', 404)
+    for (const lote of lotes) {
+      if (lote.estado !== 'PAGADO') throw new ErrorGastos(`El lote #${lote.id} aún no está pagado`)
+      if (lote.numeroEgreso?.trim()) throw new ErrorGastos(`El lote #${lote.id} ya tiene número de egreso`)
+      await lote.update(quitar
+        ? { egresoNoAplicaMotivo: null, egresoNoAplicaEn: null, egresoNoAplicaPor: null }
+        : { egresoNoAplicaMotivo: motivo, egresoNoAplicaEn: new Date(), egresoNoAplicaPor: usuarioId }, { transaction })
+    }
+    return lotes.length
   })
 
 export type GastoAContabilizar = { id: number, documentoContable: string }

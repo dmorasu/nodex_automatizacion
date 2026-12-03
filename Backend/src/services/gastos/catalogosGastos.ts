@@ -4,6 +4,7 @@ import TiposGasto from '../../models/gastos/tiposGasto'
 import FormasPago from '../../models/gastos/formasPago'
 import TiposDocumentoGasto from '../../models/gastos/tiposDocumentoGasto'
 import ClientesEmpresariales from '../../models/gastos/clientesEmpresariales'
+import Bancos from '../../models/gastos/bancos'
 import { TIPOS_DOCUMENTO } from './constantes'
 import { ErrorGastos } from './errores'
 
@@ -21,7 +22,7 @@ import { ErrorGastos } from './errores'
 type Registro = { id: number, codigo?: string, nombre: string, activo: boolean }
 
 type Catalogo = {
-  modelo: typeof TiposGasto | typeof FormasPago | typeof TiposDocumentoGasto | typeof ClientesEmpresariales
+  modelo: typeof TiposGasto | typeof FormasPago | typeof TiposDocumentoGasto | typeof ClientesEmpresariales | typeof Bancos
   // Los clientes empresariales no tienen código
   conCodigo: boolean
   permiteCrear: boolean
@@ -57,6 +58,14 @@ export const CATALOGOS: Record<string, Catalogo> = {
     conCodigo: true,
     permiteCrear: true,
     uso: { tabla: 'gastos_solicitudes', columna: 'forma_pago_id' },
+    delSistema: []
+  },
+  // Bancos de las cuentas bancarias (2026-12-02)
+  bancos: {
+    modelo: Bancos,
+    conCodigo: false,
+    permiteCrear: true,
+    uso: { tabla: 'gastos_cuentas_bancarias', columna: 'banco_id' },
     delSistema: []
   },
   tiposDocumento: {

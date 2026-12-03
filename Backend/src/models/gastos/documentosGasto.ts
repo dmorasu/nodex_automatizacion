@@ -73,6 +73,12 @@ class DocumentosGasto extends Model {
   @Column({ type: DataType.STRING(100) })
   declare tipoArchivo: string
 
+  // Giro con que se ve la imagen (0, 90, 180 o 270), lo guarda el visor de Nodex Gastos (2026-12-02).
+  // La columna la crea `giroDeDocumentosGasto` en ajustesEsquemaGastos para la tabla que ya existe
+  @AllowNull(false)
+  @Column({ type: DataType.INTEGER, defaultValue: 0 })
+  declare rotacion: number
+
   @AllowNull(false)
   @Column({ type: DataType.INTEGER })
   declare tamano: number

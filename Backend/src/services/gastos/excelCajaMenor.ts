@@ -2,6 +2,14 @@ import XLSX from 'xlsx'
 import type { FiltrosHistorialCaja, historialCaja } from './cajaMenor'
 import type ReembolsosCaja from '../../models/gastos/reembolsosCaja'
 import { fechaHora, hoja } from './excelArqueo'
+import { formatoMoneda } from './formato'
+import type LegalizacionesCajaFacturas from '../../models/gastos/legalizacionesCajaFacturas'
+
+// Solo con varias facturas: número · fecha · beneficiario · valor de cada una
+const detalleDeFacturas = (facturas: LegalizacionesCajaFacturas[] | undefined) =>
+  (facturas?.length ?? 0) < 2 ? '' : facturas!.map(f => [
+    f.numeroFactura, f.fechaFactura, `${f.beneficiario} (${f.tipoIdentificacion} ${f.identificacion})`, formatoMoneda(f.valor)
+  ].join(' · ')).join(' | ')
 
 // =====================================
 // EXCEL DEL HISTORIAL DE UNA CAJA MENOR
@@ -44,6 +52,7 @@ export const generarExcelHistorialCaja = (
       'Fecha de entrega': g.fechaPago ?? '',
       Entregado: numero(g.valorRealmentePagado),
       Factura: l?.numeroFactura ?? '',
+      'Detalle de las facturas': detalleDeFacturas(l?.facturas),
       'Fecha de factura': l?.fechaFactura ?? '',
       Beneficiario: l?.beneficiario ?? '',
       'Tipo de documento': l?.tipoIdentificacion ?? '',

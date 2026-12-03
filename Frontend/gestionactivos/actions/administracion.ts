@@ -47,3 +47,31 @@ export async function guardarPerfilesLinea(lineaId: number, perfiles: PerfilPara
 export async function guardarPerfilesGenerales(usuarioId: number, roles: string[]): Promise<Resultado> {
   return enviar(`/activos/usuarios/${usuarioId}/perfiles-generales`, "PUT", { roles })
 }
+
+// ── Usuarios del módulo ──
+
+// La contraseña va tal cual (sin recortar espacios), igual que en el inicio de sesión
+const clave = (formData: FormData, campo: string) => String(formData.get(campo) ?? "")
+const datosUsuario = (formData: FormData) => ({ nombreUsuario: texto(formData, "nombreUsuario"), correoUsuario: texto(formData, "correoUsuario") })
+
+// Sin id crea el usuario con su perfil en la línea; con id edita nombre y correo
+export async function guardarUsuario(usuarioId: number | null, _anterior: Resultado | null, formData: FormData): Promise<Resultado> {
+  if (usuarioId) return enviar(`/activos/usuarios-modulo/${usuarioId}`, "PUT", datosUsuario(formData))
+  if (clave(formData, "contrasena") !== clave(formData, "confirmacion")) return { ok: false, errores: ["Las contraseñas no coinciden"] }
+  return enviar("/activos/usuarios-modulo", "POST", {
+    ...datosUsuario(formData),
+    contrasena: clave(formData, "contrasena"),
+    lineaId: Number(texto(formData, "lineaId")),
+    perfil: texto(formData, "perfil"),
+    equipo: texto(formData, "equipo") || null
+  })
+}
+
+export async function cambiarContrasenaUsuario(usuarioId: number, _anterior: Resultado | null, formData: FormData): Promise<Resultado> {
+  if (clave(formData, "contrasena") !== clave(formData, "confirmacion")) return { ok: false, errores: ["Las contraseñas no coinciden"] }
+  return enviar(`/activos/usuarios-modulo/${usuarioId}/contrasena`, "PUT", { contrasena: clave(formData, "contrasena") })
+}
+
+export async function desbloquearUsuario(usuarioId: number): Promise<Resultado> {
+  return enviar(`/activos/usuarios-modulo/${usuarioId}/desbloquear`, "POST", {})
+}

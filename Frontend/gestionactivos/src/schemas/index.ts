@@ -76,6 +76,22 @@ export const UsuarioSchema = z.object({
   perfilesGenerales: z.array(z.string())
 })
 
+// GET /api/activos/usuarios-modulo: usuarios con perfil en alguna línea o perfil general
+export const UsuarioModuloSchema = z.object({
+  id: z.number(),
+  nombreUsuario: z.string(),
+  correoUsuario: z.string(),
+  perfilesGenerales: z.array(z.string()),
+  // Tiene perfiles de Trámites o Gastos: sus datos y su contraseña se cambian en esas apps
+  otrasApps: z.boolean(),
+  lineas: z.array(z.object({ lineaId: z.number(), linea: z.string(), inactiva: z.boolean(), perfil: z.enum(PERFILES_LINEA), equipo: z.string().nullable() })),
+  minutosBloqueo: z.number()
+})
+export const UsuariosModuloSchema = z.object({
+  usuarios: z.array(UsuarioModuloSchema),
+  equiposPorLinea: z.record(z.string(), z.record(z.string(), z.string()))
+})
+
 // GET /api/activos/lineas/:id/perfiles
 export const PerfilesLineaSchema = z.object({
   linea: z.object({ id: z.number(), codigo: z.string(), nombre: z.string(), estado: z.string() }),
@@ -98,6 +114,7 @@ export type Linea = z.infer<typeof LineaSchema>
 export type Catalogos = z.infer<typeof CatalogosSchema>
 export type Usuario = z.infer<typeof UsuarioSchema>
 export type PerfilesLinea = z.infer<typeof PerfilesLineaSchema>
+export type UsuarioModulo = z.infer<typeof UsuarioModuloSchema>
 export type PerfilLinea = (typeof PERFILES_LINEA)[number]
 export type EstadoLinea = (typeof ESTADOS_LINEA)[number]
 

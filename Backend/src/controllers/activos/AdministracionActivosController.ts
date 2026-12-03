@@ -1,9 +1,15 @@
 import type { Request, Response } from 'express'
 import { responderError } from '../gastos/utilidades'
+import { EQUIPOS_POR_LINEA } from '../../services/activos/constantes'
 import { esAdministradorActivos, esCoordinadorGeneral, perfilesDelUsuario } from '../../middleware/activos/permisos'
 import {
   actualizarLinea,
+  actualizarUsuarioActivos,
   catalogosAdministracion,
+  crearUsuarioActivos,
+  desbloquearUsuarioActivos,
+  listarUsuariosModulo,
+  restablecerContrasenaActivos,
   crearLinea,
   datosDeSesion,
   guardarPerfilesDeLinea,
@@ -101,6 +107,52 @@ export class AdministracionActivosController {
     try {
       await guardarPerfilesGenerales(Number(req.params.usuarioId), req.body.roles, quien(req))
       res.json('Perfiles actualizados correctamente')
+    } catch (error) {
+      responderError(res, error)
+    }
+  }
+
+  // ── Usuarios del módulo ──
+
+  static usuariosModulo = async (_req: Request, res: Response) => {
+    try {
+      // Con los equipos fijos por línea (código), para elegir el equipo al crear un usuario
+      res.json({ usuarios: await listarUsuariosModulo(), equiposPorLinea: EQUIPOS_POR_LINEA })
+    } catch (error) {
+      responderError(res, error)
+    }
+  }
+
+  // POST /usuarios-modulo  { nombreUsuario, correoUsuario, contrasena, lineaId, perfil, equipo? }
+  static crearUsuario = async (req: Request, res: Response) => {
+    try {
+      res.status(201).json(await crearUsuarioActivos(req.body, quien(req)))
+    } catch (error) {
+      responderError(res, error)
+    }
+  }
+
+  static actualizarUsuario = async (req: Request, res: Response) => {
+    try {
+      await actualizarUsuarioActivos(Number(req.params.usuarioId), req.body, quien(req), esAdministradorActivos(req))
+      res.json('Usuario actualizado')
+    } catch (error) {
+      responderError(res, error)
+    }
+  }
+
+  static restablecerContrasena = async (req: Request, res: Response) => {
+    try {
+      const nombre = await restablecerContrasenaActivos(Number(req.params.usuarioId), req.body.contrasena, quien(req), esAdministradorActivos(req))
+      res.json(`Contraseña de ${nombre} restablecida`)
+    } catch (error) {
+      responderError(res, error)
+    }
+  }
+
+  static desbloquear = async (req: Request, res: Response) => {
+    try {
+      res.json(`${await desbloquearUsuarioActivos(Number(req.params.usuarioId))} desbloqueado`)
     } catch (error) {
       responderError(res, error)
     }

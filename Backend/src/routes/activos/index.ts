@@ -6,10 +6,14 @@ import { AdministracionActivosController as C } from '../../controllers/activos/
 import { requiereAccesoActivos, requiereAdministradorActivos, requiereCoordinadorGeneral } from '../../middleware/activos/permisos'
 import {
   validarActualizarLinea,
+  validarActualizarUsuarioActivos,
+  validarContrasenaUsuarioActivos,
   validarCrearLinea,
+  validarCrearUsuarioActivos,
   validarLineaId,
   validarPerfilesGenerales,
-  validarPerfilesLinea
+  validarPerfilesLinea,
+  validarUsuarioId
 } from '../../middleware/activos/validaciones'
 
 // Rutas de Nodex Gestión de Activos (/api/activos). Se montan solo con MODULO_ACTIVOS=si, detrás de
@@ -35,6 +39,12 @@ router.put('/lineas/:lineaId/perfiles', requiereCoordinadorGeneral, validarPerfi
 router.get('/usuarios', requiereCoordinadorGeneral, C.usuarios)
 // Perfiles generales (Administrador / Coordinador Gestión Activos): solo el Administrador
 router.put('/usuarios/:usuarioId/perfiles-generales', requiereAdministradorActivos, validarPerfilesGenerales, handleInputErrors, C.guardarPerfilesGenerales)
+// Usuarios del módulo: crear (p. ej. los del banco), editar, contraseña y desbloqueo (2026-12-03)
+router.get('/usuarios-modulo', requiereCoordinadorGeneral, C.usuariosModulo)
+router.post('/usuarios-modulo', requiereCoordinadorGeneral, validarCrearUsuarioActivos, handleInputErrors, C.crearUsuario)
+router.put('/usuarios-modulo/:usuarioId', requiereCoordinadorGeneral, validarActualizarUsuarioActivos, handleInputErrors, C.actualizarUsuario)
+router.put('/usuarios-modulo/:usuarioId/contrasena', requiereCoordinadorGeneral, validarContrasenaUsuarioActivos, handleInputErrors, C.restablecerContrasena)
+router.post('/usuarios-modulo/:usuarioId/desbloquear', requiereCoordinadorGeneral, validarUsuarioId, handleInputErrors, C.desbloquear)
 
 // Finalizaciones Leasing Inmuebles (etapa 2c)
 router.use('/inmuebles', requiereAccesoActivos, inmueblesRouter)

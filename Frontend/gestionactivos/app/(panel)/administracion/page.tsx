@@ -4,10 +4,11 @@ import clsx from "clsx"
 import { requiereAdministracion } from "@/src/auth/dal"
 import { esAdministrador } from "@/src/auth/permisos"
 import { fetchApi } from "@/src/lib/api"
-import { CatalogosSchema, LineaSchema, PerfilesLineaSchema, UsuarioSchema } from "@/src/schemas"
+import { CatalogosSchema, LineaSchema, PerfilesLineaSchema, UsuarioSchema, UsuariosModuloSchema } from "@/src/schemas"
 import TablaLineas from "@/components/administracion/TablaLineas"
 import EditorPerfilesLinea from "@/components/administracion/EditorPerfilesLinea"
 import PerfilesGenerales from "@/components/administracion/PerfilesGenerales"
+import UsuariosModulo from "@/components/administracion/UsuariosModulo"
 
 const leer = async <T,>(ruta: string, esquema: z.ZodType<T>) => {
   const req = await fetchApi(ruta)
@@ -15,7 +16,7 @@ const leer = async <T,>(ruta: string, esquema: z.ZodType<T>) => {
   return esquema.parse(await req.json())
 }
 
-type Pestana = "lineas" | "perfiles" | "generales"
+type Pestana = "lineas" | "usuarios" | "perfiles" | "generales"
 
 export default async function AdministracionPage({ searchParams }: { searchParams: Promise<{ pestana?: string, linea?: string }> }) {
   const sesion = await requiereAdministracion()
@@ -24,6 +25,7 @@ export default async function AdministracionPage({ searchParams }: { searchParam
 
   const pestanas: { id: Pestana, nombre: string }[] = [
     { id: "lineas", nombre: "Líneas de negocio" },
+    { id: "usuarios", nombre: "Usuarios" },
     { id: "perfiles", nombre: "Perfiles por línea" },
     // Los perfiles generales solo los da el Administrador
     ...(admin ? [{ id: "generales" as const, nombre: "Perfiles generales" }] : [])
@@ -33,11 +35,12 @@ export default async function AdministracionPage({ searchParams }: { searchParam
   const [lineas, catalogos, usuarios] = await Promise.all([
     leer("/activos/lineas", z.array(LineaSchema)),
     leer("/activos/catalogos", CatalogosSchema),
-    pestana === "lineas" ? Promise.resolve([]) : leer("/activos/usuarios", z.array(UsuarioSchema))
+    pestana === "lineas" || pestana === "usuarios" ? Promise.resolve([]) : leer("/activos/usuarios", z.array(UsuarioSchema))
   ])
 
   // Perfiles por línea: la elegida o la primera activa
   const lineaElegida = lineas.find(l => String(l.id) === filtros.linea) ?? lineas.find(l => l.estado === "ACTIVA") ?? lineas[0]
+  const delModulo = pestana === "usuarios" ? await leer("/activos/usuarios-modulo", UsuariosModuloSchema) : null
   const perfiles = pestana === "perfiles" && lineaElegida
     ? await leer(`/activos/lineas/${lineaElegida.id}/perfiles`, PerfilesLineaSchema)
     : null
@@ -63,6 +66,10 @@ export default async function AdministracionPage({ searchParams }: { searchParam
       </nav>
 
       {pestana === "lineas" && <TablaLineas lineas={lineas} catalogos={catalogos} esAdministrador={admin} />}
+
+      {pestana === "usuarios" && delModulo && (
+        <UsuariosModulo usuarios={delModulo.usuarios} lineas={lineas} equiposPorLinea={delModulo.equiposPorLinea} esAdministrador={admin} />
+      )}
 
       {pestana === "perfiles" && perfiles && (
         <EditorPerfilesLinea

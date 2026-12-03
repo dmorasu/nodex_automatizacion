@@ -1,6 +1,7 @@
 import { body, param } from 'express-validator'
 import { ESTADOS_LINEA, FLUJOS_LINEA, LISTA_PERFILES_LINEA } from '../../services/activos/constantes'
 import { ROLES_GESTION_ACTIVOS } from '../../services/gastos/constantes'
+import { contrasenaSegura } from '../../utils/politicaContrasena'
 
 const idOpcional = (campo: string, nombre: string) =>
   body(campo).optional({ values: 'null' }).isInt({ min: 1 }).withMessage(`${nombre} no válido`).toInt()
@@ -45,3 +46,22 @@ export const validarPerfilesGenerales = [
   body('roles').isArray().withMessage('Envíe la lista de perfiles'),
   body('roles.*').isIn(ROLES_GESTION_ACTIVOS).withMessage('Perfil no válido')
 ]
+
+// Usuarios del módulo: mismos datos y la misma política de contraseña de Trámites y Gastos
+const usuarioId = param('usuarioId').isInt({ min: 1 }).withMessage('Usuario no válido')
+const datosUsuario = [
+  body('nombreUsuario').isString().withMessage('El nombre es obligatorio').trim().notEmpty().withMessage('El nombre es obligatorio')
+    .isLength({ max: 100 }).withMessage('El nombre no puede superar 100 caracteres'),
+  body('correoUsuario').isEmail().withMessage('Correo no válido').isLength({ max: 100 }).withMessage('El correo no puede superar 100 caracteres')
+]
+
+export const validarCrearUsuarioActivos = [
+  ...datosUsuario,
+  contrasenaSegura(),
+  body('lineaId').isInt({ min: 1 }).withMessage('Elija la línea').toInt(),
+  body('perfil').isIn(LISTA_PERFILES_LINEA).withMessage('Elija el perfil'),
+  body('equipo').optional({ values: 'null' }).isString().trim().isLength({ max: 50 }).withMessage('Equipo no válido')
+]
+export const validarActualizarUsuarioActivos = [usuarioId, ...datosUsuario]
+export const validarContrasenaUsuarioActivos = [usuarioId, contrasenaSegura()]
+export const validarUsuarioId = usuarioId

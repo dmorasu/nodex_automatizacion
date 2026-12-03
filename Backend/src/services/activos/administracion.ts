@@ -10,6 +10,8 @@ import ActivosPerfilesLinea from '../../models/activos/perfilesLinea'
 import ActivosMovimientosEquipo from '../../models/activos/movimientosEquipo'
 import ActivosAuditoria from '../../models/activos/auditoria'
 import { ErrorGastos } from '../gastos/errores'
+import { correoIgual, hashcontrasena } from '../../utils/auth'
+import { desbloquearCuenta, minutosBloqueoCuenta } from '../../utils/intentosLogin'
 import { ROLES, ROLES_GESTION_ACTIVOS, ROLES_TRAMITES } from '../gastos/constantes'
 import { EQUIPOS_POR_LINEA, ESTADOS_LINEA, LISTA_PERFILES_LINEA } from './constantes'
 import { hoyEnColombia } from './fechas'
@@ -255,4 +257,110 @@ export const catalogosAdministracion = async () => {
     ClientesEmpresariales.findAll({ where: { activo: true }, attributes: ['id', 'nombre'], order: [['nombre', 'ASC']] })
   ])
   return { operaciones, clientesEmpresariales, perfiles: LISTA_PERFILES_LINEA, estados: Object.values(ESTADOS_LINEA) }
+}
+
+// ── Usuarios del módulo (pedido del usuario, 2026-12-03) ──
+// Gestión de Activos crea sus propios usuarios (p. ej. los del banco) sin pasar por Trámites o Gastos.
+// Solo edita y cambia la contraseña de quien no tiene perfiles en Trámites ni en Gastos: si los tiene,
+// se modifica allá (así nadie entra a otra app con la cuenta de otro). A los Administradores y
+// Coordinadores Gestión Activos solo los modifica el Administrador.
+
+type DatosUsuario = { nombreUsuario: string, correoUsuario: string }
+
+// Usuarios con un perfil activo en alguna línea o un perfil general, con sus perfiles y si se pueden editar aquí
+export const listarUsuariosModulo = async () => {
+  const perfiles = await ActivosPerfilesLinea.findAll({
+    where: { activo: true },
+    attributes: ['usuarioId', 'perfil', 'equipo'],
+    include: [{ model: ActivosLineas, attributes: ['id', 'nombre', 'estado'] }]
+  })
+  const rolesGenerales = await Roles.findAll({ where: { codigo: { [Op.in]: ROLES_GESTION_ACTIVOS } }, attributes: ['id'] })
+  const conGenerales = await UsuarioRoles.findAll({ where: { rolId: { [Op.in]: rolesGenerales.map(r => r.id) } }, attributes: ['usuarioId'] })
+  const ids = [...new Set([...perfiles.map(p => p.usuarioId), ...conGenerales.map(u => u.usuarioId)])]
+  if (!ids.length) return []
+  const usuarios = await Usuarios.findAll({
+    where: { id: { [Op.in]: ids } },
+    attributes: ['id', 'nombreUsuario', 'correoUsuario'],
+    include: [{ model: Roles, attributes: ['codigo'], where: { activo: true }, required: false, through: { attributes: [] } }],
+    order: [['nombreUsuario', 'ASC']]
+  })
+  return usuarios.map(u => {
+    const codigos = (u.roles ?? []).map(r => r.codigo)
+    return {
+      id: u.id,
+      nombreUsuario: u.nombreUsuario,
+      correoUsuario: u.correoUsuario,
+      perfilesGenerales: codigos.filter(c => ROLES_GESTION_ACTIVOS.includes(c)),
+      // Tiene perfiles de Trámites o Gastos: sus datos y su contraseña se cambian allá
+      otrasApps: codigos.some(c => !ROLES_GESTION_ACTIVOS.includes(c)),
+      lineas: perfiles.filter(p => p.usuarioId === u.id).map(p => ({ lineaId: p.linea.id, linea: p.linea.nombre, inactiva: p.linea.estado === ESTADOS_LINEA.INACTIVA, perfil: p.perfil, equipo: p.equipo })),
+      minutosBloqueo: minutosBloqueoCuenta(u.correoUsuario)
+    }
+  })
+}
+
+const verificarPuedeModificar = async (usuarioId: number, esAdmin: boolean) => {
+  const usuario = await Usuarios.findByPk(usuarioId, {
+    include: [{ model: Roles, attributes: ['codigo'], where: { activo: true }, required: false, through: { attributes: [] } }]
+  })
+  if (!usuario) throw new ErrorGastos('Usuario no encontrado', 404)
+  const codigos = (usuario.roles ?? []).map(r => r.codigo)
+  if (codigos.some(c => !ROLES_GESTION_ACTIVOS.includes(c))) {
+    throw new ErrorGastos('Este usuario tiene perfiles en Trámites o Gastos: sus datos y su contraseña se cambian en esas apps', 403)
+  }
+  if (!esAdmin && codigos.length) throw new ErrorGastos('Solo el Administrador Gestión Activos puede modificar a este usuario', 403)
+  return usuario
+}
+
+// Crea el usuario con su primer perfil en una línea (sin perfil no podría entrar a la app)
+export const crearUsuarioActivos = async (datos: DatosUsuario & { contrasena: string, lineaId: number, perfil: string, equipo?: string | null }, quien: Quien) => {
+  const correo = datos.correoUsuario.trim().toLowerCase()
+  if (await Usuarios.findOne({ where: correoIgual(correo) })) {
+    throw new ErrorGastos(`Ya existe un usuario con el correo ${correo}. Si ya está en Nodex, asígnele el perfil en «Perfiles por línea»`, 409)
+  }
+  const linea = await ActivosLineas.findByPk(datos.lineaId)
+  if (!linea) throw new ErrorGastos('La línea no existe', 404)
+  if (!LISTA_PERFILES_LINEA.includes(datos.perfil)) throw new ErrorGastos('Perfil no válido')
+  const equipo = datos.equipo?.trim() || null
+  const equiposFijos = EQUIPOS_POR_LINEA[linea.codigo]
+  if (equipo && equiposFijos && !equiposFijos[equipo]) throw new ErrorGastos(`Equipo no válido. En esta línea: ${Object.values(equiposFijos).join(', ')}`)
+
+  return db.transaction(async transaction => {
+    const nuevo = await Usuarios.create({
+      nombreUsuario: datos.nombreUsuario.trim(),
+      correoUsuario: correo,
+      contrasena: await hashcontrasena(datos.contrasena)
+    }, { transaction })
+    await ActivosPerfilesLinea.create({ lineaId: linea.id, usuarioId: nuevo.id, perfil: datos.perfil, equipo, activo: true, asignadoPor: quien.usuarioId }, { transaction })
+    if (equipo) await ActivosMovimientosEquipo.create({ lineaId: linea.id, usuarioId: nuevo.id, equipo, accion: 'AGREGAR', fecha: hoyEnColombia(), porId: quien.usuarioId }, { transaction })
+    await auditar(quien, 'crear', 'usuario', nuevo.id, { correo, linea: linea.codigo, perfil: datos.perfil, equipo }, transaction)
+    return { id: nuevo.id }
+  })
+}
+
+export const actualizarUsuarioActivos = async (usuarioId: number, datos: DatosUsuario, quien: Quien, esAdmin: boolean) => {
+  const usuario = await verificarPuedeModificar(usuarioId, esAdmin)
+  const correo = datos.correoUsuario.trim().toLowerCase()
+  const repetido = await Usuarios.findOne({ where: { [Op.and]: [correoIgual(correo), { id: { [Op.ne]: usuarioId } }] } })
+  if (repetido) throw new ErrorGastos(`Ya existe otro usuario con el correo ${correo}`, 409)
+  const antes = { nombre: usuario.nombreUsuario, correo: usuario.correoUsuario }
+  await usuario.update({ nombreUsuario: datos.nombreUsuario.trim(), correoUsuario: correo })
+  await auditar(quien, 'editar', 'usuario', usuarioId, { antes, despues: { nombre: datos.nombreUsuario.trim(), correo } })
+}
+
+// Contraseña nueva: cierra sus sesiones abiertas y quita el bloqueo por intentos fallidos
+export const restablecerContrasenaActivos = async (usuarioId: number, contrasena: string, quien: Quien, esAdmin: boolean) => {
+  const usuario = await verificarPuedeModificar(usuarioId, esAdmin)
+  await usuario.update({ contrasena: await hashcontrasena(contrasena), versionSesion: usuario.versionSesion + 1 })
+  desbloquearCuenta(usuario.correoUsuario)
+  await auditar(quien, 'restablecer_contrasena', 'usuario', usuarioId, {})
+  return usuario.nombreUsuario
+}
+
+// Quitar el bloqueo no cambia nada del usuario: se permite con cualquiera del módulo
+export const desbloquearUsuarioActivos = async (usuarioId: number) => {
+  const usuario = await Usuarios.findByPk(usuarioId, { attributes: ['id', 'nombreUsuario', 'correoUsuario'] })
+  if (!usuario) throw new ErrorGastos('Usuario no encontrado', 404)
+  desbloquearCuenta(usuario.correoUsuario)
+  return usuario.nombreUsuario
 }

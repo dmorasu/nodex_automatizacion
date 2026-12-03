@@ -14,6 +14,9 @@ const servicios = require('./recolectores/servicios')
 const sitios = require('./recolectores/sitios')
 const registros = require('./recolectores/registros')
 const seguridad = require('./recolectores/seguridad')
+const clasificarIp = require('./clasificarIp')
+const tendencias = require('./tendencias')
+const resumenDiario = require('./resumenDiario')
 
 if (!config.usuario || !config.claveHash) console.warn('⚠️  Sin MONITOR_USUARIO o MONITOR_CLAVE_HASH: nadie podrá entrar al panel.')
 
@@ -35,6 +38,21 @@ const ciclo = async () => {
     seguro('seguridad', () => seguridad.recolectar(config))
   ])
   const reg = registros.recolectar(config)
+  // Solo las IPs que pasaron el umbral de aviso: para la alerta se necesita saber qué son
+  clasificarIp.limpiar()
+  reg.nginx.clasificacion = await seguro('clasificarIp', () => clasificarIp.clasificarVarias(
+    reg.nginx.porIp, reg.nginx.detalle, config.umbrales.ipPorMinutoAviso * config.intervaloSeg / 60, config))
+  resumenDiario.acumularIps(estado, reg.nginx.porIp)
+
+  // Tendencias sobre las 24 h guardadas: cuándo se llena el disco y cuánta memoria usaba cada proceso hace 6 h
+  if (!s.error) s.diasDisco = tendencias.diasParaLlenar(estado.historia, s.discos[0]?.libreGb)
+  for (const p of pm2.procesos || []) p.memoriaHace6h = tendencias.memoriaHace(estado.historia, p.nombre, 6)
+  // Desde cuándo hay actualizaciones de seguridad sin instalar (apt no lo dice; se cuenta desde que el monitor las ve)
+  if (!seg.error) {
+    estado.marcas = estado.marcas || {}
+    estado.marcas.seguridadDesde = seg.actualizaciones?.seguridad > 0 ? (estado.marcas.seguridadDesde || inicio) : null
+    seg.seguridadDesde = estado.marcas.seguridadDesde
+  }
   const lectura = {
     t: inicio,
     sistema: s,
@@ -58,6 +76,7 @@ const ciclo = async () => {
     sshPorIp: reg.auth.fallidosPorIp,
     loginNodex: lectura.pm2.loginFallidosNuevos || 0,
     loginMonitor: intentosMonitor,
+    upstream: Object.keys(reg.nginxErrores.porServidor).length ? reg.nginxErrores.porServidor : undefined,
     reinicios: lectura.pm2.error ? undefined : Object.fromEntries(lectura.pm2.procesos.map(p => [p.nombre, p.reinicios])),
     colaFallidos: serv.redis?.colas ? Object.fromEntries(serv.redis.colas.map(c => [c.nombre, c.fallidos])) : undefined
   })
@@ -70,6 +89,7 @@ const ciclo = async () => {
   for (const x of reg.auth.sudo) evento('sudo', `${x.usuario}: ${x.comando}`)
   for (const c of reg.auth.cuentas) evento('cuenta', c)
   for (const x of reg.nginx.ejemplosSondeo.slice(0, 2)) evento('sondeo', x.camino, x.ip)
+  for (const x of reg.kernel.oom) evento('memoria', `El kernel mató ${x.nombre} (pid ${x.pid}) por falta de memoria`)
   estado.eventos.length = Math.min(estado.eventos.length, 150)
 
   const { condiciones, eventos } = reglas.evaluar(lectura, estado.ventana, estado.activas, config)
@@ -84,6 +104,8 @@ const ciclo = async () => {
       ram: s.memoria.disponibleMb,
       swap: s.memoria.swapUsadaMb,
       disco: Math.max(...s.discos.map(d => d.pct), 0),
+      libre: s.discos[0]?.libreGb,
+      mem: lectura.pm2.error ? undefined : Object.fromEntries(lectura.pm2.procesos.map(p => [p.nombre, p.memoriaMb])),
       peticiones: reg.nginx.total,
       s5xx: reg.nginx.s5xx,
       ssh: reg.auth.fallidos,
@@ -92,6 +114,10 @@ const ciclo = async () => {
     estado.historia = estado.historia.filter(h => h.t >= inicio - HORAS_HISTORIA * 3600000)
   }
   ultimaLectura = lectura
+  await resumenDiario.quizasEnviar(estado, lectura, config, notificador, {
+    diasDisco: s.error ? null : s.diasDisco,
+    tipoIp: ip => clasificarIp.etiquetaReciente(ip)?.etiqueta
+  })
   try { almacen.guardar(config.dirDatos, estado) } catch (error) { console.error('[almacen]', error.message) }
 }
 
@@ -122,7 +148,7 @@ const obtenerEstado = () => ({
     errores5xx60: sumar(60, 's5xx'),
     denegadas60: sumar(60, 'denegadas'),
     sondeos60: sumar(60, 'sondeos'),
-    ips5: juntarIps(5, 'porIp'),
+    ips5: juntarIps(5, 'porIp').map(x => ({ ...x, tipo: clasificarIp.etiquetaReciente(x.ip) })),
     sshFallidos60: sumar(60, 'sshFallidos'),
     sshIps60: juntarIps(60, 'sshPorIp'),
     loginNodex60: sumar(60, 'loginNodex'),

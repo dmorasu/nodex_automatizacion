@@ -51,6 +51,13 @@ const evaluar = (l, ventana, activas, config) => {
       if (d.pct >= u.discoAviso) {
         agregar(`disco-${d.montaje}`, d.pct >= u.discoUrgente ? 'urgente' : 'aviso', `Disco ${d.montaje} al ${d.pct} %`, `Quedan ${d.libreGb} GB de ${d.totalGb} GB.`)
       }
+      if (d.inodosPct >= u.inodosAviso) {
+        agregar(`inodos-${d.montaje}`, d.inodosPct >= u.inodosUrgente ? 'urgente' : 'aviso', `Inodos de ${d.montaje} al ${d.inodosPct} %`, 'Hay espacio pero se acaban los archivos posibles: buscar carpetas con miles de archivos chicos (caché, sesiones, logs).')
+      }
+    }
+    // Una hora seguida con la proyección bajo el umbral: un pico de una tarde no es tendencia
+    if (sostenido('disco-ritmo', s.diasDisco != null && s.diasDisco <= u.discoDiasAviso, 60)) {
+      agregar('disco-ritmo', 'aviso', `Al ritmo de las últimas horas el disco ${s.discos[0]?.montaje} se llena en ${s.diasDisco} días`, `Quedan ${s.discos[0]?.libreGb} GB. Revisar logs de PM2 y de Nginx, respaldos locales y builds viejos.`)
     }
   }
 
@@ -70,6 +77,11 @@ const evaluar = (l, ventana, activas, config) => {
       const reinicios = hace15 ? p.reinicios - hace15.reinicios[p.nombre] : 0
       if (sostenido(`proc-bucle-${p.nombre}`, reinicios >= u.reiniciosUrgente, 1)) {
         agregar(`proc-bucle-${p.nombre}`, 'urgente', `${p.nombre} se reinició ${reinicios} veces en 15 min`, 'Se está cayendo y PM2 lo levanta. Revisar pm2 logs.')
+      }
+      // Diez minutos seguidos sobre el tope: un pico de un reporte grande no basta
+      if (sostenido(`proc-memoria-${p.nombre}`, p.memoriaMb >= u.procesoMemoriaMb, 10)) {
+        const antes = Number.isFinite(p.memoriaHace6h) ? ` Hace 6 h usaba ${p.memoriaHace6h} MB.` : ''
+        agregar(`proc-memoria-${p.nombre}`, 'aviso', `${p.nombre} usa ${p.memoriaMb} MB de memoria`, `Más de ${u.procesoMemoriaMb} MB.${antes} Si sigue subiendo puede ser una fuga: reiniciarlo fuera de horario y revisar.`)
       }
     }
     // Un proceso que estaba en la última hora y ya no aparece (pm2 delete, o PM2 murió y
@@ -141,10 +153,47 @@ const evaluar = (l, ventana, activas, config) => {
     const minutos = config.intervaloSeg / 60
     for (const [ip, n] of Object.entries(nx.porIp)) {
       const porMinuto = Math.round(n / minutos)
-      if (porMinuto >= u.ipPorMinutoAviso) {
-        agregar(`ip-${ip}`, porMinuto >= u.ipPorMinutoUrgente ? 'urgente' : 'aviso', `La IP ${ip} hace ${porMinuto} peticiones por minuto`, 'Posible ataque o robot. Se puede bloquear en Nginx o en el NSG de Azure.')
+      if (porMinuto < u.ipPorMinutoAviso) continue
+      const c = nx.clasificacion?.[ip]
+      // Un buscador verificado por DNS (Google, Bing…) no es alerta: rastrear es su trabajo
+      if (c?.clase === 'buscador') continue
+      const titulo = `La IP ${ip} hace ${porMinuto} peticiones por minuto${c ? ` · ${c.etiqueta}` : ''}`
+      agregar(`ip-${ip}`, porMinuto >= u.ipPorMinutoUrgente ? 'urgente' : 'aviso', titulo, c?.detalle || 'Posible ataque o robot. Se puede bloquear en Nginx o en el NSG de Azure.')
+    }
+  }
+
+  // --- Nginx no logra hablar con una app (error.log) ---
+  const ne = l.registros.nginxErrores
+  if (ne.errores.length) {
+    if (sostenido('log-nginx-errores', true, 3)) agregar('log-nginx-errores', 'aviso', 'No se puede leer el error.log de Nginx', ne.errores.join('; '))
+    mantener('upstream-')
+  } else {
+    rachas.set('log-nginx-errores', 0)
+    const porServidor = {}
+    for (const v of ventana.filter(v => v.t >= Date.now() - 5 * 60000)) {
+      for (const [servidor, x] of Object.entries(v.upstream || {})) {
+        const s = porServidor[servidor] || (porServidor[servidor] = { n: 0, tipos: {}, destino: '' })
+        s.n += x.n
+        s.destino = x.destino || s.destino
+        for (const [tipo, k] of Object.entries(x.tipos)) s.tipos[tipo] = (s.tipos[tipo] || 0) + k
       }
     }
+    const QUE_ES = { 'connect() failed': 'la app no está escuchando', 'upstream timed out': 'la app tarda demasiado', 'upstream prematurely closed': 'la app cortó la respuesta', 'no live upstreams': 'ninguna instancia disponible', 'recv() failed': 'la conexión se cortó' }
+    for (const [servidor, x] of Object.entries(porServidor)) {
+      if (x.n < u.upstream5min) continue
+      const tipos = Object.entries(x.tipos).sort((a, b) => b[1] - a[1]).map(([t, k]) => `${t} ×${k} (${QUE_ES[t] || t})`).join(' · ')
+      agregar(`upstream-${servidor}`, 'aviso', `Nginx no logra responder desde ${servidor}: ${x.n} errores en 5 min`, `${tipos}.${x.destino ? ` App en ${x.destino}.` : ''} Revisar pm2 logs de esa app.`)
+    }
+    for (const g of ne.graves) eventos.push({ nivel: 'aviso', titulo: 'Error grave de Nginx', detalle: g })
+  }
+
+  // --- Procesos que el kernel mata por falta de memoria (kern.log) ---
+  const kn = l.registros.kernel
+  if (kn.error) {
+    if (sostenido('log-kernel', true, 3)) agregar('log-kernel', 'aviso', 'No se puede leer kern.log', `${kn.error}. Sin él no se ve si el kernel mata procesos por falta de memoria.`)
+  } else {
+    rachas.set('log-kernel', 0)
+    for (const x of kn.oom) eventos.push({ nivel: 'urgente', titulo: `El servidor mató ${x.nombre} por falta de memoria`, detalle: `pid ${x.pid}, el ${fechaHora(Date.now())}. Si era de Nodex, PM2 lo levanta de nuevo; revisar qué consumió la RAM.` })
   }
 
   // --- SSH, sudo y cuentas del sistema (auth.log) ---
@@ -173,8 +222,26 @@ const evaluar = (l, ventana, activas, config) => {
 
   // --- Puertos y respaldo ---
   const seg = l.seguridad
+  const puertosVistos = new Set()
   for (const p of seg.puertos?.lista || []) {
-    if (!p.permitido) agregar(`puerto-${p.protocolo}-${p.puerto}`, 'aviso', `Puerto ${p.puerto}/${p.protocolo} abierto en ${p.direccion}`, 'No está en MONITOR_PUERTOS_PERMITIDOS. Confirmar que el NSG de Azure lo tiene cerrado.')
+    if (p.permitido) continue
+    const id = `puerto-${p.protocolo}-${p.puerto}`
+    puertosVistos.add(id)
+    // UDP en el rango de puertos temporales: casi siempre un socket de salida que vive segundos
+    // (consultas DNS y similares). Solo es aviso si sigue abierto media hora seguida.
+    if (sostenido(id, true, p.temporal ? lecturasPor(30) : 1)) {
+      agregar(id, 'aviso', `Puerto ${p.puerto}/${p.protocolo} abierto en ${p.direccion}`, `${p.temporal ? 'Puerto UDP temporal abierto hace más de 30 min. ' : ''}No está en MONITOR_PUERTOS_PERMITIDOS. Confirmar que el NSG de Azure lo tiene cerrado.`)
+    }
+  }
+  // Un puerto que se cerró empieza de cero si vuelve a abrirse
+  if (seg.puertos?.lista) for (const id of rachas.keys()) if (id.startsWith('puerto-') && !puertosVistos.has(id)) rachas.delete(id)
+  // Actualizaciones de seguridad y reinicio pendientes: avisar si llevan días sin hacerse
+  const dias = desde => Math.floor((Date.now() - desde) / 86400000)
+  if (seg.seguridadDesde && dias(seg.seguridadDesde) >= u.actualizacionesDias) {
+    agregar('actualizaciones', 'aviso', `${seg.actualizaciones.seguridad} actualizaciones de seguridad pendientes hace ${dias(seg.seguridadDesde)} días`, 'Instalarlas fuera de horario y con respaldo (apt upgrade).')
+  }
+  if (seg.reinicioPendiente && dias(seg.reinicioPendiente) >= u.actualizacionesDias) {
+    agregar('reinicio-pendiente', 'aviso', `El servidor pide reiniciarse hace ${dias(seg.reinicioPendiente)} días`, 'Hasta reiniciar, parte de las actualizaciones no aplica. Hacerlo fuera de horario.')
   }
   const resp = seg.respaldo
   if (resp && !resp.error) {

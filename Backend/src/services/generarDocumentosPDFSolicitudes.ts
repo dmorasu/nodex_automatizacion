@@ -1,4 +1,4 @@
-import { PDFDocument } from "pdf-lib"
+import { PDFDocument, degrees } from "pdf-lib"
 
 import DocumentoSolicitud
   from "../models/documentosSolicitud"
@@ -227,6 +227,16 @@ export const generarPdfDocumentosSolicitud = async (
             }
 
           )
+
+
+          // Giro guardado en el visor (fotos que llegaron volteadas)
+          if (documento.rotacion) {
+
+            pagina.setRotation(
+              degrees(documento.rotacion)
+            )
+
+          }
 
         }
 

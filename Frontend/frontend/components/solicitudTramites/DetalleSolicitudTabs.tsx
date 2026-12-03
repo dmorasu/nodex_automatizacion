@@ -213,7 +213,7 @@ export default function DetalleSolicitudTabs({
       {/* GASTOS */}
       {tabActiva === "gastos" && (
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <GastosTramite gastos={gastos} urlGastos={urlGastos} accion={accionGasto} />
+          <GastosTramite gastos={gastos} urlGastos={urlGastos} accion={accionGasto} tramiteId={solicitudTramiteId} />
         </section>
       )}
 

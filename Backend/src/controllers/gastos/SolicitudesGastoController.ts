@@ -30,11 +30,13 @@ import { anularGastoDeCuenta } from '../../services/gastos/cuentasCobro'
 import { codigoEstadoGasto, idEstadoGasto, CodigoEstadoGasto } from '../../services/gastos/estadosGasto'
 import { ESTADOS_GASTO, ESTADOS_REEMBOLSO_CAJA, ESTADOS_SIN_PAGO, PARAMETROS, ROLES } from '../../services/gastos/constantes'
 import { ErrorGastos } from '../../services/gastos/errores'
-import { notificarGastosCreados } from '../../services/gastos/notificacionesGastos'
+import { notificarGastosCreados, notificarReintegroSolicitado } from '../../services/gastos/notificacionesGastos'
 import { ATRIBUTOS_USUARIO, esAdmin, esAuxiliarCaja, idsTiposCertificados, puedeGestionarFactura, puedeVerTodos, responderError, soloCertificados, veTodosLosGastos } from './utilidades'
 import { anularGastoCaja, cajaDelUsuario, ESTADOS_ANULABLES_CAJA, revisarTopeCaja } from '../../services/gastos/cajaMenor'
 import { notificarTopeCaja } from '../../services/gastos/notificacionesGastos'
 import LegalizacionesCaja from '../../models/gastos/legalizacionesCaja'
+import LegalizacionesCajaFacturas from '../../models/gastos/legalizacionesCajaFacturas'
+import { solicitarReintegroDesdeTramite } from '../../services/gastos/reintegroDesdeTramite'
 import ReembolsosCaja from '../../models/gastos/reembolsosCaja'
 import SolicitudTramites from '../../models/solicitudTramites'
 import Anticipos from '../../models/gastos/anticipos'
@@ -307,6 +309,8 @@ export class SolicitudesGastoController {
             'id', 'codigo', 'conceptoPago', 'placa', 'matriculaInmobiliaria', 'numeroFactura', 'reembolsable',
             'valorSolicitadoPago', 'valorRealmentePagado',
             'fechaPago', 'createdAt', 'solicitudTramiteId', 'anticipoId',
+            // Contabilidad → No reembolsables → Contabilizados muestra el documento y la fecha
+            'documentoContable', 'fechaContabilizacion',
             ...ATRIBUTOS_SEGUIMIENTO_TRAMITADOR,
             ...atributosSaldoAnticipo(),
             // Caja menor: cuántos soportes tiene (al legalizar no hay que volver a subirlos)
@@ -476,6 +480,8 @@ export class SolicitudesGastoController {
             model: LegalizacionesCaja,
             include: [
               { model: Usuarios, as: 'registrador', attributes: ATRIBUTOS_USUARIO },
+              // Cada factura cuando son varias
+              { model: LegalizacionesCajaFacturas, attributes: ['id', 'orden', 'numeroFactura', 'fechaFactura', 'beneficiario', 'tipoIdentificacion', 'identificacion', 'valor'], separate: true, order: [['orden', 'ASC']] },
               { model: ReembolsosCaja, attributes: ['id', 'codigo', 'estado', 'fechaLegalizacion'] }
             ]
           },
@@ -507,7 +513,7 @@ export class SolicitudesGastoController {
           },
           {
             model: DocumentosGasto,
-            attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt'],
+            attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt'],
             include: [
               { model: TiposDocumentoGasto, attributes: ['id', 'nombre'] },
               { model: Usuarios, attributes: ATRIBUTOS_USUARIO }
@@ -528,7 +534,7 @@ export class SolicitudesGastoController {
       const documentosReintegros = gasto.reintegros.length
         ? await DocumentosGasto.findAll({
           where: { reintegroId: gasto.reintegros.map(r => r.id) },
-          attributes: ['id', 'reintegroId', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt'],
+          attributes: ['id', 'reintegroId', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt'],
           include: [
             { model: TiposDocumentoGasto, attributes: ['id', 'nombre'] },
             { model: Usuarios, attributes: ATRIBUTOS_USUARIO }
@@ -542,7 +548,7 @@ export class SolicitudesGastoController {
       const documentosPago = gasto.lotePagoId && (gestiona || veTodosLosGastos(req))
         ? await DocumentosGasto.findAll({
           where: { lotePagoId: gasto.lotePagoId },
-          attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt'],
+          attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt'],
           include: [
             { model: TiposDocumentoGasto, attributes: ['id', 'nombre'] },
             { model: Usuarios, attributes: ATRIBUTOS_USUARIO }
@@ -680,12 +686,36 @@ export class SolicitudesGastoController {
         ],
         include: [
           ...INCLUDES_LISTADO,
-          { model: Reintegros, attributes: ['id', 'valorReintegro'], include: [{ model: EstadosReintegro, attributes: ['codigo', 'nombre'] }] }
+          { model: Reintegros, attributes: ['id', 'valorReintegro', 'solicitadoEnTramite', 'observacion'], include: [{ model: EstadosReintegro, attributes: ['codigo', 'nombre'] }] }
         ],
         order: [['createdAt', 'DESC']]
       })
 
       res.json(gastos)
+    } catch (error) {
+      responderError(res, error)
+    }
+  }
+
+  // POST /tramites/:id/gastos/:gastoId/reintegro — reintegro de un gasto pagado cuyo trámite no se
+  // hizo (pedido del usuario, 2026-12-02). Mismo acceso que la pestaña Gastos del trámite
+  static solicitarReintegro = async (req: Request, res: Response) => {
+    try {
+      const tramite = await SolicitudTramites.findByPk(Number(req.params.id), { attributes: ['id', 'usuarioId'] })
+      const permitidos = tramite && await creadoresPermitidos(req)
+      if (!tramite || (permitidos && !permitidos.includes(tramite.usuarioId))) {
+        throw new ErrorGastos('El trámite no existe', 404)
+      }
+
+      const resultado = await solicitarReintegroDesdeTramite({
+        tramiteId: tramite.id,
+        gastoId: Number(req.params.gastoId),
+        valor: Number(req.body.valor),
+        motivo: req.body.motivo
+      }, req.usuario.id)
+
+      void notificarReintegroSolicitado(resultado.reintegroId, req.usuario.nombreUsuario ?? null)
+      res.status(201).json(resultado)
     } catch (error) {
       responderError(res, error)
     }

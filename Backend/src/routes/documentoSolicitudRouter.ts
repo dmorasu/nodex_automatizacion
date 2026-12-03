@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import SolicitudTramites from "../models/solicitudTramites";
+import DocumentoSolicitud from "../models/documentosSolicitud";
 import { subirDocumentoATramite, tramitesParaDocumentos } from "../services/cargueMasivoDocumentos";
 import { TIPOS_DOCUMENTO_TRAMITE, type TipoDocumentoTramite } from "../services/tramitadores/nombresDocumento";
 import { responderError } from "../controllers/gastos/utilidades";
@@ -120,6 +121,22 @@ router.delete(
   verificarTramiteDeDocumento,
   DocumentoSolicitudController.eliminarDocumento
 );
+
+// Guarda el giro de una imagen (0, 90, 180 o 270): quien ve el trámite puede enderezarla y queda
+// así para todos y en los PDF que arma Nodex con los documentos
+router.patch("/:id/rotacion", autenticacion, verificarTramiteDeDocumento, async (req: Request, res: Response) => {
+  try {
+    const rotacion = Number(req.body?.rotacion);
+    if (![0, 90, 180, 270].includes(rotacion)) return res.status(400).json({ error: "El giro debe ser 0, 90, 180 o 270 grados" });
+    const documento = await DocumentoSolicitud.findByPk(Number(req.params.id));
+    if (!documento) return res.status(404).json({ error: "El documento no existe" });
+    if (!documento.tipoArchivo.startsWith("image/")) return res.status(400).json({ error: "Solo se pueden girar las imágenes" });
+    await documento.update({ rotacion });
+    res.json({ id: documento.id, rotacion });
+  } catch (error) {
+    responderError(res, error);
+  }
+});
 
 
 export default router;

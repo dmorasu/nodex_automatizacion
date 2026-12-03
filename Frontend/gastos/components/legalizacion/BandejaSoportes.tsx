@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { FileText } from "lucide-react"
+import ArchivosSoporte from "./ArchivosSoporte"
 import { z } from "zod"
 import { fetchApi } from "@/src/lib/api"
 import { formatoFecha, formatoMoneda } from "@/src/lib/formato"
@@ -91,16 +91,7 @@ export default async function BandejaSoportes({
                     {s.observacion && <p className="mt-1 max-w-xs whitespace-pre-line text-slate-600">{s.observacion}</p>}
                   </td>
                   <td className="px-4 py-3">
-                    <ul className="space-y-1">
-                      {s.archivos.map(a => (
-                        <li key={a.id}>
-                          <a href={`/soportes-tramitador/archivos/${a.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-700 hover:underline">
-                            <FileText size={13} />
-                            <span className="max-w-[180px] truncate">{a.nombreOriginal}</span>
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
+                    <ArchivosSoporte archivos={s.archivos} ancho="max-w-[180px]" />
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     {esReintegro ? (

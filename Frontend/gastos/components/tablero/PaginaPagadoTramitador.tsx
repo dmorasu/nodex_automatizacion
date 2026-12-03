@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { FileSpreadsheet, Search } from "lucide-react"
+import { FileSpreadsheet, Search, X } from "lucide-react"
 import { fetchApi } from "@/src/lib/api"
 import { obtenerBolsasActivas } from "@/src/lib/datosGastos"
 import { formatoMoneda } from "@/src/lib/formato"
@@ -15,6 +15,8 @@ export type FiltrosPagadoTramitador = {
   hasta?: string
   estadoTramite?: string
   mostrar?: string
+  // Desde Estado de las bolsas: centro de costos de la operación ("sin-centro" = sin centro de costos)
+  centroCostos?: string
 }
 
 const OPCIONES_MOSTRAR = [
@@ -36,6 +38,8 @@ export default async function PaginaPagadoTramitador({ ruta, filtros }: { ruta: 
   ])
   const { totales, tramitadores, estadosTramite } = PagadoTramitadorSchema.parse(await respuesta.json())
   const hayFiltros = consulta.toString() !== ""
+  const sinCentro = new URLSearchParams(consulta)
+  sinCentro.delete("centroCostos")
 
   return (
     <div className="space-y-4">
@@ -77,6 +81,13 @@ export default async function PaginaPagadoTramitador({ ruta, filtros }: { ruta: 
             {OPCIONES_MOSTRAR.map(o => <option key={o.valor} value={o.valor}>{o.nombre}</option>)}
           </SelectBuscable>
         </label>
+        {filtros.centroCostos && (
+          <span className="flex items-center gap-1 pb-2 text-xs text-slate-600">
+            <input type="hidden" name="centroCostos" value={filtros.centroCostos} />
+            Centro de costos: <b>{filtros.centroCostos === "sin-centro" ? "sin centro de costos" : filtros.centroCostos}</b>
+            <Link href={`${ruta}?${sinCentro}`} className="text-slate-400 hover:text-red-600" title="Quitar el centro de costos"><X size={13} /></Link>
+          </span>
+        )}
         <button type="submit" className={claseBotonSecundario}>Filtrar</button>
         {hayFiltros && <Link href={ruta} className="pb-2 text-xs text-slate-500 hover:underline">Limpiar</Link>}
         {totales.gastos > 0 && (

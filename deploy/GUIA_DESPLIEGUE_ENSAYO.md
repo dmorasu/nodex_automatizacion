@@ -282,6 +282,20 @@ Todo como `root` (`sudo -i`). La producción 4.5 no se toca.
 
 ### Variables por versión
 
+**Gastos: seis pedidos del 2026-12-02** (cuentas bancarias de las bolsas, fecha de radicación obligatoria, Cuentas por contabilizar con filtros y Excel, aprobar varios lotes, descargar documentos sin tope de 50, filtros en Contabilidad con egresos "No aplica" y visor de documentos) — cambian el backend y Nodex Gastos: compilar los dos y reiniciar `nodex-api` y `nodex-gastos`.
+- **Sin variables.** **Cambios de base (los hace el arranque, idempotentes, solo agregan):**
+  - `sync()` crea las tablas `gastos_bancos`, `gastos_cuentas_bancarias` (con `banco_id`) y `gastos_saldos_cuentas_bancarias`.
+  - Después de `sync()`, `ajustarEsquemaGastos` → `cuentaBancariaDeLasBolsas`: `gastos_bolsas.cuenta_bancaria_id INTEGER REFERENCES gastos_cuentas_bancarias (id) ON DELETE SET NULL`; `egresoQueNoAplica`: `gastos_lotes_pago.egreso_no_aplica_motivo TEXT`, `egreso_no_aplica_en TIMESTAMPTZ`, `egreso_no_aplica_por INTEGER REFERENCES "Usuarios"`; `giroDeDocumentosGasto`: `gastos_documentos.rotacion INTEGER NOT NULL DEFAULT 0`; `bancoDeLasCuentasBancarias`: `gastos_cuentas_bancarias.banco_id INTEGER REFERENCES gastos_bancos (id) ON DELETE SET NULL` (si la tabla ya existía), carga 14 bancos si `gastos_bancos` está vacía y enlaza por nombre las cuentas sin `banco_id`.
+- **Revisar después de arrancar:** `SELECT COUNT(*) FROM gastos_bancos;` (14), `SELECT COUNT(*) FROM gastos_cuentas_bancarias;` (0, sin error), `SELECT COUNT(*) FROM gastos_saldos_cuentas_bancarias;` (0), `SELECT COUNT(cuenta_bancaria_id) FROM gastos_bolsas;` (0), `SELECT COUNT(egreso_no_aplica_en) FROM gastos_lotes_pago;` (0) y `SELECT COUNT(*) FILTER (WHERE rotacion <> 0) FROM gastos_documentos;` (0).
+- **Después:** Tesorería crea las cuentas bancarias y les asigna las bolsas (Tesorería → Cuentas bancarias).
+
+**Gastos y Trámites: cinco mejoras del 2026-12-02** (caja menor en el cargue en pantalla, varias facturas al legalizar en caja menor, Estado de las bolsas, solicitar reintegro desde el trámite y girar imágenes) — cambian el backend, Nodex Trámites y Nodex Gastos: compilar los tres y reiniciar `nodex-api`, `nodex-tramites` y `nodex-gastos`.
+- **Sin variables.** **Cambios de base (los hace el arranque, idempotentes, solo agregan):**
+  - Antes de `sync()`, `ajustarEsquemaTramites` → `giroDeDocumentos`: `"DocumentosSolicitud"."rotacion" INTEGER NOT NULL DEFAULT 0`.
+  - `sync()` crea la tabla `gastos_legalizaciones_caja_facturas`.
+  - Después de `sync()`, `ajustarEsquemaGastos` → `variasFacturasEnCajaMenor`: `gastos_legalizaciones_caja.numero_factura` de `VARCHAR(50)` a `VARCHAR(250)`; y `reintegroDesdeElTramite`: `gastos_reintegros.solicitado_en_tramite BOOLEAN NOT NULL DEFAULT false`.
+- **Revisar después de arrancar:** `SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'gastos_legalizaciones_caja' AND column_name = 'numero_factura';` (250), `SELECT COUNT(*) FROM gastos_legalizaciones_caja_facturas;` (0, sin error) y `SELECT COUNT(*) FILTER (WHERE solicitado_en_tramite) FROM gastos_reintegros;` (0).
+
 **Gastos: legalizar en caja menor gastos con varias placas (2026-11-23)** — cambian el backend y Nodex Gastos: compilar los dos y reiniciar `nodex-api` y `nodex-gastos`.
 - **Sin variables.** **Cambio de base (lo hace el arranque, idempotente, solo amplía):** `ajustarEsquemaGastos` → `placaConVariasPlacas` amplía `gastos_legalizaciones_caja.placa` de `VARCHAR(20)` a `VARCHAR(100)` (ampliar no reescribe la tabla).
 - **Revisar después de arrancar:** `SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'gastos_legalizaciones_caja' AND column_name = 'placa';` (100) y legalizar en Caja menor un gasto con varias placas.

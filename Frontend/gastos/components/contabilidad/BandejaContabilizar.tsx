@@ -7,7 +7,7 @@ import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react"
 import { BookCheck, CopyCheck, Loader2 } from "lucide-react"
 import { contabilizarCuentas } from "@/actions/gastos/contabilidad"
 import { formatoFecha, formatoMoneda } from "@/src/lib/formato"
-import type { CuentaListado } from "@/src/schemas/gastos"
+import { nombreTipoCuenta, type CuentaListado } from "@/src/schemas/gastos"
 import EstadoGasto from "../gastos/EstadoGasto"
 import { claseBotonPrimario, claseBotonSecundario, claseInput, claseLabel } from "../ui/estilos"
 
@@ -17,7 +17,8 @@ const hoyEnBogota = () => new Date().toLocaleDateString("en-CA", { timeZone: "Am
 // Cada cuenta lleva su documento contable (se puede copiar el mismo a todas).
 // También salen los borradores (2026-11-11): al contabilizarlos siguen en Borrador y quedan
 // Contabilizados cuando Legalización los legaliza.
-export default function BandejaContabilizar({ cuentas }: { cuentas: CuentaListado[] }) {
+// `contabilizadas`: solo consulta, con el documento contable en lugar de la selección
+export default function BandejaContabilizar({ cuentas, contabilizadas = false, vacio }: { cuentas: CuentaListado[], contabilizadas?: boolean, vacio: string }) {
   const [seleccion, setSeleccion] = useState<Set<number>>(new Set())
   const [abierto, setAbierto] = useState(false)
   const [fecha, setFecha] = useState(hoyEnBogota)
@@ -68,7 +69,7 @@ export default function BandejaContabilizar({ cuentas }: { cuentas: CuentaListad
   return (
     <div className="space-y-3">
 
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+      {!contabilizadas && <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
         <p className="text-xs text-slate-600">
           {seleccionadas.length === 0
             ? "Seleccione las cuentas de cobro que va a contabilizar"
@@ -78,13 +79,13 @@ export default function BandejaContabilizar({ cuentas }: { cuentas: CuentaListad
           <BookCheck size={15} />
           Contabilizar seleccionadas
         </button>
-      </div>
+      </div>}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
             <tr>
-              <th className="px-4 py-3 w-10">
+              {!contabilizadas && <th className="px-4 py-3 w-10">
                 <input
                   type="checkbox"
                   checked={todasMarcadas}
@@ -92,8 +93,10 @@ export default function BandejaContabilizar({ cuentas }: { cuentas: CuentaListad
                   className="h-4 w-4 accent-emerald-600"
                   aria-label="Seleccionar todas"
                 />
-              </th>
+              </th>}
               <th className="px-4 py-3 font-semibold">Cuenta de cobro</th>
+              <th className="px-4 py-3 font-semibold">Tipo</th>
+              <th className="px-4 py-3 font-semibold">Bolsa</th>
               <th className="px-4 py-3 font-semibold">Radicación</th>
               <th className="px-4 py-3 font-semibold">Legalizada</th>
               <th className="px-4 py-3 font-semibold text-center">Gastos</th>
@@ -101,16 +104,17 @@ export default function BandejaContabilizar({ cuentas }: { cuentas: CuentaListad
               <th className="px-4 py-3 font-semibold text-right">4x1000</th>
               <th className="px-4 py-3 font-semibold text-right">Total legalizado</th>
               <th className="px-4 py-3 font-semibold">Estado</th>
+              {contabilizadas && <th className="px-4 py-3 font-semibold">Contabilización</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {cuentas.map(cuenta => (
               <tr
                 key={cuenta.id}
-                onClick={() => alternar(cuenta.id)}
-                className={`cursor-pointer ${seleccion.has(cuenta.id) ? "bg-emerald-50/60" : "hover:bg-slate-50"}`}
+                onClick={() => !contabilizadas && alternar(cuenta.id)}
+                className={`${contabilizadas ? "" : "cursor-pointer"} ${seleccion.has(cuenta.id) ? "bg-emerald-50/60" : "hover:bg-slate-50"}`}
               >
-                <td className="px-4 py-3">
+                {!contabilizadas && <td className="px-4 py-3">
                   <input
                     type="checkbox"
                     checked={seleccion.has(cuenta.id)}
@@ -119,12 +123,14 @@ export default function BandejaContabilizar({ cuentas }: { cuentas: CuentaListad
                     className="h-4 w-4 accent-emerald-600"
                     aria-label={`Seleccionar ${cuenta.numeroCuentaCobro}`}
                   />
-                </td>
+                </td>}
                 <td className="px-4 py-3">
                   <Link href={`/contabilidad/por-contabilizar/${cuenta.id}`} onClick={e => e.stopPropagation()} className="font-semibold text-emerald-700 hover:underline">
                     {cuenta.numeroCuentaCobro}
                   </Link>
                 </td>
+                <td className="px-4 py-3 text-slate-600">{nombreTipoCuenta(cuenta.tipo)}</td>
+                <td className="px-4 py-3 text-slate-600">{cuenta.bolsas.join(", ") || "—"}</td>
                 <td className="px-4 py-3 text-slate-500">{formatoFecha(cuenta.fechaRadicacion)}</td>
                 <td className="px-4 py-3 text-slate-500">{formatoFecha(cuenta.fechaLegalizacion)}</td>
                 <td className="px-4 py-3 text-center text-slate-600">{cuenta.cantidadGastos}</td>
@@ -132,13 +138,21 @@ export default function BandejaContabilizar({ cuentas }: { cuentas: CuentaListad
                 <td className="px-4 py-3 text-right text-slate-500">{formatoMoneda(cuenta.totalCuatroXMil)}</td>
                 <td className="px-4 py-3 text-right font-semibold text-slate-800">{formatoMoneda(cuenta.totalLegalizado)}</td>
                 <td className="px-4 py-3"><EstadoGasto codigo={cuenta.estado.codigo} nombre={cuenta.estado.nombre} /></td>
+                {contabilizadas && (
+                  <td className="px-4 py-3 text-slate-600">
+                    <b className="text-slate-700">{cuenta.contabilizacion?.documentoContable ?? "—"}</b>
+                    <p className="text-[11px] text-slate-400">
+                      {formatoFecha(cuenta.contabilizacion?.fechaContabilizacion ?? null)}{cuenta.contabilizacion?.contabilizador && ` · ${cuenta.contabilizacion.contabilizador.nombreUsuario}`}
+                    </p>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
 
         {cuentas.length === 0 && (
-          <p className="py-14 text-center text-sm text-slate-400">No hay cuentas de cobro pendientes de contabilizar.</p>
+          <p className="py-14 text-center text-sm text-slate-400">{vacio}</p>
         )}
       </div>
 

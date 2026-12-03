@@ -56,3 +56,17 @@ export async function contabilizarGastos(
   refrescar()
   return { ok: true }
 }
+
+// Pagos viejos que nunca tendrán número de egreso: pasan a "No aplica" con motivo, o vuelven a lo
+// pendiente con `quitar`
+export async function egresoNoAplica(loteIds: number[], motivo: string | null, quitar = false): Promise<Resultado> {
+  const req = await fetchApi("/gastos/lotes/egreso-no-aplica", {
+    method: "POST",
+    body: JSON.stringify({ loteIds, motivo, quitar })
+  })
+
+  if (!req.ok) return { ok: false, errores: await leerErrores(req) }
+
+  refrescar()
+  return { ok: true }
+}

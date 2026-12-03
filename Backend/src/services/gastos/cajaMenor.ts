@@ -4,6 +4,7 @@ import Bolsas from '../../models/gastos/bolsas'
 import SolicitudesGasto from '../../models/gastos/solicitudesGasto'
 import FormasPago from '../../models/gastos/formasPago'
 import LegalizacionesCaja from '../../models/gastos/legalizacionesCaja'
+import LegalizacionesCajaFacturas from '../../models/gastos/legalizacionesCajaFacturas'
 import ReembolsosCaja from '../../models/gastos/reembolsosCaja'
 import TrazabilidadReembolsosCaja from '../../models/gastos/trazabilidadReembolsosCaja'
 import UsuariosCaja from '../../models/gastos/usuariosCaja'
@@ -294,18 +295,25 @@ export const pagarConCaja = (datos: DatosPagoCaja, usuarioId: number) =>
     return { bolsaId: caja.id, ids: gastos.map(g => g.id) }
   })
 
-export type DatosLegalizacionCaja = {
+export type FacturaCaja = {
   numeroFactura: string
   fechaFactura: string
   beneficiario: string
   tipoIdentificacion: string
   identificacion: string
+  valor: number
+}
+
+export type DatosLegalizacionCaja = {
+  // 1 a 4 (pedido del usuario, 2026-12-02): el valor del soporte es su suma
+  facturas: FacturaCaja[]
   placa?: string | null
   matriculaInmobiliaria?: string | null
   quienLegaliza: string
-  valorSoporte: number
   observacion?: string | null
 }
+
+export const MAXIMO_FACTURAS_CAJA = 4
 
 // Documentos que sirven de soporte de un gasto de caja menor: el soporte de caja (cargado al
 // legalizar o en el cargue masivo) o la factura que haya subido quien creó el gasto
@@ -330,8 +338,20 @@ export const legalizarGastoCaja = (gastoId: number, datos: DatosLegalizacionCaja
     }
     const caja = await cajaBloqueada(gasto.bolsaId, transaction)
 
-    const valorSoporte = redondear(datos.valorSoporte)
-    if (!(valorSoporte > 0)) throw new ErrorGastos('El valor del soporte debe ser mayor a cero')
+    const facturas = (datos.facturas ?? []).map(f => ({
+      numeroFactura: texto(f.numeroFactura)!.toUpperCase(),
+      fechaFactura: f.fechaFactura,
+      beneficiario: texto(f.beneficiario)!,
+      tipoIdentificacion: f.tipoIdentificacion,
+      identificacion: texto(f.identificacion)!,
+      valorC: aCentavos(redondear(f.valor))
+    }))
+    if (!facturas.length || facturas.length > MAXIMO_FACTURAS_CAJA) throw new ErrorGastos(`Registre entre 1 y ${MAXIMO_FACTURAS_CAJA} facturas`)
+    if (facturas.some(f => !(f.valorC > 0))) throw new ErrorGastos('El valor de cada factura debe ser mayor a cero')
+    if (new Set(facturas.map(f => f.numeroFactura)).size !== facturas.length) throw new ErrorGastos('Hay un número de factura repetido')
+
+    const valorSoporte = facturas.reduce((suma, f) => suma + f.valorC, 0) / 100
+    const numeros = facturas.map(f => f.numeroFactura).join(', ')
     const diferencia = (aCentavos(valorSoporte) - aCentavos(gasto.valorRealmentePagado)) / 100
 
     // Sobrante: quien recibió el efectivo lo devuelve a la caja. Faltante: la caja paga la diferencia
@@ -346,14 +366,16 @@ export const legalizarGastoCaja = (gastoId: number, datos: DatosLegalizacionCaja
       }], usuarioId, transaction)
     }
 
-    await LegalizacionesCaja.create({
+    // Fecha y beneficiario de la primera factura; los números de todas
+    const primera = facturas[0]
+    const legalizacion = await LegalizacionesCaja.create({
       solicitudGastoId: gasto.id,
       bolsaId: caja.id,
-      numeroFactura: texto(datos.numeroFactura)!.toUpperCase(),
-      fechaFactura: datos.fechaFactura,
-      beneficiario: texto(datos.beneficiario),
-      tipoIdentificacion: datos.tipoIdentificacion,
-      identificacion: texto(datos.identificacion),
+      numeroFactura: numeros,
+      fechaFactura: primera.fechaFactura,
+      beneficiario: primera.beneficiario,
+      tipoIdentificacion: primera.tipoIdentificacion,
+      identificacion: primera.identificacion,
       placa: texto(datos.placa)?.toUpperCase() ?? null,
       matriculaInmobiliaria: texto(datos.matriculaInmobiliaria),
       quienLegaliza: texto(datos.quienLegaliza),
@@ -363,11 +385,24 @@ export const legalizarGastoCaja = (gastoId: number, datos: DatosLegalizacionCaja
       registradoPor: usuarioId
     }, { transaction })
 
+    await LegalizacionesCajaFacturas.bulkCreate(facturas.map((f, i) => ({
+      legalizacionCajaId: legalizacion.id,
+      orden: i + 1,
+      numeroFactura: f.numeroFactura,
+      fechaFactura: f.fechaFactura,
+      beneficiario: f.beneficiario,
+      tipoIdentificacion: f.tipoIdentificacion,
+      identificacion: f.identificacion,
+      valor: String(f.valorC / 100)
+    })), { transaction })
+
     if (archivos.length) await guardarArchivos(archivos, `gastos/${gasto.codigo}`, TIPOS_DOCUMENTO.SOPORTE_CAJA_MENOR, { solicitudGastoId: gasto.id }, usuarioId, transaction, subidos)
 
     await cambiarEstadoGasto(gasto, ESTADOS_GASTO.PENDIENTE_REEMBOLSO, usuarioId, transaction, {
       observacion: [
-        `Legalizado en caja menor: factura ${texto(datos.numeroFactura)!.toUpperCase()} por ${formatoMoneda(valorSoporte)} (trajo ${texto(datos.quienLegaliza)})`,
+        facturas.length > 1
+          ? `Legalizado en caja menor: ${facturas.length} facturas (${numeros}) por ${formatoMoneda(valorSoporte)} (trajo ${texto(datos.quienLegaliza)})`
+          : `Legalizado en caja menor: factura ${numeros} por ${formatoMoneda(valorSoporte)} (trajo ${texto(datos.quienLegaliza)})`,
         diferencia !== 0 ? `diferencia con lo entregado: ${formatoMoneda(diferencia)}` : null
       ].filter(Boolean).join(' · ')
     })
@@ -411,6 +446,7 @@ export const deshacerLegalizacionCaja = (gastoId: number, usuarioId: number) =>
         observacion: `Se deshizo la legalización de ${gasto.codigo}`
       }], usuarioId, transaction)
     }
+    await LegalizacionesCajaFacturas.destroy({ where: { legalizacionCajaId: legalizacion.id }, transaction })
     await legalizacion.destroy({ transaction })
     await cambiarEstadoGasto(gasto, ESTADOS_GASTO.PAGADO_CAJA, usuarioId, transaction, { observacion: 'Se deshizo la legalización en caja menor' })
     return { bolsaId: legalizacion.bolsaId }
@@ -718,7 +754,9 @@ export const historialCaja = async (bolsaId: number, filtros: FiltrosHistorialCa
         required: false,
         include: [
           { model: ReembolsosCaja, attributes: ['id', 'codigo', 'estado', 'fechaLegalizacion'] },
-          { model: Usuarios, as: 'registrador', attributes: ['id', 'nombreUsuario'] }
+          { model: Usuarios, as: 'registrador', attributes: ['id', 'nombreUsuario'] },
+          // Para el Excel cuando se legalizó con varias facturas
+          { model: LegalizacionesCajaFacturas, separate: true, order: [['orden', 'ASC']] }
         ]
       }
     ],

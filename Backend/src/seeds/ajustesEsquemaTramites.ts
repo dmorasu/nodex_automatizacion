@@ -103,6 +103,15 @@ export const ajustarEsquemaTramites = async () => {
   await pagoContraEntrega()
   await comentarioDelDocumento()
   await tiposDeTramiteActivos()
+  await giroDeDocumentos()
+}
+
+// 2026-12-02 · Giro guardado de las imágenes de los documentos (models/documentosSolicitud.ts)
+const giroDeDocumentos = async () => {
+  const documentos = await columnasDe('DocumentosSolicitud')
+  if (documentos && !documentos.rotacion) {
+    await db.query(`ALTER TABLE "DocumentosSolicitud" ADD COLUMN "rotacion" INTEGER NOT NULL DEFAULT 0`)
+  }
 }
 
 // 2026-11-18 · Tipos de trámite activos/inactivos desde Catálogos (models/tramite.ts)

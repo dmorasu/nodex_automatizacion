@@ -34,6 +34,17 @@ class LotesPago extends Model {
   @Column({ type: DataType.STRING(50) })
   declare numeroEgreso: string
 
+  // Pagos viejos que nunca tendrán número de egreso: Contabilidad los marca "No aplica" con motivo
+  // para sacarlos de lo pendiente (2026-12-02; columnas de `egresoQueNoAplica` en ajustesEsquemaGastos)
+  @Column({ type: DataType.TEXT })
+  declare egresoNoAplicaMotivo: string | null
+
+  @Column({ type: DataType.DATE })
+  declare egresoNoAplicaEn: Date | null
+
+  @Column({ type: DataType.INTEGER })
+  declare egresoNoAplicaPor: number | null
+
   @AllowNull(false)
   @Column({ type: DataType.DECIMAL(15, 2) })
   declare total: string

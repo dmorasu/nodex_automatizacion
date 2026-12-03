@@ -29,3 +29,18 @@ export async function rechazarGastosLote(loteId: number, gastoIds: number[], mot
   refrescar()
   return { ok: true, datos: await req.json() }
 }
+
+// Aprueba varios lotes completos desde la lista, sin entrar a cada uno (2026-12-02). Uno por uno
+// (cada lote es su propia transacción y su correo, como al aprobarlo en su detalle): si alguno
+// falla, los demás quedan aprobados y se informa cuál falló
+export async function aprobarLotes(loteIds: number[]): Promise<{ aprobados: number[], errores: string[] }> {
+  const aprobados: number[] = []
+  const errores: string[] = []
+  for (const id of loteIds) {
+    const req = await fetchApi(`/gastos/lotes/${id}/aprobar`, { method: "POST", body: JSON.stringify({ gastoIds: null }) })
+    if (req.ok) aprobados.push(id)
+    else errores.push(`Lote #${id}: ${(await leerErrores(req)).join(", ")}`)
+  }
+  refrescar()
+  return { aprobados, errores }
+}

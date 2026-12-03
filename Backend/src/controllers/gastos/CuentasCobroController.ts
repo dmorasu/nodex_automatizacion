@@ -12,6 +12,9 @@ import Reintegros from '../../models/gastos/reintegros'
 import DocumentosGasto from '../../models/gastos/documentosGasto'
 import TiposDocumentoGasto from '../../models/gastos/tiposDocumentoGasto'
 import Usuarios from '../../models/usuarios'
+import Operaciones from '../../models/operaciones'
+import { db } from '../../config/db'
+import { generarExcelCuentasCobro } from '../../services/gastos/excelCuentasCobro'
 import {
   actualizarCuenta,
   agregarGastos,
@@ -28,33 +31,67 @@ import { ATRIBUTOS_USUARIO, esAdmin, responderError } from './utilidades'
 
 const ATRIBUTOS_ESTADO = ['id', 'codigo', 'nombre']
 
+const ATRIBUTOS_LISTADO = ['id', 'numeroCuentaCobro', 'tipo', 'fechaRadicacion', 'totalFacturas', 'totalCuatroXMil', 'totalLegalizado', 'fechaLegalizacion', 'observacion', 'createdAt']
+const INCLUDES_LISTADO = [
+  { model: EstadosCuentaCobro, attributes: ATRIBUTOS_ESTADO },
+  { model: Usuarios, as: 'creador', attributes: ATRIBUTOS_USUARIO },
+  // Contabilidad ve en lo contabilizado el documento y la fecha
+  {
+    model: Contabilizaciones,
+    attributes: ['contabilizado', 'documentoContable', 'fechaContabilizacion'],
+    include: [{ model: Usuarios, as: 'contabilizador', attributes: ATRIBUTOS_USUARIO }]
+  }
+]
+
+// Filtros del listado y su Excel
+const condicionesCuentas = async (req: Request) => {
+  const busqueda = String(req.query.busqueda ?? '').trim()
+  const condiciones: WhereOptions[] = []
+  // Varios estados separados por coma (Legalización, Tesorería y las vistas de Contabilidad)
+  if (req.query.estado) {
+    const codigos = String(req.query.estado).split(',')
+    condiciones.push({ estadoId: { [Op.in]: await Promise.all(codigos.map(codigo => estadosCuenta.id(codigo as never))) } })
+  }
+  // Número de la cuenta o código de uno de sus gastos
+  if (busqueda) {
+    condiciones.push({
+      [Op.or]: [
+        { numeroCuentaCobro: { [Op.iLike]: `%${busqueda}%` } },
+        { id: { [Op.in]: literal(`(SELECT l.cuenta_cobro_id FROM gastos_cuentas_cobro_gastos l JOIN gastos_solicitudes g ON g.id = l.solicitud_gasto_id WHERE g.codigo ILIKE ${db.escape(`%${busqueda}%`)})`) } }
+      ]
+    })
+  }
+  if (req.query.tipo) condiciones.push({ tipo: String(req.query.tipo) })
+  if (req.query.bolsaId) {
+    condiciones.push({ id: { [Op.in]: literal(`(SELECT l.cuenta_cobro_id FROM gastos_cuentas_cobro_gastos l JOIN gastos_solicitudes g ON g.id = l.solicitud_gasto_id WHERE g.bolsa_id = ${Number(req.query.bolsaId)})`) } })
+  }
+  // Rango de la fecha de radicación
+  if (req.query.desde) condiciones.push({ fechaRadicacion: { [Op.gte]: String(req.query.desde) } })
+  if (req.query.hasta) condiciones.push({ fechaRadicacion: { [Op.lte]: String(req.query.hasta) } })
+  // Bandeja de Contabilidad: sin los borradores que ya contabilizó (siguen en Borrador hasta legalizarse)
+  if (req.query.porContabilizar === 'si') {
+    condiciones.push({ id: { [Op.notIn]: literal('(SELECT cuenta_cobro_id FROM gastos_contabilizaciones WHERE contabilizado)') } })
+  }
+  // Ya contabilizadas (también los borradores contabilizados que esperan a Legalización)
+  if (req.query.contabilizada === 'si') {
+    condiciones.push({ id: { [Op.in]: literal('(SELECT cuenta_cobro_id FROM gastos_contabilizaciones WHERE contabilizado)') } })
+  }
+  return condiciones
+}
+
 export class CuentasCobroController {
 
-  // GET /cuentas-cobro?estado=A,B&busqueda=&pagina=&tamano=
+  // GET /cuentas-cobro?estado=A,B&busqueda=&tipo=&bolsaId=&desde=&hasta=&porContabilizar=si&contabilizada=si&pagina=&tamano=
   static getAll = async (req: Request, res: Response) => {
     try {
       const pagina = Number(req.query.pagina ?? 1)
-      const tamano = Number(req.query.tamano ?? 20)
-      const busqueda = String(req.query.busqueda ?? '').trim()
-
-      const condiciones: WhereOptions[] = []
-      // Varios estados separados por coma: la bandeja de Contabilidad pide BORRADOR y LEGALIZADA (2026-11-11)
-      if (req.query.estado) {
-        const codigos = String(req.query.estado).split(',')
-        condiciones.push({ estadoId: { [Op.in]: await Promise.all(codigos.map(codigo => estadosCuenta.id(codigo as never))) } })
-      }
-      if (busqueda) condiciones.push({ numeroCuentaCobro: { [Op.iLike]: `%${busqueda}%` } })
-      // Bandeja de Contabilidad: sin los borradores que ya contabilizó (siguen en Borrador hasta legalizarse)
-      if (req.query.porContabilizar === 'si') {
-        condiciones.push({ id: { [Op.notIn]: literal('(SELECT cuenta_cobro_id FROM gastos_contabilizaciones WHERE contabilizado)') } })
-      }
+      const tamano = Math.min(Number(req.query.tamano ?? 20), 200)
 
       const { count, rows } = await CuentasCobro.findAndCountAll({
-        where: { [Op.and]: condiciones },
-        attributes: ['id', 'numeroCuentaCobro', 'tipo', 'fechaRadicacion', 'totalFacturas', 'totalCuatroXMil', 'totalLegalizado', 'fechaLegalizacion', 'createdAt'],
+        where: { [Op.and]: await condicionesCuentas(req) },
+        attributes: ATRIBUTOS_LISTADO,
         include: [
-          { model: EstadosCuentaCobro, attributes: ATRIBUTOS_ESTADO },
-          { model: Usuarios, as: 'creador', attributes: ATRIBUTOS_USUARIO },
+          ...INCLUDES_LISTADO,
           // Bolsa de cada gasto: la lista muestra a qué bolsa(s) corresponde la cuenta (2026-11-11)
           {
             model: CuentasCobroGastos,
@@ -78,6 +115,41 @@ export class CuentasCobroController {
           return { ...datos, cantidadGastos: lineas.length, bolsas }
         })
       })
+    } catch (error) {
+      responderError(res, error)
+    }
+  }
+
+  // GET /cuentas-cobro/exportar (mismos filtros del listado, hasta 5.000): hoja de cuentas como la
+  // tabla de la pantalla y hoja con cada gasto de cada cuenta (pedido del usuario, 2026-12-02)
+  static exportar = async (req: Request, res: Response) => {
+    try {
+      const cuentas = await CuentasCobro.findAll({
+        where: { [Op.and]: await condicionesCuentas(req) },
+        attributes: ATRIBUTOS_LISTADO,
+        include: [
+          ...INCLUDES_LISTADO,
+          {
+            model: CuentasCobroGastos,
+            attributes: ['id', 'valorFactura', 'cuatroXMil', 'valorLegalizado', 'tieneFacturaReal', 'identificacionTerceroReal', 'nombreTerceroReal'],
+            include: [{
+              model: SolicitudesGasto,
+              attributes: ['id', 'codigo', 'conceptoPago', 'placa', 'matriculaInmobiliaria', 'valorRealmentePagado', 'fechaPago', 'numeroFactura', 'numeroEgreso'],
+              include: [
+                { model: Bolsas, attributes: ['id', 'nombre'] },
+                { model: Terceros, attributes: ['identificacion', 'nombre'] },
+                { model: Operaciones, attributes: ['nombreOperacion', 'centroDeCostos'] }
+              ]
+            }]
+          }
+        ],
+        order: [['id', 'DESC'], [{ model: CuentasCobroGastos, as: 'lineas' }, 'id', 'ASC']],
+        limit: 5000
+      })
+      const fecha = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      res.setHeader('Content-Disposition', `attachment; filename="cuentas-de-cobro-${fecha}.xlsx"`)
+      res.send(generarExcelCuentasCobro(cuentas))
     } catch (error) {
       responderError(res, error)
     }
@@ -120,7 +192,7 @@ export class CuentasCobroController {
 
       const documentos = await DocumentosGasto.findAll({
         where: { cuentaCobroId: cuenta.id },
-        attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt'],
+        attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt'],
         include: [
           { model: TiposDocumentoGasto, attributes: ['id', 'nombre'] },
           { model: Usuarios, attributes: ATRIBUTOS_USUARIO }

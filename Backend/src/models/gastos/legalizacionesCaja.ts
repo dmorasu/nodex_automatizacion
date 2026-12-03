@@ -1,8 +1,9 @@
-import { Table, Column, DataType, Model, AllowNull, ForeignKey, BelongsTo, Unique } from 'sequelize-typescript'
+import { Table, Column, DataType, Model, AllowNull, ForeignKey, BelongsTo, Unique, HasMany } from 'sequelize-typescript'
 import Usuarios from '../usuarios'
 import Bolsas from './bolsas'
 import SolicitudesGasto from './solicitudesGasto'
 import ReembolsosCaja from './reembolsosCaja'
+import LegalizacionesCajaFacturas from './legalizacionesCajaFacturas'
 
 // Legalización de un gasto pagado por caja menor: Tesorería registra la factura que trajo quien
 // recibió el efectivo (con su soporte obligatorio). Si el valor del soporte es distinto al
@@ -30,15 +31,16 @@ class LegalizacionesCaja extends Model {
   @BelongsTo(() => Bolsas)
   declare bolsa: Bolsas
 
+  // Con varias facturas, los números separados por coma (250 desde el 2026-12-02)
   @AllowNull(false)
-  @Column({ type: DataType.STRING(50) })
+  @Column({ type: DataType.STRING(250) })
   declare numeroFactura: string
 
   @AllowNull(false)
   @Column({ type: DataType.DATEONLY })
   declare fechaFactura: string
 
-  // Beneficiario de la factura
+  // Fecha, beneficiario e identificación: los de la primera factura cuando son varias
   @AllowNull(false)
   @Column({ type: DataType.STRING(200) })
   declare beneficiario: string
@@ -64,7 +66,7 @@ class LegalizacionesCaja extends Model {
   @Column({ type: DataType.STRING(150) })
   declare quienLegaliza: string
 
-  // Lo que dice el soporte (lo que se reembolsa)
+  // Lo que dice el soporte (lo que se reembolsa); con varias facturas, su suma
   @AllowNull(false)
   @Column({ type: DataType.DECIMAL(15, 2) })
   declare valorSoporte: string
@@ -90,6 +92,10 @@ class LegalizacionesCaja extends Model {
 
   @BelongsTo(() => Usuarios, { foreignKey: 'registradoPor', as: 'registrador' })
   declare registrador: Usuarios
+
+  // Cada factura (desde el 2026-12-02; las anteriores no tienen filas)
+  @HasMany(() => LegalizacionesCajaFacturas, { onDelete: 'CASCADE' })
+  declare facturas: LegalizacionesCajaFacturas[]
 }
 
 export default LegalizacionesCaja

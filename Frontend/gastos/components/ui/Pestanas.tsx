@@ -8,15 +8,18 @@ import clsx from "clsx"
 // Se reparten el ancho (sin scroll horizontal) y los títulos largos se parten en
 // varias líneas, centrados horizontal y verticalmente (como "ajustar texto" en Excel).
 // En pantallas angostas pasan a varias filas.
-export default function Pestanas({ pestanas }: { pestanas: { href: string, nombre: string }[] }) {
+// `raiz`: cuando las pestañas son solo una parte de la sección (PestanasAgrupadas), la raíz es la de toda la sección
+export const pestanaActiva = (pathname: string, href: string, raiz?: string) =>
+  href === raiz ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
+
+export default function Pestanas({ pestanas, raiz = pestanas[0]?.href }: { pestanas: { href: string, nombre: string }[], raiz?: string }) {
   const pathname = usePathname()
-  const raiz = pestanas[0]?.href
 
   return (
     <nav className="flex flex-wrap border-b border-slate-200 sm:flex-nowrap">
       {pestanas.map(({ href, nombre }) => {
         // "/legalizacion/reintegros" no debe marcarse en "/legalizacion/reintegros-tramitador"
-        const activa = href === raiz ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
+        const activa = pestanaActiva(pathname, href, raiz)
 
         return (
           <Link

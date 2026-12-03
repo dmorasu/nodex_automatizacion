@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react"
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react"
-import { Check, Download, ExternalLink, Eye, FileText, Files, Minus } from "lucide-react"
+import { Check, Download, ExternalLink, Eye, FileText, Files, Minus, RotateCcw, RotateCw } from "lucide-react"
+import { toast } from "react-toastify"
+import { girarDocumento } from "@/actions/gastos/gastos"
 import clsx from "clsx"
 import type { DocumentoRevision, EleccionPdf, RevisionPdfPago } from "@/actions/gastos/legalizacion"
 import { claseBotonPrimario, claseBotonSecundario } from "../ui/estilos"
@@ -57,6 +59,20 @@ export default function ModalPdfsDePago({ gastos, onDescargar, onCerrar }: {
   ))
   // Arranca mostrando el primer documento del primer gasto que tenga alguno
   const [viendo, setViendo] = useState<DocumentoRevision | null>(() => gastos.find(g => g.documentos.length)?.documentos[0] ?? null)
+
+  // Giro de las imágenes: se guarda y el PDF unificado sale con él (2026-12-02)
+  const [giros, setGiros] = useState<Record<number, number>>({})
+  const rotacionDe = (d: DocumentoRevision) => giros[d.id] ?? d.rotacion ?? 0
+  const girar = async (d: DocumentoRevision, grados: 90 | -90) => {
+    const anterior = rotacionDe(d)
+    const nueva = (anterior + grados + 360) % 360
+    setGiros(g => ({ ...g, [d.id]: nueva }))
+    const resultado = await girarDocumento(d.id, nueva)
+    if (!resultado.ok) {
+      setGiros(g => ({ ...g, [d.id]: anterior }))
+      resultado.errores.forEach(e => toast.error(e))
+    }
+  }
 
   const tipos = useMemo(() => tiposDe(gastos.flatMap(g => g.documentos)), [gastos])
   const marcado = (gastoId: number, documentoId: number) => (eleccion[gastoId] ?? []).includes(documentoId)
@@ -188,14 +204,20 @@ export default function ModalPdfsDePago({ gastos, onDescargar, onCerrar }: {
               {viendo ? (
                 <>
                   <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2 text-xs">
-                    <span className="truncate font-medium text-slate-700">{viendo.nombre}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium text-slate-700">{viendo.nombre}</span>
+                    {viendo.tipo.startsWith("image/") && (
+                      <>
+                        <button type="button" onClick={() => void girar(viendo, -90)} className="rounded p-1 text-slate-500 hover:bg-slate-100" title="Girar a la izquierda" aria-label="Girar a la izquierda"><RotateCcw size={15} /></button>
+                        <button type="button" onClick={() => void girar(viendo, 90)} className="rounded p-1 text-slate-500 hover:bg-slate-100" title="Girar a la derecha" aria-label="Girar a la derecha"><RotateCw size={15} /></button>
+                      </>
+                    )}
                     <a href={`/documentos/${viendo.id}`} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 font-medium text-emerald-700 hover:underline">
                       <ExternalLink size={13} /> Abrir en otra pestaña
                     </a>
                   </div>
                   {viendo.tipo.startsWith("image/") ? (
                     <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
-                      <img src={`/documentos/${viendo.id}`} alt={viendo.nombre} className="max-h-full max-w-full rounded shadow" />
+                      <img src={`/documentos/${viendo.id}`} alt={viendo.nombre} className="max-h-full max-w-full rounded shadow transition-transform duration-200" style={{ transform: `rotate(${rotacionDe(viendo)}deg)` }} />
                     </div>
                   ) : (
                     <iframe key={viendo.id} src={`/documentos/${viendo.id}`} title={viendo.nombre} className="min-h-0 w-full flex-1 border-0" />

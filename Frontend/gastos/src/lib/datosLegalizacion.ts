@@ -3,7 +3,20 @@ import { notFound } from "next/navigation"
 import { fetchApi } from "./api"
 import { CuentaDetalleSchema, ListadoCuentasSchema, ListadoReintegrosSchema } from "../schemas/gastos"
 
-export const obtenerCuentas = async (filtros: { estado?: string, busqueda?: string, pagina?: number, tamano?: number, porContabilizar?: "si" }) => {
+export type FiltrosCuentas = {
+  estado?: string
+  busqueda?: string
+  pagina?: number
+  tamano?: number
+  porContabilizar?: "si"
+  contabilizada?: "si"
+  tipo?: string
+  bolsaId?: string
+  desde?: string
+  hasta?: string
+}
+
+export const obtenerCuentas = async (filtros: FiltrosCuentas) => {
   const consulta = new URLSearchParams(
     Object.entries(filtros).filter(([, v]) => v).map(([k, v]) => [k, String(v)])
   )

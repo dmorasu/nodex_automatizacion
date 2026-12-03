@@ -18,7 +18,8 @@ export default async function ListadoLotes({
   rutaBase,
   rutaDetalle,
   vacio,
-  confirmables = false
+  confirmables = false,
+  aprobables = false
 }: {
   searchParams: FiltrosListadoLotes
   estado: string
@@ -26,6 +27,8 @@ export default async function ListadoLotes({
   rutaDetalle: string
   vacio: string
   confirmables?: boolean
+  // Dirección: aprobar varios lotes desde la lista
+  aprobables?: boolean
 }) {
   const pagina = Math.max(1, Number(searchParams.pagina) || 1)
 
@@ -93,6 +96,7 @@ export default async function ListadoLotes({
         rutaDetalle={rutaDetalle}
         vacio={hayFiltros ? "No hay lotes con estos filtros." : vacio}
         confirmables={confirmables}
+        aprobables={aprobables}
       />
 
       <Paginacion pagina={pagina} total={total} tamano={tamano} url={url} />

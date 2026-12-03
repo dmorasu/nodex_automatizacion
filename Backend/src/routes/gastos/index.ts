@@ -13,7 +13,7 @@ import {
   validarCatalogo,
   validarEliminarCatalogo
 } from '../../middleware/gastos/validacionesAdmin'
-import { ROLES } from '../../services/gastos/constantes'
+import { LISTA_TIPOS_CUENTA_COBRO, ROLES } from '../../services/gastos/constantes'
 import { FILTROS_ARQUEO, ORDENES_ARQUEO } from '../../services/gastos/anticipos'
 import { CatalogosGastosController } from '../../controllers/gastos/CatalogosGastosController'
 import { ParametrosGastosController } from '../../controllers/gastos/ParametrosGastosController'
@@ -22,6 +22,8 @@ import { SolicitudesGastoController } from '../../controllers/gastos/Solicitudes
 import { DocumentosGastoController } from '../../controllers/gastos/DocumentosGastoController'
 import { ApoyoGastosController } from '../../controllers/gastos/ApoyoGastosController'
 import { BolsasController } from '../../controllers/gastos/BolsasController'
+import { CuentasBancariasController } from '../../controllers/gastos/CuentasBancariasController'
+import { TIPOS_CUENTA_BANCARIA } from '../../services/gastos/cuentasBancarias'
 import { PagosController } from '../../controllers/gastos/PagosController'
 import { CuentasCobroController } from '../../controllers/gastos/CuentasCobroController'
 import { ReintegrosController } from '../../controllers/gastos/ReintegrosController'
@@ -119,11 +121,24 @@ router.get('/terceros', ApoyoGastosController.terceros)
 
 
 // ── Gastos de un trámite (frontend de trámites) ──
+const quienVeGastosDelTramite = requiereRol(ROLES.GESTION_ACTIVOS, ROLES.TORRE_CONTROL, ROLES.TESORERIA, ROLES.ANALISTA_TESORERIA, ROLES.LEGALIZACION, ROLES.CONTABILIDAD)
 router.get('/tramites/:id/gastos',
-  requiereRol(ROLES.GESTION_ACTIVOS, ROLES.TORRE_CONTROL, ROLES.TESORERIA, ROLES.ANALISTA_TESORERIA, ROLES.LEGALIZACION, ROLES.CONTABILIDAD),
+  quienVeGastosDelTramite,
   validarId,
   handleInputErrors,
   SolicitudesGastoController.porTramite
+)
+// Reintegro de un gasto pagado cuyo trámite no se hizo: lo pide quien ve los gastos del trámite
+router.post('/tramites/:id/gastos/:gastoId/reintegro',
+  quienVeGastosDelTramite,
+  validarId,
+  param('gastoId').isInt({ min: 1 }).toInt(),
+  body('valor').isFloat({ gt: 0 }).withMessage('El valor del reintegro debe ser mayor a cero').toFloat(),
+  body('motivo').isString().withMessage('Escriba el motivo del reintegro').trim()
+    .notEmpty().withMessage('Escriba el motivo del reintegro')
+    .isLength({ max: 500 }).withMessage('El motivo no puede superar 500 caracteres'),
+  handleInputErrors,
+  SolicitudesGastoController.solicitarReintegro
 )
 
 
@@ -172,6 +187,12 @@ router.get('/clientes-empresariales', ClientesEmpresarialesController.listar)
 // ── Documentos ──────────────────────
 router.post('/solicitudes/:id/documentos', recibirDocumentos, validarId, handleInputErrors, DocumentosGastoController.subir)
 router.get('/documentos/:documentoId/ver', DocumentosGastoController.ver)
+router.patch('/documentos/:documentoId/rotacion',
+  param('documentoId').isInt({ min: 1 }).withMessage('Documento no válido'),
+  body('rotacion').isIn([0, 90, 180, 270]).withMessage('Giro no válido').toInt(),
+  handleInputErrors,
+  DocumentosGastoController.girar
+)
 // Descarga masiva (ZIP): los roles del módulo que revisan documentos, y desde Mis gastos cualquier
 // usuario con los gastos que puede ver (lo revisa el controlador, verificarGastosDescarga)
 const validarGastosDescarga = [
@@ -228,6 +249,36 @@ router.get('/bolsas/:id/clientes/:clienteId/exportar', verArqueo, ...periodoArqu
 router.post('/bolsas/:id/recargas', soloTesoreria, validarRecarga, handleInputErrors, BolsasController.recargar)
 router.post('/bolsas/:id/ajustes', soloAdmin, validarAjuste, handleInputErrors, BolsasController.ajustar)
 
+// Cuentas bancarias de las bolsas: Tesorería crea, asigna bolsas y registra el saldo del banco;
+// Contabilidad consulta (decisión del usuario, 2026-12-02)
+const verCuentasBancarias = requiereRol(ROLES.TESORERIA, ROLES.CONTABILIDAD)
+// Al crear el campo es obligatorio; al editar, opcional (solo se valida si viene)
+const campo = (nombre: string, crear: boolean, mensaje: string) =>
+  crear ? body(nombre).exists().withMessage(mensaje).bail() : body(nombre).optional()
+const validarCuentaBancaria = (crear: boolean) => [
+  campo('bancoId', crear, 'Elija el banco').isInt({ min: 1 }).withMessage('Elija el banco').toInt(),
+  campo('numero', crear, 'Escriba el número de la cuenta').isString().trim()
+    .notEmpty().withMessage('Escriba el número de la cuenta').isLength({ max: 50 }).withMessage('El número no puede superar 50 caracteres'),
+  campo('tipoCuenta', crear, 'Elija el tipo de cuenta').isIn(TIPOS_CUENTA_BANCARIA).withMessage('Tipo de cuenta no válido'),
+  body('nombre').optional({ values: 'null' }).isString().trim().isLength({ max: 150 }).withMessage('El nombre no puede superar 150 caracteres'),
+  body('activo').optional().isBoolean().toBoolean(),
+  body('bolsaIds').optional().isArray({ max: 100 }).withMessage('Bolsas no válidas'),
+  body('bolsaIds.*').isInt({ min: 1 }).withMessage('Bolsa no válida').toInt()
+]
+const fechasCuentaBancaria = query(['desde', 'hasta']).optional({ values: 'falsy' }).isISO8601({ strict: true }).withMessage('Fecha no válida')
+router.get('/cuentas-bancarias', verCuentasBancarias, CuentasBancariasController.listar)
+router.post('/cuentas-bancarias', soloTesoreria, ...validarCuentaBancaria(true), handleInputErrors, CuentasBancariasController.crear)
+router.put('/cuentas-bancarias/:id', soloTesoreria, validarId, ...validarCuentaBancaria(false), handleInputErrors, CuentasBancariasController.actualizar)
+router.get('/cuentas-bancarias/:id/saldos', verCuentasBancarias, validarId, fechasCuentaBancaria, handleInputErrors, CuentasBancariasController.historial)
+router.post('/cuentas-bancarias/:id/saldos',
+  soloTesoreria,
+  validarId,
+  body('saldo').isFloat({ min: -1e13, max: 1e13 }).withMessage('Escriba el saldo del banco').toFloat(),
+  body('observacion').optional({ values: 'null' }).isString().trim().isLength({ max: 1000 }).withMessage('La observación no puede superar 1000 caracteres'),
+  handleInputErrors,
+  CuentasBancariasController.registrarSaldo
+)
+
 
 // ── Pagos: Tesorería programa → Dirección de Negocio aprueba → Tesorería confirma ──
 // Quién paga qué (general o certificados) se valida en el controlador
@@ -271,7 +322,16 @@ const legalizarCuentas = requiereRol(ROLES.LEGALIZACION, ROLES.TESORERIA, ROLES.
 const gestionFactura = requiereRol(ROLES.LEGALIZACION, ROLES.CONTABILIDAD)
 router.put('/solicitudes/:id/factura', gestionFactura, validarFactura, handleInputErrors, SolicitudesGastoController.registrarFactura)
 
-router.get('/cuentas-cobro', verCuentas, CuentasCobroController.getAll)
+const filtrosCuentas = [
+  query('busqueda').optional().isString().trim().isLength({ max: 100 }),
+  query('tipo').optional({ values: 'falsy' }).isIn(LISTA_TIPOS_CUENTA_COBRO).withMessage('Tipo no válido'),
+  query('bolsaId').optional({ values: 'falsy' }).isInt({ min: 1 }).withMessage('Bolsa no válida'),
+  query(['desde', 'hasta']).optional({ values: 'falsy' }).isISO8601({ strict: true }).withMessage('Fecha no válida'),
+  query(['pagina', 'tamano']).optional({ values: 'falsy' }).isInt({ min: 1 })
+]
+router.get('/cuentas-cobro', verCuentas, filtrosCuentas, handleInputErrors, CuentasCobroController.getAll)
+// Antes de /cuentas-cobro/:id: Excel con los mismos filtros
+router.get('/cuentas-cobro/exportar', verCuentas, filtrosCuentas, handleInputErrors, CuentasCobroController.exportar)
 router.post('/cuentas-cobro', soloLegalizacion, validarCuentaCobro, handleInputErrors, CuentasCobroController.create)
 router.get('/cuentas-cobro/:id', verCuentas, validarId, handleInputErrors, CuentasCobroController.getById)
 router.put('/cuentas-cobro/:id', soloLegalizacion, validarId, validarCuentaCobro, handleInputErrors, CuentasCobroController.update)
@@ -312,6 +372,18 @@ router.post('/soportes-tramitador/:id/rechazar',
 const soloContabilidad = requiereRol(ROLES.CONTABILIDAD)
 
 router.put('/lotes/:id/egreso', soloContabilidad, validarEgreso, handleInputErrors, ContabilidadController.registrarEgreso)
+// Pagos viejos que nunca tendrán egreso: "No aplica" con motivo (o quitarlo)
+router.post('/lotes/egreso-no-aplica',
+  soloContabilidad,
+  body('loteIds').isArray({ min: 1, max: 500 }).withMessage('Seleccione entre 1 y 500 pagos'),
+  body('loteIds.*').isInt({ min: 1 }).withMessage('Pago no válido').toInt(),
+  body('quitar').optional().isBoolean().toBoolean(),
+  body('motivo').if(body('quitar').not().equals('true')).isString().trim()
+    .notEmpty().withMessage('Escriba el motivo')
+    .isLength({ max: 500 }).withMessage('El motivo no puede superar 500 caracteres'),
+  handleInputErrors,
+  ContabilidadController.egresoNoAplica
+)
 router.post('/contabilidad/contabilizar', soloContabilidad, validarContabilizacion, handleInputErrors, ContabilidadController.contabilizar)
 router.post('/contabilidad/contabilizar-gastos', soloContabilidad, validarContabilizacionGastos, handleInputErrors, ContabilidadController.contabilizarGastos)
 
@@ -326,6 +398,8 @@ router.get('/tablero/estado-tramite/exportar', verTablero, validarFiltrosTablero
 const verPagadoTramitador = requiereRol(ROLES.TESORERIA, ROLES.ANALISTA_TESORERIA, ROLES.LEGALIZACION, ROLES.CONTABILIDAD)
 router.get('/pagado-tramitador', verPagadoTramitador, validarFiltrosPagadoTramitador, handleInputErrors, TableroController.getPagadoPorTramitador)
 router.get('/pagado-tramitador/exportar', verPagadoTramitador, validarFiltrosPagadoTramitador, handleInputErrors, TableroController.exportarPagadoPorTramitador)
+// Estado de las bolsas por centro de costos (mismos perfiles: desde ahí se baja a Pagado por tramitador)
+router.get('/estado-bolsas', verPagadoTramitador, validarFiltrosTablero, handleInputErrors, TableroController.getEstadoBolsas)
 router.get('/reportes/gastos', verTablero, validarFiltrosReporte, handleInputErrors, TableroController.exportarGastos)
 
 

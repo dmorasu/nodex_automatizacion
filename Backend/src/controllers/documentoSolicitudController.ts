@@ -841,6 +841,8 @@ export class DocumentoSolicitudController {
 
             "tipoDocumento",
 
+            "rotacion",
+
             "createdAt"
 
           ],

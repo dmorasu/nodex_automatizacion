@@ -17,7 +17,7 @@ export const obtenerMovimientos = async (bolsaId: number, pagina: number) => {
 export type FiltrosLotes = {
   pagina?: number
   // "pendiente" (sin número de egreso) | "registrado" | vacío (todos)
-  egreso?: "pendiente" | "registrado"
+  egreso?: "pendiente" | "registrado" | "no-aplica"
   // Estados del lote separados por coma (PROGRAMADO,APROBADO)
   estado?: string
   busqueda?: string

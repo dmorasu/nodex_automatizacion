@@ -116,7 +116,7 @@ export async function marcarReintegrado(reintegroId: number, fechaReintegro: str
 // ── PDF unificado por gasto: qué tipos de documento lleva ──
 
 // tipo = tipo de archivo (application/pdf, image/…); codigoTipo / nombreTipo = tipo de documento
-export type DocumentoRevision = { id: number, nombre: string, tipo: string, codigoTipo: string, nombreTipo: string }
+export type DocumentoRevision = { id: number, nombre: string, tipo: string, rotacion?: number, codigoTipo: string, nombreTipo: string }
 export type RevisionPdfPago = {
   id: number
   codigo: string

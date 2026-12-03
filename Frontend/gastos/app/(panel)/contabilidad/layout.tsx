@@ -20,6 +20,7 @@ export default async function ContabilidadLayout({ children }: { children: React
           { href: "/contabilidad/no-reembolsables", nombre: "No reembolsables" },
           { href: "/contabilidad/caja-menor", nombre: "Cajas menores" },
           { href: "/contabilidad/estado-bolsas", nombre: "Estado de las bolsas" },
+          { href: "/contabilidad/cuentas-bancarias", nombre: "Cuentas bancarias" },
           { href: "/contabilidad/reintegros-tramitador", nombre: "Pagado por tramitador" }
         ]}
       />

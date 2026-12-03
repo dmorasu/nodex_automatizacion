@@ -125,3 +125,10 @@ export async function traerGastosFiltrados(consulta: string): Promise<Resultado<
   }
   return { ok: true, datos: registros }
 }
+
+// Giro de una imagen del gasto (visor de documentos): lo puede guardar quien la ve
+export async function girarDocumento(documentoId: number, rotacion: number): Promise<{ ok: true } | { ok: false, errores: string[] }> {
+  const req = await fetchApi(`/gastos/documentos/${documentoId}/rotacion`, { method: "PATCH", body: JSON.stringify({ rotacion }) })
+  if (!req.ok) return { ok: false, errores: await leerErrores(req) }
+  return { ok: true }
+}

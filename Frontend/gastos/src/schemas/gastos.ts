@@ -23,7 +23,9 @@ export const CatalogosSchema = z.object({
   tiposGasto: z.array(ItemCatalogoSchema),
   formasPago: z.array(ItemCatalogoSchema),
   estadosGasto: z.array(ItemCatalogoSchema),
-  tiposDocumento: z.array(TipoDocumentoSchema)
+  tiposDocumento: z.array(TipoDocumentoSchema),
+  // Bancos de las cuentas bancarias (Catálogos → Bancos)
+  bancos: z.array(z.object({ id: z.number(), nombre: z.string() })).default([])
 })
 
 export const ParametrosSchema = z.array(z.object({
@@ -120,6 +122,9 @@ export const GastoListadoSchema = z.object({
   tramitador: z.object({ id: z.number(), nombreTramitador: z.string() }).nullish(),
   // Solo gastos de inmueble
   retencionValor: textoNulo.optional(),
+  // Contabilización de los no reembolsables
+  documentoContable: textoNulo.optional(),
+  fechaContabilizacion: textoNulo.optional(),
   legalizacionCaja: z.lazy(() => LegalizacionCajaCortaSchema).nullish(),
   // Caja menor: soportes que ya tiene (al legalizar no hay que volver a subirlos)
   soportesCaja: z.coerce.number().optional(),
@@ -148,6 +153,8 @@ export const DocumentoSchema = z.object({
   id: z.number(),
   nombreOriginal: z.string(),
   tipoArchivo: z.string(),
+  // Giro guardado de la imagen (0/90/180/270)
+  rotacion: z.number().default(0),
   tamano: z.number(),
   subidoPor: z.number(),
   createdAt: z.string(),
@@ -283,7 +290,7 @@ export const GastoDetalleSchema = GastoListadoSchema.extend({
     tramitador: z.object({ id: z.number(), nombreTramitador: z.string() }).nullable(),
     reintegro: z.object({ id: z.number(), valorReintegro: z.string() }).nullable(),
     // Solo llegan a quien puede revisarlos
-    archivos: z.array(z.object({ id: z.number(), nombreOriginal: z.string() })).optional()
+    archivos: z.array(z.object({ id: z.number(), nombreOriginal: z.string(), tipoArchivo: z.string().optional() })).optional()
   })).default([]),
   permisos: z.object({
     registrarFactura: z.boolean(),
@@ -334,6 +341,9 @@ export const LoteListadoSchema = z.object({
   estado: z.string(),
   fechaPago: z.string(),
   numeroEgreso: textoNulo,
+  // Pagos viejos que nunca tendrán egreso (Contabilidad los marca "No aplica")
+  egresoNoAplicaMotivo: textoNulo.optional(),
+  egresoNoAplicaEn: textoNulo.optional(),
   total: z.string(),
   createdAt: z.string(),
   cantidadGastos: z.number(),
@@ -419,7 +429,14 @@ export const CuentaListadoSchema = z.object({
   // Bolsas de los gastos de la cuenta (el detalle no las trae: salen de sus líneas)
   bolsas: z.array(z.string()).default([]),
   estado: ItemCatalogoSchema,
-  creador: UsuarioCortoSchema
+  creador: UsuarioCortoSchema,
+  // Documento y fecha cuando Contabilidad ya la contabilizó
+  contabilizacion: z.object({
+    contabilizado: z.boolean(),
+    documentoContable: textoNulo,
+    fechaContabilizacion: textoNulo,
+    contabilizador: UsuarioCortoSchema.nullish()
+  }).nullish()
 })
 
 export const ListadoCuentasSchema = z.object({
@@ -1100,3 +1117,41 @@ export const HistorialCajaSchema = z.object({
   tamano: z.number(),
   registros: z.array(GastoHistorialCajaSchema)
 })
+
+// ── Cuentas bancarias de las bolsas (2026-12-02) ──
+export const TIPOS_CUENTA_BANCARIA = [
+  { codigo: "AHORROS", nombre: "Ahorros" },
+  { codigo: "CORRIENTE", nombre: "Corriente" }
+] as const
+
+const SaldoCuentaBancariaSchema = z.object({
+  id: z.number(),
+  saldoBanco: z.string(),
+  saldoBolsas: z.string(),
+  diferencia: z.string(),
+  detalleBolsas: z.array(z.object({ id: z.number(), nombre: z.string(), saldo: z.coerce.string() })),
+  observacion: textoNulo,
+  createdAt: z.string(),
+  registrador: UsuarioCortoSchema.nullish()
+})
+
+export const CuentaBancariaSchema = z.object({
+  id: z.number(),
+  bancoId: z.number().nullish(),
+  banco: z.string(),
+  numero: z.string(),
+  tipoCuenta: z.string(),
+  nombre: textoNulo,
+  activo: z.boolean(),
+  bolsas: z.array(z.object({ id: z.number(), nombre: z.string(), tipo: z.string(), saldoActual: z.string(), activo: z.boolean(), sinSaldo: z.boolean() })),
+  saldoBolsas: z.string(),
+  ultimoSaldo: SaldoCuentaBancariaSchema.nullable(),
+  diferenciaHoy: z.string().nullable()
+})
+export type CuentaBancaria = z.infer<typeof CuentaBancariaSchema>
+
+export const HistorialCuentaBancariaSchema = z.object({
+  cuenta: z.object({ id: z.number(), banco: z.string(), numero: z.string(), tipoCuenta: z.string(), nombre: textoNulo, activo: z.boolean() }),
+  registros: z.array(SaldoCuentaBancariaSchema.extend({ cambio: z.string().nullable() }))
+})
+export type RegistroSaldoBanco = z.infer<typeof HistorialCuentaBancariaSchema>["registros"][number]

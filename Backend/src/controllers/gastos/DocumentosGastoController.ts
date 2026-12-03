@@ -293,6 +293,19 @@ export class DocumentosGastoController {
     }
   }
 
+  // PATCH /documentos/:documentoId/rotacion  { rotacion: 0|90|180|270 }
+  // Quien puede ver el documento lo puede girar (como en Trámites); solo imágenes
+  static girar = async (req: Request, res: Response) => {
+    try {
+      const { documento } = await obtenerDocumentoConAcceso(req, { soloLectura: true })
+      if (!documento.tipoArchivo.startsWith('image/')) throw new ErrorGastos('Solo se pueden girar las imágenes')
+      await documento.update({ rotacion: Number(req.body.rotacion) })
+      res.json({ rotacion: documento.rotacion })
+    } catch (error) {
+      responderError(res, error)
+    }
+  }
+
   // DELETE /documentos/:documentoId  (quien lo subió o ADMIN)
   static eliminar = async (req: Request, res: Response) => {
     try {

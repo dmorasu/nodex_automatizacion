@@ -7,11 +7,16 @@ import SeleccionGastos from "../gastos/SeleccionGastos"
 import { COLUMNA_CENTRO_COSTOS, COLUMNA_CUATRO_X_MIL, COLUMNA_RETENCION, COLUMNA_TRAMITADOR } from "../gastos/columnasGastos"
 import BotonDescargarDocumentos, { MAXIMO_DESCARGA } from "./BotonDescargarDocumentos"
 
-// Selección de gastos para descargar todos sus documentos en un ZIP
-export default function BandejaDescargaDocumentos({ gastos }: { gastos: GastoListado[] }) {
+// Selección de gastos para descargar todos sus documentos en un ZIP. Paginada, con "Seleccionar los N"
+// para bajar los de todas las páginas de una vez (2026-12-02)
+export default function BandejaDescargaDocumentos({ gastos, todasLasPaginas }: {
+  gastos: GastoListado[]
+  todasLasPaginas?: { total: number, consulta: string }
+}) {
   return (
     <SeleccionGastos
       gastos={gastos}
+      todasLasPaginas={todasLasPaginas}
       vacio="No hay gastos con estos filtros."
       valorTotal={g => Number(g.valorRealmentePagado ?? 0)}
       columnas={[

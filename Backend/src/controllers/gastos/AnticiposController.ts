@@ -128,7 +128,7 @@ export class AnticiposController {
           { model: TrazabilidadAnticipos, include: [{ model: Usuarios, attributes: ATRIBUTOS_USUARIO }] },
           {
             model: DocumentosGasto,
-            attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt'],
+            attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt'],
             include: [{ model: TiposDocumentoGasto, attributes: ['id', 'codigo', 'nombre'] }, { model: Usuarios, attributes: ATRIBUTOS_USUARIO }]
           },
           {

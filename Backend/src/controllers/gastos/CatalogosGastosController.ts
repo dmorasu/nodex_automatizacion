@@ -5,6 +5,7 @@ import EstadosGasto from '../../models/gastos/estadosGasto'
 import EstadosCuentaCobro from '../../models/gastos/estadosCuentaCobro'
 import EstadosReintegro from '../../models/gastos/estadosReintegro'
 import TiposDocumentoGasto from '../../models/gastos/tiposDocumentoGasto'
+import Bancos from '../../models/gastos/bancos'
 import { actualizarEnCatalogo, crearEnCatalogo, eliminarDeCatalogo, listarCatalogo } from '../../services/gastos/catalogosGastos'
 import { responderError } from './utilidades'
 
@@ -23,7 +24,8 @@ export class CatalogosGastosController {
         estadosGasto,
         estadosCuentaCobro,
         estadosReintegro,
-        tiposDocumento
+        tiposDocumento,
+        bancos
       ] = await Promise.all([
         TiposGasto.findAll({ ...soloActivos, attributes: ATRIBUTOS, order: [['id', 'ASC']] }),
         FormasPago.findAll({ ...soloActivos, attributes: ATRIBUTOS, order: [['nombre', 'ASC']] }),
@@ -31,7 +33,9 @@ export class CatalogosGastosController {
         EstadosCuentaCobro.findAll({ ...soloActivos, attributes: [...ATRIBUTOS, 'orden'], order: [['orden', 'ASC']] }),
         EstadosReintegro.findAll({ ...soloActivos, attributes: ATRIBUTOS, order: [['id', 'ASC']] }),
         // Con sus usos: el formulario del gasto ofrece solo los de pago
-        TiposDocumentoGasto.findAll({ ...soloActivos, attributes: [...ATRIBUTOS, 'paraPago', 'paraLegalizacion', 'paraReintegro'], order: [['nombre', 'ASC']] })
+        TiposDocumentoGasto.findAll({ ...soloActivos, attributes: [...ATRIBUTOS, 'paraPago', 'paraLegalizacion', 'paraReintegro'], order: [['nombre', 'ASC']] }),
+        // Para elegir el banco de las cuentas bancarias
+        Bancos.findAll({ ...soloActivos, attributes: ['id', 'nombre', 'activo'], order: [['nombre', 'ASC']] })
       ])
 
       res.json({
@@ -40,7 +44,8 @@ export class CatalogosGastosController {
         estadosGasto,
         estadosCuentaCobro,
         estadosReintegro,
-        tiposDocumento
+        tiposDocumento,
+        bancos
       })
     } catch (error) {
       console.log(error)

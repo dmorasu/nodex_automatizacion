@@ -9,7 +9,9 @@ import { claseBotonSecundario, claseInput } from "@/components/ui/estilos"
 
 const FILTROS = [
   ["pendiente", "Sin número de egreso"],
-  ["registrado", "Con número de egreso"]
+  ["registrado", "Con número de egreso"],
+  // Pagos viejos que nunca tendrán egreso (2026-12-02)
+  ["no-aplica", "No aplica"]
 ] as const
 
 // Filtros por columna de la tabla (pedido del usuario, 2026-11-18)
@@ -27,7 +29,7 @@ const valorNumerico = (texto?: string) => {
 // Pagos de Tesorería (lotes) para registrarles el número de egreso contable
 export default async function EgresosPage(props: { searchParams: Promise<Filtros & { egreso?: string, pagina?: string }> }) {
   const searchParams = await props.searchParams
-  const egreso = searchParams.egreso === "registrado" ? "registrado" : "pendiente"
+  const egreso = FILTROS.find(([codigo]) => codigo === searchParams.egreso)?.[0] ?? "pendiente"
   const pagina = Math.max(1, Number(searchParams.pagina) || 1)
 
   const filtros: Filtros = Object.fromEntries(
@@ -119,9 +121,10 @@ export default async function EgresosPage(props: { searchParams: Promise<Filtros
 
       <TablaEgresos
         registros={registros}
+        modo={egreso}
         vacio={hayFiltros
           ? "No hay pagos con estos filtros."
-          : egreso === "pendiente" ? "Todos los pagos tienen número de egreso." : "Aún no hay pagos con número de egreso."}
+          : egreso === "pendiente" ? "Todos los pagos tienen número de egreso." : egreso === "no-aplica" ? "No hay pagos marcados como No aplica." : "Aún no hay pagos con número de egreso."}
       />
 
       <Paginacion pagina={pagina} total={total} tamano={tamano} url={p => url({ pagina: p })} />

@@ -223,7 +223,8 @@ export const validarCuentaCobro = [
     .isLength({ max: 50 }).withMessage('El número no puede superar 50 caracteres'),
   body('tipo')
     .isIn(LISTA_TIPOS_CUENTA_COBRO).withMessage('Seleccione el tipo de cuenta de cobro'),
-  fechaOpcional('fechaRadicacion'),
+  // Obligatoria al crear y al editar (pedido del usuario, 2026-12-02)
+  body('fechaRadicacion').isISO8601({ strict: true }).withMessage('Indique la fecha de radicación de la cuenta de cobro'),
   body('observacion').optional({ values: 'null' }).isString().trim().isLength({ max: 2000 })
 ]
 
@@ -305,7 +306,7 @@ export const validarListadoLotes = [
   query('bolsaId').optional({ values: 'falsy' }).isInt({ min: 1 }).withMessage('Bolsa no válida'),
   query('desde').optional({ values: 'falsy' }).isISO8601({ strict: true }).withMessage('Fecha no válida'),
   query('hasta').optional({ values: 'falsy' }).isISO8601({ strict: true }).withMessage('Fecha no válida'),
-  query('egreso').optional({ values: 'falsy' }).isIn(['pendiente', 'registrado']),
+  query('egreso').optional({ values: 'falsy' }).isIn(['pendiente', 'registrado', 'no-aplica']),
   // Filtros por columna de Contabilidad → Egresos
   query('lote').optional({ values: 'falsy' }).isInt({ min: 1 }).withMessage('Número de lote no válido'),
   query('creadoPor').optional({ values: 'falsy' }).isInt({ min: 1 }).withMessage('Usuario no válido'),

@@ -3,9 +3,11 @@ import { fetchApi } from "@/src/lib/api"
 import { ListadoGastosSchema } from "@/src/schemas/gastos"
 import BandejaDescargaDocumentos from "@/components/legalizacion/BandejaDescargaDocumentos"
 import ExportarExcel from "@/components/gastos/ExportarExcel"
+import Paginacion from "@/components/ui/Paginacion"
 import FiltrosLegalizacion, { filtrosActivos, type FiltrosLegalizacion as Filtros } from "@/components/legalizacion/FiltrosLegalizacion"
 
-const MAXIMO_BANDEJA = 100
+const TAMANO = 100
+const RUTA = "/legalizacion/descargas"
 
 // Grupos de gastos reembolsables (ya pagados) para descargar sus documentos
 const GRUPOS = [
@@ -18,12 +20,16 @@ const GRUPOS = [
 
 // Seleccione los gastos y descargue todos sus documentos en un ZIP, sin carpetas (las operaciones
 // con descarga de pago unificada bajan un solo PDF de pago por gasto)
-export default async function DescargasPage(props: { searchParams: Promise<Filtros & { grupo?: string }> }) {
+// Paginada (2026-12-02): antes se veían solo 100 y se bajaban 50; ahora "Seleccionar los N" trae
+// todos los de la consulta (hasta 1000) y se bajan en varios ZIP
+export default async function DescargasPage(props: { searchParams: Promise<Filtros & { grupo?: string, pagina?: string }> }) {
   const searchParams = await props.searchParams
   const grupo = GRUPOS.find(g => g.codigo === (searchParams.grupo ?? "")) ?? GRUPOS[0]
   const filtros = filtrosActivos(searchParams)
+  const pagina = Math.max(1, Number(searchParams.pagina) || 1)
 
-  const consulta = new URLSearchParams({ alcance: "todos", reembolsable: "si", tamano: String(MAXIMO_BANDEJA), ...grupo.filtros, ...filtros })
+  const base = new URLSearchParams({ alcance: "todos", reembolsable: "si", ...grupo.filtros, ...filtros })
+  const consulta = new URLSearchParams({ ...Object.fromEntries(base), pagina: String(pagina), tamano: String(TAMANO) })
   const { total, registros } = ListadoGastosSchema.parse(await (await fetchApi(`/gastos/solicitudes?${consulta}`)).json())
 
   return (
@@ -45,16 +51,16 @@ export default async function DescargasPage(props: { searchParams: Promise<Filtr
         })}
       </div>
 
-      <FiltrosLegalizacion valores={searchParams} ocultos={{ grupo: grupo.codigo }} limpiar={grupo.codigo ? `/legalizacion/descargas?grupo=${grupo.codigo}` : "/legalizacion/descargas"} />
+      <FiltrosLegalizacion valores={searchParams} ocultos={{ grupo: grupo.codigo }} conFechas limpiar={grupo.codigo ? `/legalizacion/descargas?grupo=${grupo.codigo}` : "/legalizacion/descargas"} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-amber-700">
-          {total > MAXIMO_BANDEJA && `Se muestran ${MAXIMO_BANDEJA} de ${total} gastos. Use los filtros o exporte el listado completo.`}
-        </p>
+        <p className="text-xs text-slate-500">{total} gasto(s)</p>
         {total > 0 && <ExportarExcel consulta={consulta} archivo="legalizacion-documentos" />}
       </div>
 
-      <BandejaDescargaDocumentos gastos={registros} />
+      <BandejaDescargaDocumentos gastos={registros} todasLasPaginas={{ total, consulta: base.toString() }} />
+
+      <Paginacion pagina={pagina} total={total} tamano={TAMANO} url={p => `${RUTA}?${new URLSearchParams(Object.entries({ grupo: grupo.codigo, ...filtros, pagina: String(p) }).filter(([, v]) => v) as [string, string][])}`} />
     </div>
   )
 }

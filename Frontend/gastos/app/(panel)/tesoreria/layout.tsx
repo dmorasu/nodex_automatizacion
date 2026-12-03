@@ -1,6 +1,6 @@
 import { requiereAcceso } from "@/src/auth/dal"
 import { ROLES, TESORERIA_OPERATIVA, tieneAcceso } from "@/src/auth/permisos"
-import Pestanas from "@/components/ui/Pestanas"
+import PestanasAgrupadas from "@/components/ui/PestanasAgrupadas"
 
 // Tesorería general paga todo menos las compras de certificados; Tesorería - Certificados
 // paga solo esas (CTL, Cámara de Comercio y RUNT); la Auxiliar de Tesorería - Caja menor solo maneja
@@ -14,18 +14,35 @@ export default async function TesoreriaLayout({ children }: { children: React.Re
   const caja = general || sesion.roles.includes(ROLES.AUXILIAR_TESORERIA_CAJA)
   const pagos = general || certificados
 
-  const pestanas = [
-    ...(general ? [{ href: "/tesoreria", nombre: "Por pagar" }] : []),
-    ...(certificados ? [{ href: "/tesoreria/certificados", nombre: "Certificados (CTL, Cámara y RUNT)" }] : []),
-    ...(general ? [{ href: "/tesoreria/anticipos", nombre: "Gastos de anticipos" }] : []),
-    ...(caja ? [{ href: "/tesoreria/caja-menor", nombre: "Caja menor" }] : []),
-    ...(general ? [{ href: "/tesoreria/programados", nombre: "Programados" }] : []),
-    ...(administraBolsas ? [{ href: "/tesoreria/bolsas", nombre: "Bolsas" }] : []),
-    ...(pagos ? [{ href: "/tesoreria/lotes", nombre: "Pagos realizados" }] : []),
-    ...(general ? [{ href: "/tesoreria/cuentas", nombre: "Cuentas de cobro" }] : []),
-    ...(general ? [{ href: "/tesoreria/cuentas-tramitadores", nombre: "Cuentas de tramitadores" }] : []),
-    ...(general ? [{ href: "/tesoreria/estado-bolsas", nombre: "Estado de las bolsas" }] : []),
-    ...(general ? [{ href: "/tesoreria/reintegros-tramitador", nombre: "Pagado por tramitador" }] : [])
+  // Agrupadas en dos niveles (eran doce en una sola fila y quedaban muy estrechas)
+  const grupos = [
+    {
+      nombre: "Pagos",
+      pestanas: [
+        ...(general ? [{ href: "/tesoreria", nombre: "Por pagar" }] : []),
+        ...(certificados ? [{ href: "/tesoreria/certificados", nombre: "Certificados (CTL, Cámara y RUNT)" }] : []),
+        ...(general ? [{ href: "/tesoreria/anticipos", nombre: "Gastos de anticipos" }] : []),
+        ...(caja ? [{ href: "/tesoreria/caja-menor", nombre: "Caja menor" }] : []),
+        ...(general ? [{ href: "/tesoreria/programados", nombre: "Programados" }] : []),
+        ...(pagos ? [{ href: "/tesoreria/lotes", nombre: "Pagos realizados" }] : [])
+      ]
+    },
+    {
+      nombre: "Bolsas y bancos",
+      pestanas: [
+        ...(administraBolsas ? [{ href: "/tesoreria/bolsas", nombre: "Bolsas" }] : []),
+        ...(administraBolsas ? [{ href: "/tesoreria/cuentas-bancarias", nombre: "Cuentas bancarias" }] : []),
+        ...(general ? [{ href: "/tesoreria/estado-bolsas", nombre: "Estado de las bolsas" }] : [])
+      ]
+    },
+    {
+      nombre: "Consultas",
+      pestanas: [
+        ...(general ? [{ href: "/tesoreria/cuentas", nombre: "Cuentas de cobro" }] : []),
+        ...(general ? [{ href: "/tesoreria/cuentas-tramitadores", nombre: "Cuentas de tramitadores" }] : []),
+        ...(general ? [{ href: "/tesoreria/reintegros-tramitador", nombre: "Pagado por tramitador" }] : [])
+      ]
+    }
   ]
 
   return (
@@ -34,7 +51,7 @@ export default async function TesoreriaLayout({ children }: { children: React.Re
         <h1 className="text-xl font-semibold text-slate-800">Tesorería</h1>
       </div>
 
-      <Pestanas pestanas={pestanas} />
+      <PestanasAgrupadas grupos={grupos} />
 
       {children}
     </div>

@@ -309,6 +309,8 @@ export class SolicitudesGastoController {
             'id', 'codigo', 'conceptoPago', 'placa', 'matriculaInmobiliaria', 'numeroFactura', 'reembolsable',
             'valorSolicitadoPago', 'valorRealmentePagado',
             'fechaPago', 'createdAt', 'solicitudTramiteId', 'anticipoId',
+            // Contabilidad → No reembolsables → Contabilizados muestra el documento y la fecha
+            'documentoContable', 'fechaContabilizacion',
             ...ATRIBUTOS_SEGUIMIENTO_TRAMITADOR,
             ...atributosSaldoAnticipo(),
             // Caja menor: cuántos soportes tiene (al legalizar no hay que volver a subirlos)
@@ -511,7 +513,7 @@ export class SolicitudesGastoController {
           },
           {
             model: DocumentosGasto,
-            attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt'],
+            attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt'],
             include: [
               { model: TiposDocumentoGasto, attributes: ['id', 'nombre'] },
               { model: Usuarios, attributes: ATRIBUTOS_USUARIO }
@@ -532,7 +534,7 @@ export class SolicitudesGastoController {
       const documentosReintegros = gasto.reintegros.length
         ? await DocumentosGasto.findAll({
           where: { reintegroId: gasto.reintegros.map(r => r.id) },
-          attributes: ['id', 'reintegroId', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt'],
+          attributes: ['id', 'reintegroId', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt'],
           include: [
             { model: TiposDocumentoGasto, attributes: ['id', 'nombre'] },
             { model: Usuarios, attributes: ATRIBUTOS_USUARIO }
@@ -546,7 +548,7 @@ export class SolicitudesGastoController {
       const documentosPago = gasto.lotePagoId && (gestiona || veTodosLosGastos(req))
         ? await DocumentosGasto.findAll({
           where: { lotePagoId: gasto.lotePagoId },
-          attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'tamano', 'subidoPor', 'createdAt'],
+          attributes: ['id', 'nombreOriginal', 'tipoArchivo', 'rotacion', 'tamano', 'subidoPor', 'createdAt'],
           include: [
             { model: TiposDocumentoGasto, attributes: ['id', 'nombre'] },
             { model: Usuarios, attributes: ATRIBUTOS_USUARIO }

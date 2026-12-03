@@ -15,7 +15,12 @@ const hoyEnBogota = () => new Date().toLocaleDateString("en-CA", { timeZone: "Am
 
 // Gastos NO reembolsables legalizados con su factura: se contabilizan uno a uno o en grupo,
 // cada uno con su documento contable (se puede copiar el mismo a todos)
-export default function BandejaContabilizarGastos({ gastos }: { gastos: GastoListado[] }) {
+// `todasLasPaginas`: la bandeja va paginada y deja seleccionar todos los de la consulta (2026-12-02)
+export default function BandejaContabilizarGastos({ gastos, todasLasPaginas, vacio }: {
+  gastos: GastoListado[]
+  todasLasPaginas?: { total: number, consulta: string }
+  vacio: string
+}) {
   const [aContabilizar, setAContabilizar] = useState<{ gastos: GastoListado[], limpiar: () => void } | null>(null)
   const [fecha, setFecha] = useState(hoyEnBogota)
   const [documentoComun, setDocumentoComun] = useState("")
@@ -57,7 +62,8 @@ export default function BandejaContabilizarGastos({ gastos }: { gastos: GastoLis
       <SeleccionGastos
         fechaConHora
         gastos={gastos}
-        vacio="No hay gastos no reembolsables pendientes de contabilizar."
+        todasLasPaginas={todasLasPaginas}
+        vacio={vacio}
         valorTotal={g => Number(g.factura?.valorFactura ?? 0)}
         columnas={[
           { titulo: "Beneficiario", valor: g => g.beneficiario.nombre },

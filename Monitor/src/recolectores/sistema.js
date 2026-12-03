@@ -46,12 +46,25 @@ const memoria = () => {
   }
 }
 
+// Un disco puede tener espacio y quedarse sin inodos (miles de archivos chicos: sesiones, caché, logs)
+const inodos = async rutas => {
+  const r = await ejecutar('df', ['-P', '-i', ...rutas])
+  const porMontaje = {}
+  for (const linea of r.salida.trim().split('\n').slice(1)) {
+    const c = linea.split(/\s+/)
+    const pct = Number(String(c[4]).replace('%', ''))
+    if (Number.isFinite(pct)) porMontaje[c[c.length - 1]] = pct
+  }
+  return porMontaje
+}
+
 const discos = async rutas => {
-  const r = await ejecutar('df', ['-P', '-k', ...rutas])
+  const [r, pctInodos] = await Promise.all([ejecutar('df', ['-P', '-k', ...rutas]), inodos(rutas)])
   if (!r.ok && !r.salida) return []
   return r.salida.trim().split('\n').slice(1).map(linea => {
     const c = linea.split(/\s+/)
     return {
+      inodosPct: pctInodos[c[c.length - 1]] ?? null,
       montaje: c[c.length - 1],
       totalGb: +(Number(c[1]) / 1048576).toFixed(1),
       libreGb: +(Number(c[3]) / 1048576).toFixed(1),

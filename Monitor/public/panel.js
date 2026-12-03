@@ -322,14 +322,15 @@ const pintarSeguridad = () => {
   html += '<div class="subtitulo">Puertos abiertos a la red</div>'
   if (seg.puertos?.error) html += `<div class="vacio">${esc(seg.puertos.error)}</div>`
   else {
-    html += '<div>' + (seg.puertos?.lista || []).map(p => chip(p.permitido ? 'neutro' : 'aviso', `${p.puerto}/${p.protocolo}`)).join(' ') + '</div>'
+    html += '<div>' + (seg.puertos?.lista || []).map(p => chip(p.permitido || p.temporal ? 'neutro' : 'aviso', `${p.puerto}/${p.protocolo}`)).join(' ') + '</div>'
   }
   const act = seg.actualizaciones
   const resp = seg.respaldo
   html += '<div class="subtitulo">Sistema</div><dl class="datos">' +
     fila('Actualizaciones pendientes', act ? `${miles(act.total)}${act.seguridad ? ` · ${chip('aviso', `${act.seguridad} de seguridad`)}` : ''}` : '—') +
-    fila('Reinicio pendiente', seg.reinicioPendiente ? chip('aviso', 'Sí') : 'No') +
+    fila('Reinicio pendiente', seg.reinicioPendiente ? chip('aviso', `Sí, desde el ${fechaHora(seg.reinicioPendiente)}`) : 'No') +
     fila('Último respaldo completo', resp?.error ? chip('neutro', resp.error) : resp?.incompleto ? chip('aviso', 'Incompleto') : resp?.ultimoCompleto ? `${fechaHora(resp.ultimoCompleto)}` : '—') +
+    (resp?.partes?.length ? fila('Tamaño del respaldo', esc(resp.partes.join(' · '))) : '') +
     '</dl>'
   $('seguridad').innerHTML = html
 }
@@ -345,18 +346,22 @@ const pintarTrafico = () => {
     '</dl>'
   if (tr.ips5.length) {
     html += `<div class="subtitulo">IPs con más peticiones (5 min)</div><table>
-      <thead><tr><th>IP</th><th class="derecha">Peticiones</th><th class="derecha">Por minuto</th></tr></thead><tbody>` +
+      <thead><tr><th>IP</th><th>Tipo</th><th class="derecha">Peticiones</th><th class="derecha">Por minuto</th></tr></thead><tbody>` +
       tr.ips5.map(x => {
         const porMinuto = x.n / minutos
         const nivel = nivelPor(porMinuto, datos.umbrales.ipPorMinutoAviso, datos.umbrales.ipPorMinutoUrgente)
-        return `<tr><td class="numero">${esc(x.ip)}</td><td class="derecha numero">${miles(x.n)}</td><td class="derecha">${nivel === 'ok' ? miles(porMinuto) : chip(nivel, miles(porMinuto))}</td></tr>`
+        const tipo = x.tipo ? chip(TIPOS_IP[x.tipo.clase] || 'neutro', x.tipo.etiqueta) : '<span class="apagado">—</span>'
+        return `<tr><td class="numero">${esc(x.ip)}</td><td>${tipo}</td><td class="derecha numero">${miles(x.n)}</td><td class="derecha">${nivel === 'ok' ? miles(porMinuto) : chip(nivel, miles(porMinuto))}</td></tr>`
       }).join('') + '</tbody></table>'
   }
   $('trafico').innerHTML = html
 }
 
+// Color del tipo de IP: lo que busca fallas o claves en rojo, lo dudoso en naranja
+const TIPOS_IP = { sondeo: 'urgente', login: 'urgente', falso: 'aviso', programa: 'aviso', desconocido: 'aviso', escaner: 'neutro', robot: 'neutro', buscador: 'ok', conocida: 'ok' }
+
 // --- Eventos e historial ---
-const TIPOS = { ssh: 'SSH', sudo: 'sudo', cuenta: 'Cuenta', sondeo: 'Sondeo', monitor: 'Monitor' }
+const TIPOS = { ssh: 'SSH', sudo: 'sudo', cuenta: 'Cuenta', sondeo: 'Sondeo', monitor: 'Monitor', memoria: 'Memoria' }
 const pintarEventos = () => {
   if (!datos.eventos.length) { $('eventos').innerHTML = '<div class="vacio">Sin eventos</div>'; return }
   const conocida = ip => datos.ipsConocidas.some(c => ip === c || (c.endsWith('.') && ip.startsWith(c)))

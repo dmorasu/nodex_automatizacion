@@ -44,6 +44,9 @@ module.exports = {
   sitios: lista('MONITOR_SITIOS', 'https://tramites.nodexgpa.com,https://gastos.nodexgpa.com,https://tramitadores.nodexgpa.com,https://api.nodexgpa.com'),
   logsNginx: lista('MONITOR_LOGS_NGINX', '/var/log/nginx/access.log'),
   logAuth: texto('MONITOR_LOG_AUTH', '/var/log/auth.log'),
+  // Errores de Nginx al hablar con las apps (app caída o lenta) y el log del kernel (procesos que mata por falta de RAM)
+  logNginxErrores: lista('MONITOR_LOG_NGINX_ERRORES', '/var/log/nginx/error.log'),
+  logKernel: texto('MONITOR_LOG_KERNEL', '/var/log/kern.log'),
   logRespaldo: texto('MONITOR_LOG_RESPALDO', '/var/log/respaldo-nodex.log'),
   discos: lista('MONITOR_DISCOS', '/'),
   puertosPermitidos: lista('MONITOR_PUERTOS_PERMITIDOS', '22,80,443').map(Number),
@@ -73,8 +76,17 @@ module.exports = {
     sshFallidos10min: numero('MONITOR_UMBRAL_SSH', 50),
     loginNodex10min: numero('MONITOR_UMBRAL_LOGIN_NODEX', 20),
     loginMonitor15min: 5,
-    respaldoHoras: 26
+    respaldoHoras: 26,
+    upstream5min: numero('MONITOR_UMBRAL_UPSTREAM', 10),
+    procesoMemoriaMb: numero('MONITOR_UMBRAL_PROCESO_MB', 1200),
+    inodosAviso: 80,
+    inodosUrgente: 90,
+    discoDiasAviso: numero('MONITOR_UMBRAL_DISCO_DIAS', 14),
+    actualizacionesDias: numero('MONITOR_UMBRAL_ACTUALIZACIONES_DIAS', 7)
   },
+
+  // Correo diario con el resumen de 24 h, a esta hora de Bogotá (-1 lo apaga). Si un día no llega, el monitor está caído.
+  resumenHora: numero('MONITOR_RESUMEN_HORA', 7),
 
   // Avisos
   notificar: texto('MONITOR_NOTIFICAR', 'si') !== 'no',

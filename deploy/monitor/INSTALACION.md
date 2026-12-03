@@ -120,7 +120,14 @@ Lo que se cambia desde la tarjeta **Configuración** del panel (IPs conocidas, p
 | Una IP con ≥ 3000 peticiones/min | Una IP con ≥ 600 peticiones/min · ≥ 20 errores 5xx en 5 min |
 | Acceso SSH desde una IP que no está en `MONITOR_IPS_CONOCIDAS` | ≥ 50 intentos SSH fallidos en 10 min · sudo con clave errada |
 | Usuario del sistema nuevo, alguien que entra al grupo sudo/adm, cambio de contraseña | ≥ 20 logins fallidos de Nodex en 10 min · ≥ 5 claves erradas en el monitor |
-| | Puerto abierto que no está permitido · respaldo incompleto o de hace más de 26 h · el monitor no puede leer PM2 o los logs |
+| El kernel mató un proceso por falta de memoria (`kern.log`) | Puerto abierto que no está permitido · respaldo incompleto o de hace más de 26 h · el monitor no puede leer PM2 o los logs |
+| Inodos ≥ 90 % | ≥ 10 errores de Nginx al hablar con una app en 5 min (`error.log`: caída o lenta) · error grave de Nginx · inodos ≥ 80 % |
+| | Disco que al ritmo de las últimas horas se llena en ≤ 14 días · un proceso de PM2 con ≥ 1200 MB durante 10 min |
+| | Actualizaciones de seguridad sin instalar hace ≥ 7 días · reinicio pendiente hace ≥ 7 días |
+
+**Resumen diario:** a las 7:00 (`MONITOR_RESUMEN_HORA`) llega un correo con las 24 h: alertas, picos de CPU/RAM, disco, peticiones, IPs, respaldo con su tamaño, PM2 y actualizaciones. **Si un día no llega, el monitor o la VM están caídos.**
+
+**IPs con muchas peticiones:** la alerta dice qué parece ser la IP (sondeo de fallas, prueba de contraseñas, escáner, robot, programa automático, buscador falso, IP conocida o sin identificar), con su nombre DNS, user-agent, códigos de respuesta y rutas más pedidas. Un buscador verificado por DNS (Google, Bing…) no avisa. Los puertos UDP del rango temporal del kernel solo avisan si siguen abiertos 30 min.
 
 Las alertas que duran se avisan al empezar y al resolverse. Lo urgente se repite cada 2 h mientras siga (`MONITOR_REPETIR_URGENTE_MIN`), con un máximo de 6 WhatsApp por hora (`MONITOR_MAX_WHATSAPP_HORA`). Los umbrales se cambian en `.env` (ver `Monitor/src/config.js`).
 
